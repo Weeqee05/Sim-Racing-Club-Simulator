@@ -12,7 +12,17 @@ namespace Club
         internal readonly Side[] limbs=new Side[2];
         internal Transform spine,head;
         internal Transform wheel;
+        internal Transform[] eyes;
+        internal int style;
         float phase;
+        void Gaze(float clock,float pitch,float yaw,float bank)
+        {
+            float blink=Mathf.Repeat(clock+style*.83f,3.6f);
+            float open=Mathf.Clamp01(Mathf.Abs(blink-2.23f)/.085f);
+            foreach (var eye in eyes) eye.localScale=new Vector3(1,.09f+.91f*open,1);
+            head.localRotation=Quaternion.Euler(pitch+.86f*Mathf.Sin(clock*3.1f),
+                yaw+2.8f*Mathf.Sin(clock*1.7f+style),bank);
+        }
         Renderer monitor;
         MaterialPropertyBlock display;
         internal void StopReplay()
@@ -68,7 +78,7 @@ namespace Club
             float swing=Mathf.Sin(phase);
             spine.SetLocalPositionAndRotation(new Vector3(0,.926f+.031f*swing*swing,0),
                 Quaternion.Euler(4,-7*swing,2*swing));
-            head.localRotation=Quaternion.Euler(-2,5*swing,0);
+            Gaze(phase*.127f,-2,6*swing,-swing);
             for(int i=0;i<2;i++)
             {
                 int side=2*i-1;
@@ -88,6 +98,15 @@ namespace Club
             Drive(mount,0);
         }
 
+        internal void Stand(Transform mount,Vector3 destination,float progress)
+        {
+            seatedOnLoad=false;
+            approach=destination;
+            facing=Quaternion.LookRotation(destination-mount.position);
+            Drive(mount,.72f*(1-progress));
+            StopReplay();
+        }
+
         internal void Drive(Transform mount,float seconds)
         {
             if (!wheel || wheel.parent!=mount)
@@ -105,10 +124,12 @@ namespace Club
             float turn=17*Mathf.Sin(seconds*1.69f)+6*Mathf.Sin(seconds*3.17f);
             wheel.localRotation=Quaternion.Euler(0,0,turn*sit);
             var pelvis=Vector3.Lerp(new Vector3(0,.946f,0),new Vector3(0,.506f,-.404f),sit);
+            pelvis.z-=.133f*Mathf.Sin(sit*Mathf.PI);
+            pelvis.y+=.007f*Mathf.Sin(seconds*2.73f);
             spine.SetLocalPositionAndRotation(pelvis,
                 Quaternion.Euler(Mathf.Lerp(6,-9,sit)+12*Mathf.Sin(sit*Mathf.PI)+Mathf.Sin(seconds*2)*.6f,
                     -turn*.081f,turn*.055f));
-            head.localRotation=Quaternion.Euler(11+Mathf.Sin(seconds*1.34f),-turn*.23f,0);
+            Gaze(seconds,9+Mathf.Sin(seconds*1.34f),-turn*.34f,-turn*.104f);
             for(int i=0;i<2;i++)
             {
                 int sign=i*2-1;

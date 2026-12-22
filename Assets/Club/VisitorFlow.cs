@@ -12,6 +12,14 @@ namespace Club
         readonly Dictionary<int,Transform> customers = new Dictionary<int,Transform>();
         readonly Dictionary<int,Queue<Vector3>> routes = new Dictionary<int,Queue<Vector3>>();
         readonly List<int> departure = new List<int>();
+        sealed class ExitWalk
+        {
+            internal DriverPose actor;
+            internal Transform rig;
+            internal Queue<Vector3> path;
+            internal float rise;
+        }
+        readonly List<ExitWalk> leaving=new List<ExitWalk>();
         ClubRoom room;
         ClubState state;
         Transform arriving;
@@ -24,14 +32,17 @@ namespace Club
             state = model;
             if (arriving) Destroy(arriving.gameObject);
             foreach (var t in customers.Values) Destroy(t.gameObject);
+            foreach(var exit in leaving) Destroy(exit.actor.gameObject);
+            leaving.Clear();
             customers.Clear();
             routes.Clear();
             departure.Clear();
             delay = 2;
+            int ordinal=state.paidVisits-state.visits.Count;
             foreach (var visit in state.visits)
             {
                 int index = visit.station;
-                var actor = room.Customer(Desk);
+                var actor = room.Customer(Desk,ordinal++);
                 customers.Add(index, actor);
                 if (visit.stage == VisitStage.Walking && Route(index, out var path))
                     routes.Add(index, path);
@@ -41,6 +52,7 @@ namespace Club
 
         public void SetVisible(bool visible)
         {
+            foreach(var exit in leaving) exit.actor.gameObject.SetActive(visible);
             if (arriving) arriving.gameObject.SetActive(visible);
             foreach (var actor in customers.Values) actor.gameObject.SetActive(visible);
         }
@@ -50,14 +62,23 @@ namespace Club
         internal void Tick(float dt)
         {
             if (dt <= 0 || state == null) return;
+            UpdateExits(dt);
             state.Advance(dt);
             foreach (var pair in customers)
             {
                 int index = pair.Key;
                 if (!state.IsBusy(index))
                 {
-                    pair.Value.GetComponent<DriverPose>().StopReplay();
-                    Destroy(pair.Value.gameObject);
+                    var driver=pair.Value.GetComponent<DriverPose>();
+                    driver.StopReplay();
+                    if (Route(index,out var exitPath))
+                    {
+                        var reverse=new Queue<Vector3>(new Stack<Vector3>(exitPath));
+                        reverse.Enqueue(Entry);
+                        pair.Value.name="Departing visitor";
+                        leaving.Add(new ExitWalk {actor=driver,rig=room.Mount(index),path=reverse});
+                    }
+                    else Destroy(pair.Value.gameObject);
                     departure.Add(index);
                 }
                 else if (routes.TryGetValue(index,out var path))
@@ -87,7 +108,7 @@ namespace Club
             }
 
             if (state.stations.Count == state.visits.Count || (delay -= dt) > 0) return;
-            if (!arriving) arriving = room.Customer(Entry);
+            if (!arriving) arriving = room.Customer(Entry,state.paidVisits);
             if (!Walk(arriving,Desk,dt)) return;
             for (int i=0; i<state.stations.Count; i++)
             {
@@ -99,6 +120,25 @@ namespace Club
                 return;
             }
             delay = 2;
+        }
+
+        void UpdateExits(float dt)
+        {
+            for(int i=leaving.Count-1;i>=0;i--)
+            {
+                var guest=leaving[i];
+                if (guest.rise<1)
+                {
+                    guest.rise=Mathf.Min(1,guest.rise+dt/.81f);
+                    guest.actor.Stand(guest.rig,guest.path.Peek(),guest.rise);
+                    continue;
+                }
+                if (!Walk(guest.actor.transform,guest.path.Peek(),dt)) continue;
+                guest.path.Dequeue();
+                if (guest.path.Count!=0) continue;
+                Destroy(guest.actor.gameObject);
+                leaving.RemoveAt(i);
+            }
         }
 
         static bool Walk(Transform actor, Vector3 goal, float dt)

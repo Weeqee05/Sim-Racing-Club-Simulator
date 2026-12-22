@@ -38,7 +38,7 @@ namespace Club
                 Surface(material,"leather_white",hex==Leather?"464950":hex,new Vector2(1.5f,1),.65f);
             if (hex==Jeans) Surface(material,"denim_fabric","A4AEBF",Vector2.one,.39f);
             if (hex==Shell) Surface(material,"denim_fabric","283240",new Vector2(2.7f,1.3f),.23f,false);
-            if (hex==Jacket || hex==Cloth || hex==Suede || hex==Webbing)
+            if (hex==Jacket || hex=="88393B" || hex=="526740" || hex==Cloth || hex==Suede || hex==Webbing)
                 Surface(material,"denim_fabric",hex,hex==Cloth?new Vector2(1,4):new Vector2(1.5f,1.4f),.68f,false);
             if (hex==Felt || hex==Rubber)
                 Surface(material,"rubber_tiles",hex==Felt?"C8CDD2":hex,new Vector2(.38f,.38f),.81f,hex==Felt);

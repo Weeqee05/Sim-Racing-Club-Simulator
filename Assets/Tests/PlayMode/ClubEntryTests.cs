@@ -145,6 +145,25 @@ namespace Club.Tests
                 flow.Tick(22);
                 Assert.IsFalse(game.Current.IsBusy(0));
                 Assert.AreEqual(3100,game.Current.money);
+                var departing=GameObject.Find("Departing visitor");
+                Assert.IsNotNull(departing);
+                var seated=departing.transform.position;
+                for(int n=0;n<25;n++) flow.Tick(.05f);
+                Assert.Greater(Vector3.Distance(seated,departing.transform.position),.45f);
+                if (System.IO.File.Exists("Logs/ClubShots.request"))
+                {
+                    game.enabled=false;
+                    flow.enabled=false;
+                    Aim(camera,new Vector3(-1.55f,.01f,-2.16f),departing.transform.position+Vector3.up*1.14f);
+                    game.Act(0,false,false);
+                    yield return Capture("Exit");
+                    flow.enabled=true;
+                    game.enabled=true;
+                }
+                for(int n=0;n<115;n++) flow.Tick(.05f);
+                yield return null;
+                Assert.IsTrue(!departing);
+                Assert.AreEqual(3200,game.Current.money);
             }
             finally
             {
@@ -192,6 +211,10 @@ namespace Club.Tests
                 Assert.AreEqual(1.8f,frame.GetFloat("_Travel"),.001f);
                 Assert.Greater(maxTurn,12f);
                 Assert.AreEqual(3100,game.Current.money);
+                pose.Drive(rig,2.23f);
+                Assert.Less(pose.eyes[0].localScale.y,.15f);
+                pose.Drive(rig,1.8f);
+                Assert.Greater(pose.eyes[0].localScale.y,.95f);
                 var frozen=pose.wheel.rotation;
                 flow.Tick(0);
                 monitor.GetPropertyBlock(frame);
