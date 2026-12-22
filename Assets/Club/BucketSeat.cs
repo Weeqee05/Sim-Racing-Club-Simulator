@@ -1,0 +1,96 @@
+using UnityEngine;
+
+namespace Club
+{
+    public sealed partial class ClubRoom
+    {
+        const string Shell="1D232B", Webbing="C64525", Suede="424149";
+
+        void Bucket(Transform t)
+        {
+            // A single flared bucket with swept-up side walls, bolsters and a recessed foam insert.
+            Loft(t,"Carbon monocoque",Shell,.67f,
+                S(.27f,.4f,.445f,-.47f),S(.295f,.494f,.55f,-.467f),
+                S(.338f,.544f,.614f,-.448f,.038f),S(.399f,.573f,.562f,-.457f,.051f),
+                S(.472f,.582f,.36f,-.536f,.195f),S(.527f,.572f,.181f,-.618f,.212f),
+                S(.596f,.55f,.131f,-.639f,.166f),S(.714f,.514f,.112f,-.665f,.127f),
+                S(.831f,.512f,.111f,-.691f,.137f),S(.947f,.62f,.11f,-.728f,.201f),
+                S(.997f,.645f,.11f,-.741f,.192f),S(1.049f,.608f,.108f,-.752f,.158f),
+                S(1.118f,.435f,.118f,-.765f,.063f),S(1.169f,.373f,.13f,-.782f,.039f),
+                S(1.264f,.346f,.132f,-.8f,.038f),S(1.318f,.284f,.117f,-.812f,.025f),
+                S(1.336f,.151f,.091f,-.813f,.011f));
+            Loft(t,"Contoured cushion",Suede,.63f,S(.352f,.375f,.451f,-.402f),
+                S(.383f,.443f,.519f,-.397f),S(.424f,.446f,.504f,-.394f),
+                S(.443f,.407f,.432f,-.384f),S(.449f,.33f,.29f,-.377f));
+            for (int j=0;j<4;j++)
+                Detail(t,"Quilt",0,.448f,-.421f+j*.068f,.345f,.028f,.067f,Suede,.013f,3);
+            Loft(t,"Lumbar pad",Cloth,.69f,S(.423f,.364f,.121f,-.548f),S(.526f,.422f,.182f,-.554f,.068f),
+                S(.615f,.387f,.151f,-.568f,.057f),S(.771f,.35f,.147f,-.597f,.05f),
+                S(.879f,.346f,.15f,-.629f,.045f),S(.946f,.323f,.147f,-.637f,.036f),
+                S(1.014f,.269f,.118f,-.679f,.032f));
+            Loft(t,"Neck roll",Leather,.78f,S(1.109f,.187f,.088f,-.721f),
+                S(1.158f,.294f,.141f,-.726f,.052f),S(1.24f,.32f,.158f,-.734f,.041f),
+                S(1.297f,.287f,.13f,-.75f,.034f),S(1.314f,.18f,.098f,-.765f));
+            for (int i=-1;i<=1;i+=2)
+            {
+                Loft(t,"Hip wing",Leather,.81f,S(.326f,.086f,.483f,-.423f),
+                    S(.379f,.115f,.601f,-.408f),S(.437f,.112f,.59f,-.401f),
+                    S(.485f,.098f,.539f,-.404f),S(.53f,.071f,.372f,-.423f),
+                    S(.566f,.045f,.17f,-.519f)).localPosition=Vector3.right*i*.242f;
+                var wing=Loft(t,"Rib wing",Leather,.85f,S(.486f,.084f,.178f,-.455f),
+                    S(.555f,.093f,.193f,-.446f),S(.684f,.097f,.194f,-.513f),
+                    S(.82f,.089f,.178f,-.548f),S(.914f,.12f,.223f,-.565f),
+                    S(.972f,.151f,.25f,-.566f),S(1.018f,.143f,.208f,-.58f),
+                    S(1.073f,.079f,.12f,-.635f));
+                wing.localPosition=Vector3.right*i*.229f;
+                Cord(t,"Piping "+i,Webbing,.0065f,new(i*.26f,.465f,-.13f),new(i*.278f,.503f,-.191f),
+                    new(i*.282f,.535f,-.33f),new(i*.269f,.564f,-.419f),new(i*.27f,.687f,-.477f),
+                    new(i*.269f,.801f,-.528f),new(i*.296f,.935f,-.509f),new(i*.304f,.989f,-.529f),
+                    new(i*.288f,1.032f,-.591f),new(i*.215f,1.109f,-.699f),
+                    new(i*.179f,1.178f,-.754f),new(i*.154f,1.291f,-.774f),new(i*.104f,1.325f,-.786f));
+                Detail(t,"Bracket",i*.267f,.295f,-.461f,.024f,.173f,.397f,Frame,.01f);
+                foreach(float z in new[]{-.573f,-.34f})
+                    Round(t,"Seat bolt",i*.283f,.313f,z,.032f,.012f,Alloy,0,90);
+                Detail(t,"Webbing",i*.116f,.733f,-.503f,.052f,.552f,.014f,Webbing,.006f,-14);
+                Detail(t,"Harness port",i*.111f,1.051f,-.797f,.106f,.065f,.047f,Frame,.019f,-14);
+                Detail(t,"Harness insert",i*.111f,1.051f,-.82f,.084f,.042f,.022f,Rubber,.01f,-14);
+                Detail(t,"Belt",i*.111f,.78f,-.765f,.051f,.546f,.016f,Webbing,.006f,-13);
+                Detail(t,"Buckle",i*.111f,.887f,-.794f,.071f,.074f,.023f,Rubber,.009f,-13);
+                Detail(t,"Latch",i*.111f,.886f,-.807f,.046f,.023f,.012f,Alloy,.005f,-13);
+                Cord(t,"Shell relief "+i,Frame,.009f,new(i*.141f,.421f,-.688f),
+                    new(i*.172f,.782f,-.68f),new(i*.238f,.987f,-.677f),new(i*.169f,1.092f,-.771f));
+            }
+            for (int i=-1;i<=1;i++)
+                Detail(t,"Logo",i*.044f,1.236f,-.872f,.027f,.074f,.009f,i==1 ? Trim : Stitch,.004f,-11,-22);
+        }
+
+        void Wheel(Transform rig)
+        {
+            var w=Group(rig,"Steering",new Vector3(0,.912f,-.061f));
+            Ring(w,0,0,0,.161f,Suede);
+            Detail(w,"Index",0,.161f,0,.023f,.041f,.042f,Trim,.01f);
+            Round(w,"Hub",0,0,-.008f,.126f,.036f,Shell);
+            Round(w,"Lock ring",0,0,-.031f,.077f,.015f,Frame);
+            Round(w,"Rotor",0,0,-.039f,.057f,.011f,Rubber);
+            Round(w,"Selector",0,0,-.046f,.033f,.009f,Trim);
+            for(int i=0;i<6;i++)
+            {
+                float a=i*Mathf.PI/3;
+                Round(w,"Hex",.048f*Mathf.Sin(a),.048f*Mathf.Cos(a),-.029f,.009f,.009f,Alloy);
+            }
+            for (int i=-1;i<=1;i+=2)
+            {
+                Detail(w,"Thumb rest",i*.104f,.004f,0,.121f,.063f,.027f,Shell,.012f,0,i*9);
+                Detail(w,"Spoke",i*.043f,-.091f,0,.031f,.141f,.017f,Frame,.007f,0,i*29);
+                Detail(w,"Paddle",i*.11f,.028f,.049f,.045f,.126f,.013f,Alloy,.006f,0,-i*14);
+                Detail(w,"Grip",i*.15f,.015f,0,.048f,.115f,.048f,Leather,.022f,0,i*7);
+                for(int j=0;j<3;j++)
+                    Round(w,"Switch",i*(.081f+j*.019f),.016f,-.017f,.015f,.011f,
+                        j==1 ? Alloy : i==1 ? Accent : Ice);
+                Round(w,"Encoder",i*.095f,-.013f,-.022f,.028f,.018f,Frame);
+                Detail(w,"Pointer",i*.095f,-.007f,-.033f,.004f,.011f,.004f,Stitch);
+            }
+            Batch(w,"Wheel");
+        }
+    }
+}

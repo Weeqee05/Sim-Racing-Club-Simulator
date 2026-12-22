@@ -49,14 +49,15 @@ namespace Club
             actions.Add(parcel.GetComponent<Collider>(), delivery);
             parcel.SetActive(false);
             preview = Rig(true);
+            previewParts=preview.GetComponentsInChildren<Renderer>();
             preview.SetActive(false);
-            previewParts=preview.GetComponentsInChildren<Renderer>(true);
             FinishRoom();
             display=new GameObject("Showroom | title only");
             display.transform.SetParent(root,false);
             for (int i=0;i<2;i++)
             {
                 var demo=Rig(false);
+                if (i==0) prototype=demo.transform;
                 demo.GetComponent<BoxCollider>().enabled=false;
                 demo.transform.SetParent(display.transform,false);
                 demo.transform.localPosition=new Vector3(.465f+i*1.89f,0,.483f);
@@ -85,6 +86,8 @@ namespace Club
             return box;
         }
 
+        Transform prototype;
+
         GameObject Rig(bool ghost)
         {
             var rig = new GameObject(ghost ? "Preview" : "Station");
@@ -96,7 +99,21 @@ namespace Club
                 body.center = new Vector3(0,.72f,0);
                 body.size = new Vector3(1,1.44f,2);
             }
-            BuildRig(t);
+            if (prototype)
+            {
+                var wheel=prototype.Find("Steering");
+                Object.Instantiate(wheel,t,false).name="Steering";
+                foreach (Transform part in prototype)
+                {
+                    if (part==wheel || !part.gameObject.activeSelf) continue;
+                    Object.Instantiate(part,t,false).name=part.name;
+                }
+            }
+            else
+            {
+                BuildRig(t);
+                prototype=t;
+            }
             return rig;
         }
 
@@ -104,42 +121,25 @@ namespace Club
             obj.transform.SetPositionAndRotation(new Vector3(s.x*.25f,0,s.z*.25f),
                 Quaternion.Euler(0,90*s.turns,0));
 
-        internal Transform Customer(Vector3 position)
-        {
-            var person = new GameObject("Visitor").transform;
-            person.SetParent(root);
-            person.position = position;
-            Detail(person,"Jacket",0,1.15f,0,.418f,.665f,.298f,"486268",.126f);
-            Round(person,"Neck",0,1.484f,0,.144f,.15f,"C89273",0);
-            Detail(person,"Head",0,1.62f,0,.207f,.266f,.224f,"CC9372",.098f);
-            Detail(person,"Nose",0,1.592f,.111f,.037f,.056f,.036f,"BB8063",.016f);
-            Detail(person,"Mouth",0,1.556f,.103f,.059f,.009f,.014f,"814F41",.004f);
-            Detail(person,"Hair",0,1.704f,-.024f,.226f,.168f,.233f,"382D2A",.08f,-12);
-            Detail(person,"Hood",0,1.398f,-.111f,.388f,.211f,.231f,"344752",.099f);
-            foreach (float side in new [] {-1f,1f})
-            {
-                Detail(person,"Eye",side*.042f,1.629f,.109f,.026f,.01f,.008f,Dark,.003f);
-                Detail(person,"Ear",side*.103f,1.612f,-.002f,.042f,.074f,.056f,"C38B69",.019f);
-                Detail(person,"Leg",side*.103f,.654f,0,.179f,.452f,.196f,Dark,.08f);
-                Detail(person,"Shin",side*.103f,.285f,0,.149f,.451f,.163f,Dark,.068f);
-                Detail(person,"Shoe",side*.103f,.078f,.054f,.151f,.129f,.286f,Leather,.058f);
-                Detail(person,"Arm",side*.229f,1.294f,.012f,.137f,.337f,.162f,"344752",.065f);
-                Detail(person,"Forearm",side*.237f,1.04f,.023f,.121f,.319f,.137f,"486268",.059f);
-                Detail(person,"Hand",side*.237f,.88f,.022f,.089f,.121f,.081f,"C89273",.038f);
-            }
-            return person;
-        }
+        internal Transform Mount(int index) => stations[index].transform;
+
+        ClubState renderedState;
 
         public void Refresh(ClubState state)
         {
             HidePreview();
             parcel.SetActive(state.delivery == Delivery.Box);
-            foreach (var obj in stations) { obj.SetActive(false); UnityEngine.Object.Destroy(obj); }
-            stations.Clear();
-            foreach (var spot in state.stations)
+            // Placement only appends stations. Preserve the wheel and its driver on delivery updates.
+            if (state!=renderedState)
             {
-                var obj = Rig(false);
-                Locate(obj, spot);
+                foreach (var obj in stations) { obj.SetActive(false); UnityEngine.Object.Destroy(obj); }
+                stations.Clear();
+                renderedState=state;
+            }
+            while (stations.Count<state.stations.Count)
+            {
+                var obj=Rig(false);
+                Locate(obj,state.stations[stations.Count]);
                 stations.Add(obj);
             }
             visitors.Bind(this,state);
@@ -166,6 +166,7 @@ namespace Club
         public void Dispose()
         {
             foreach (var mat in palette.Values) UnityEngine.Object.Destroy(mat);
+            foreach (var mesh in models.Values) UnityEngine.Object.Destroy(mesh);
             foreach (var mesh in forms.Values) UnityEngine.Object.Destroy(mesh);
             foreach (var tex in maps) UnityEngine.Object.Destroy(tex);
             if (hoop) UnityEngine.Object.Destroy(hoop);

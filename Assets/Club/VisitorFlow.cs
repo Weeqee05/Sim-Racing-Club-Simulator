@@ -35,7 +35,7 @@ namespace Club
                 customers.Add(index, actor);
                 if (visit.stage == VisitStage.Walking && Route(index, out var path))
                     routes.Add(index, path);
-                else Sit(index);
+                else Sit(index,true);
             }
         }
 
@@ -56,13 +56,25 @@ namespace Club
                 int index = pair.Key;
                 if (!state.IsBusy(index))
                 {
+                    room.Mount(index).Find("Steering").localRotation=Quaternion.identity;
                     Destroy(pair.Value.gameObject);
                     departure.Add(index);
                 }
-                else if (routes.TryGetValue(index,out var path) && Walk(pair.Value,path.Peek(),dt))
+                else if (routes.TryGetValue(index,out var path))
                 {
+                    if (!Walk(pair.Value,path.Peek(),dt)) continue;
                     path.Dequeue();
                     if (path.Count == 0) Sit(index);
+                }
+                else
+                {
+                    var visitor=pair.Value.GetComponent<DriverPose>();
+                    foreach (var visit in state.visits)
+                    {
+                        if (visit.station!=index) continue;
+                        visitor.Drive(room.Mount(index),ClubState.SessionLength-visit.remaining);
+                        break;
+                    }
                 }
             }
             foreach (var key in departure) customers.Remove(key);
@@ -92,52 +104,18 @@ namespace Club
         static bool Walk(Transform actor, Vector3 goal, float dt)
         {
             Vector3 delta = goal - actor.position;
-            if (delta.sqrMagnitude > .00001f) actor.rotation = Quaternion.LookRotation(delta);
-            actor.position = Vector3.MoveTowards(actor.position,goal,1.6f*dt);
+            if (delta.sqrMagnitude > .00001f) actor.rotation = Quaternion.RotateTowards(actor.rotation,Quaternion.LookRotation(delta),dt*570);
+            var next=Vector3.MoveTowards(actor.position,goal,1.6f*dt);
+            actor.GetComponent<DriverPose>().Stride(Vector3.Distance(actor.position,next));
+            actor.position=next;
             return actor.position == goal;
         }
 
-        void Sit(int index)
+        void Sit(int index,bool restored=false)
         {
             routes.Remove(index);
             state.Seat(index);
-            Station spot = state.stations[index];
-            Quaternion rotation = Quaternion.Euler(0,90*spot.turns,0);
-            var actor = customers[index];
-            actor.SetPositionAndRotation(new Vector3(spot.x*.25f,0,spot.z*.25f)
-                + rotation * new Vector3(0,-.29f,-.43f),rotation);
-            foreach (Transform part in actor)
-            {
-                float side=Mathf.Sign(part.localPosition.x);
-                switch (part.name)
-                {
-                    case "Leg":
-                        Pose(part,side*.105f,.811f,.216f,-85);
-                        break;
-                    case "Shin":
-                        Pose(part,side*.105f,.706f,.61f,-64);
-                        break;
-                    case "Shoe":
-                        Pose(part,side*.105f,.618f,.842f,-18);
-                        break;
-                    case "Arm":
-                        Pose(part,side*.227f,1.263f,.069f,-27);
-                        break;
-                    case "Forearm":
-                        Pose(part,side*.193f,1.159f,.246f,-107);
-                        part.localRotation*=Quaternion.Euler(0,0,-side*12);
-                        break;
-                    case "Hand":
-                        Pose(part,side*.154f,1.213f,.378f,0);
-                        break;
-                }
-            }
-        }
-
-        static void Pose(Transform part,float x,float y,float z,float pitch)
-        {
-            part.localPosition=new Vector3(x,y,z);
-            part.localRotation=Quaternion.Euler(pitch,0,0);
+            customers[index].GetComponent<DriverPose>().Board(room.Mount(index),restored);
         }
 
         // Shortest walk on the same 25 cm grid used by the placement tool.

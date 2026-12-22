@@ -105,9 +105,13 @@ namespace Club.Tests
                 {
                     game.enabled=false;
                     flow.enabled=false;
+                    var pose=actor.GetComponent<DriverPose>();
+                    pose.Drive(pose.wheel.parent,1.25f);
                     Aim(camera,new Vector3(-.755f,.03f,-1.076f),new Vector3(1.235f,.972f,.46f));
                     game.Act(0,false,false);
                     yield return Capture("Session");
+                    Aim(camera,new Vector3(.144f,-.308f,.96f),new Vector3(1,1.015f,.268f));
+                    yield return Capture("Driver");
                     game.enabled=true;
                     flow.enabled=true;
                 }
@@ -129,6 +133,54 @@ namespace Club.Tests
             {
                 System.IO.File.Delete(game.slot);
             }
+        }
+
+        [UnityTest]
+        public IEnumerator RotatedDriverTracksWheelAndPedals()
+        {
+            yield return SceneManager.LoadSceneAsync("Club");
+            yield return null;
+            var game=Camera.main.GetComponent<ClubGame>();
+            var root=game.GetComponent<UIDocument>().rootVisualElement;
+            var state=ClubState.NewGame();
+            Assert.IsTrue(state.Order() && state.Receive() && state.Unpack());
+            Assert.IsTrue(state.Place(new Station(6,1,1)) && state.TryCheckIn(0) && state.Seat(0));
+            game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
+                "club-pose-"+System.Guid.NewGuid().ToString("N")+".xml");
+            try
+            {
+                SaveSlot.Store(game.slot,state);
+                game.Pause();
+                Press(root,"load");
+                var pose=GameObject.Find("Visitor").GetComponent<DriverPose>();
+                var flow=Object.FindAnyObjectByType<VisitorFlow>();
+                var rig=pose.wheel.parent;
+                Assert.Less(rig.GetComponentsInChildren<MeshRenderer>().Length,48);
+                var before=pose.wheel.rotation;
+                for (int sample=0;sample<12;sample++)
+                {
+                    flow.Tick(.15f);
+                    for (int i=0;i<2;i++)
+                    {
+                        Assert.Less(Vector3.Distance(pose.limbs[i].hand.position,pose.Grip(i)),.002f);
+                        Assert.Less(Vector3.Distance(pose.FootContact(i),rig.TransformPoint(DriverPose.Pedal(i))),.003f);
+                    }
+                }
+                Assert.Greater(Quaternion.Angle(before,pose.wheel.rotation),5f);
+                Assert.AreEqual(3100,game.Current.money);
+                var frozen=pose.wheel.rotation;
+                flow.Tick(0);
+                Assert.Less(Quaternion.Angle(frozen,pose.wheel.rotation),.1f);
+                game.Act(0,true,false);
+                Press(root,"order");
+                game.Act(3.1f,false,false);
+                Assert.AreEqual(Delivery.Box,game.Current.delivery);
+                Assert.IsTrue(rig.gameObject.activeInHierarchy);
+                flow.Tick(.1f);
+                Assert.AreSame(rig,pose.wheel.parent);
+                Debug.Log("Club rig renderers: "+rig.GetComponentsInChildren<MeshRenderer>().Length);
+            }
+            finally { System.IO.File.Delete(game.slot); }
         }
 
         [UnityTest]

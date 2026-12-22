@@ -27,33 +27,21 @@ namespace Club
             if (palette.TryGetValue(hex, out var material)) return material;
             var color = Tint(hex);
             material = new Material(shader) { color = color, name = hex };
-            bool metal = hex == Alloy || hex == Frame;
-            material.SetFloat("_Metallic",hex == Alloy ? .7f : metal ? .38f : .02f);
-            material.SetFloat("_Smoothness",metal ? .58f : hex == Leather ? .39f :
-                hex == Felt || hex == Cloth ? .09f : hex == Tile ? .34f : .25f);
-            if (hex == Oak || hex == Felt || hex == Cloth || hex == Tile || hex == Leather)
-            {
-                bool wood = hex == Oak;
-                bool woven = hex == Felt || hex == Cloth;
-                var tex = new Texture2D(256,256,TextureFormat.RGBA32,true);
-                var pixels = new Color32[256*256];
-                var rng = new System.Random(571);
-                for (int i=0;i<pixels.Length;i++)
-                {
-                    int x=i%256,y=i/256;
-                    float v = Mathf.PerlinNoise(x*.032f,y*.032f);
-                    float grain=(float)rng.NextDouble();
-                    float value = wood ? .66f + .24f*Mathf.PerlinNoise(x*.28f+v,y*.012f)
-                        + .055f*Mathf.Sin(x*1.7f+v*8)+.08f*grain :
-                        woven ? .61f + grain*.28f + .08f*((x+y)%2) :
-                        .74f + .16f*v + .1f*grain;
-                    pixels[i]=new Color(value,value,value);
-                }
-                tex.SetPixels32(pixels);
-                tex.Apply(true,true);
-                maps.Add(tex);
-                material.SetTexture("_BaseMap",tex);
-            }
+            bool metal=hex==Alloy || hex==Frame;
+            material.enableInstancing=true;
+            material.SetFloat("_Metallic",hex==Alloy ? .79f : metal ? .58f : hex==Shell ? .36f : 0);
+            material.SetFloat("_Smoothness",metal ? .54f : hex==Shell ? .47f : hex==Leather ? .31f :
+                hex==Felt || hex==Cloth || hex==Jeans || hex==Suede || hex==Jacket ? .08f :
+                hex==Tile ? .35f : hex==Rubber ? .13f : .23f);
+            if (hex==Oak) Surface(material,"wood_table_001","F6D5BA",new Vector2(.09f,1),.52f);
+            if (hex==Leather || hex=="9E6147" || hex=="B06D51")
+                Surface(material,"leather_white",hex==Leather?"464950":hex,new Vector2(1.5f,1),.65f);
+            if (hex==Jeans) Surface(material,"denim_fabric","A4AEBF",Vector2.one,.39f);
+            if (hex==Shell) Surface(material,"denim_fabric","283240",new Vector2(2.7f,1.3f),.23f,false);
+            if (hex==Jacket || hex==Cloth || hex==Suede || hex==Webbing)
+                Surface(material,"denim_fabric",hex,hex==Cloth?new Vector2(1,4):new Vector2(1.5f,1.4f),.68f,false);
+            if (hex==Felt || hex==Rubber)
+                Surface(material,"rubber_tiles",hex==Felt?"C8CDD2":hex,new Vector2(.38f,.38f),.81f,hex==Felt);
             if (hex == Warm || hex == Accent || hex == Ice || hex == Porcelain)
             {
                 material.EnableKeyword("_EMISSION");
@@ -61,6 +49,18 @@ namespace Club
             }
             palette.Add(hex,material);
             return material;
+        }
+
+        void Surface(Material mat,string name,string tint,Vector2 tiling,float relief,bool albedo=true)
+        {
+            string path="Surfaces/"+name;
+            var normal=Resources.Load<Texture2D>(path+"_nor_gl_1k");
+            if (albedo) mat.SetTexture("_BaseMap",Resources.Load<Texture2D>(path+"_diff_1k"));
+            mat.color=Tint(tint);
+            mat.SetTextureScale("_BaseMap",tiling);
+            mat.SetTexture("_BumpMap",normal);
+            mat.SetFloat("_BumpScale",relief);
+            mat.EnableKeyword("_NORMALMAP");
         }
 
         // Rounded cuboid. Sample the edge arcs densely and leave the flat centre as one quad.
@@ -156,7 +156,11 @@ namespace Club
                 hoop=new Mesh { name="Wheel rim" };
                 hoop.SetVertices(verts);
                 hoop.SetTriangles(tris,0);
+                var uv=new Vector2[verts.Count];
+                for(int i=0;i<uv.Length;i++) uv[i]=new Vector2(i/10/48f,i%10/10f);
+                hoop.uv=uv;
                 hoop.RecalculateNormals();
+                hoop.RecalculateTangents();
             }
             var ring=new GameObject("Ring");
             ring.transform.SetParent(t,false);
@@ -173,39 +177,130 @@ namespace Club
             if (palette.TryGetValue(key,out var ready)) return ready;
             var tex=new Texture2D(512,256,TextureFormat.RGBA32,true);
             var pixels=new Color32[512*256];
-            var sky=Tint("233251");
-            var glow=Tint("FF8355");
-            var white=Tint("FFEDD6");
-            for (int j=0;j<256;j++)
-            for (int i=0;i<512;i++)
+            var sky=Tint("294B79");
+            var glow=Tint("FF8149");
+            var white=Tint("FFF1DC");
+            var cyan=Tint("63E0E6");
+            var ink=Tint("101827");
+            var slate=Tint("28374D");
+            var haze=Tint("FFBD82");
+            var moss=Tint("67754C");
+            var rock=Tint("686782");
+            var asphalt=Tint("494657");
+
+            // Front face of Unity's cube is inverted on both axes.
+            void Pixel(int x,int y,Color color) => pixels[(255-y)*512+511-x]=color;
+            void Rect(int x,int y,int w,int h,Color color)
             {
-                float x=i/512f,y=j/256f;
-                var col=Color.Lerp(glow,sky,Mathf.Clamp01((y-.48f)*2));
-                float dx=x-.68f,dy=y-.65f;
-                if (dx*dx*4+dy*dy<.012f) col=white;
-                if (y<.44f+.24f*Mathf.PerlinNoise(x*9,21)) col=sky*.92f;
-                if (y<.42f+.20f*Mathf.PerlinNoise(x*14,37)) col=sky*.64f;
-                if (y<.48f)
+                for (int j=y;j<y+h;j++)
+                for (int i=x;i<x+w;i++) Pixel(i,j,color);
+            }
+            void Label(int x,int y,string text,int unit,Color color)
+            {
+                const string chars="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/";
+                string[] glyphs={"699F9","E9E9E","78887","E999E","F8E8F","F8E88","78B97",
+                    "99F99","E444E","71196","9ACA9","8888F","9FF99","9DB99","69996",
+                    "E9E88","699B7","E9EA9","78E1E","F4444","99996","999A4","99FF9","99699",
+                    "99644","F124F","69996","4C44E","E168F","E161E","99F11","F8E1E","68E96",
+                    "F1244","69696","69716","12248"};
+                foreach (char c in text)
                 {
-                    float depth=.48f-y;
-                    float lane=Mathf.Abs(x-.5f-.068f*Mathf.Sin(13*depth));
-                    col=lane<depth*.86f ? sky : sky*.38f;
-                    if (Mathf.Abs(lane-.81f*depth)<depth*.018f) col=white;
-                    if (lane>.86f*depth && lane<1.05f*depth) col=Mathf.Sin(10/(depth+.018f))>0 ? white : glow;
-                    if (lane<.013f*depth && Mathf.Cos(3/(depth+.01f))>0) col=white;
+                    int g=chars.IndexOf(c);
+                    if (g>=0)
+                        for(int j=0;j<5;j++)
+                        {
+                            int row=System.Convert.ToInt32(glyphs[g].Substring(j,1),16);
+                            for(int i=0;i<4;i++)
+                                if((row & (8>>i))!=0) Rect(x+unit*i,y+(4-j)*unit,unit,unit,color);
+                        }
+                    x+=unit*5;
                 }
-                if (desk)
+            }
+            if (desk)
+            {
+                Rect(0,0,512,256,ink);
+                Rect(0,212,512,44,slate);
+                for(int i=0;i<3;i++)
+                for(int j=0;j<21;j++) Rect(19+i*11+j/3,223+j,7,1,i==2?glow:white);
+                Label(68,225,"SIM CLUB",4,white);
+                Rect(407,230,7,7,cyan);
+                Label(428,229,"ONLINE",2,cyan);
+                Rect(18,24,141,169,slate*.65f);
+                Rect(18,155,141,38,sky);
+                Rect(18,155,5,38,glow);
+                Label(37,167,"CATALOG",3,white);
+                Label(37,127,"ORDERS",2,cyan);
+                Label(37,92,"RIGS",2,cyan);
+                Label(37,57,"STORAGE",2,cyan);
+                Rect(174,24,318,169,slate);
+                for (int y=25;y<193;y++)
+                for (int x=175;x<492;x++)
                 {
-                    col=sky*.42f;
-                    if (i>28 && i<480 && j>198 && j<202) col=glow;
-                    if (i>30 && i<144 && j>216 && j<231) col=white;
-                    if (i>28 && i<478 && j>48 && j<175 && (i-28)%114<102) col=sky;
-                    if (i>=30 && i<480 && j>=22 && j<29 && (i-30)%30<23) col=sky;
-                    for (int a=0;a<4;a++)
-                        if (i>42+114*a && i<116+114*a && j>72 && j<82+23*a) col=a==3 ? glow : Tint("68BEC8");
+                    float dx=x-253,dy=y-110;
+                    float r=Mathf.Sqrt(dx*dx+dy*dy);
+                    if (r<70) Pixel(x,y,ink);
+                    if ((r>47 && r<55) || (r<50 && (Mathf.Abs(dy+Mathf.Abs(dx)*.21f)<4
+                        || (dy<0 && Mathf.Abs(dx)<5)))) Pixel(x,y,dy>44 && Mathf.Abs(dx)<4 ? glow : white);
+                    if (r<18) Pixel(x,y,slate);
+                    if (r<8) Pixel(x,y,glow);
                 }
-                // Unity's cube front face is flipped on both texture axes.
-                pixels[(255-j)*512+(511-i)]=col;
+                Label(339,154,"SERIES 01",2,cyan);
+                Label(339,108,"GT KIT",5,white);
+                Rect(339,53,127,32,glow);
+                Label(361,63,"OPEN /",3,ink);
+            }
+            else
+            {
+                // Sunset above a mountain pass. Project track markings and rails by inverse depth.
+                for(int i=0;i<512;i++)
+                {
+                    float x=i/512f;
+                    float ridge=.52f+.21f*Mathf.PerlinNoise(x*8,17)+.055f*Mathf.PerlinNoise(x*38,31);
+                    float ridge2=.48f+.15f*Mathf.PerlinNoise(x*13,23)+.043f*Mathf.PerlinNoise(x*52,6);
+                    float pine=.461f+Mathf.Abs(x-.5f)*(.24f+.14f*Mathf.PerlinNoise(x*17,34)
+                        +.16f*Mathf.Abs(Mathf.Sin(i*1.74f)));
+                    float dx=(x-.667f)*2.32f;
+                    for(int j=0;j<256;j++)
+                    {
+                        float y=j/256f;
+                        float d=.452f-y;
+                        float noise=Mathf.Repeat(i*.7167f+j*.329f+i*j*.0034f,1);
+                        float sun=dx*dx+(y-.696f)*(y-.696f);
+                        float bloom=.015f/(.016f+sun);
+                        var col=Color.Lerp(glow,sky,(y-.545f)*2.2f);
+                        if(y>.62f && Mathf.PerlinNoise(x*7,y*55)>.64f) col=Color.Lerp(col,haze,.28f);
+                        if (sun<.0043f) col=white;
+                        if (y<ridge) col=Color.Lerp(rock,haze,.22f);
+                        if (y<ridge2) col=Color.Lerp(slate,rock,.4f);
+                        if (y<pine) col=ink*(1+noise*.35f);
+                        if (d>0)
+                        {
+                            float bend=.21f*Mathf.Exp(-d*15)*Mathf.Sin(2.8f+d*41);
+                            float lane=Mathf.Abs(x-.5f-bend)/d;
+                            float stripe=Mathf.Repeat(2.6f/(d+.001f),1);
+                            col=lane<.94f ? asphalt*(.92f+noise*.15f) : moss*(.77f+.3f*noise);
+                            if (lane>.49f && lane<.67f) col*=.87f;
+                            if (lane>.88f && lane<.904f) col=white;
+                            if (lane>.94f && lane<1.092f) col=stripe<.5f ? glow : white;
+                            if (lane>1.42f) col=stripe<.45f ? rock : slate;
+                            if (lane>1.52f) col=ink;
+                            if (lane>1.57f) col=rock;
+                            if (lane>1.61f) col=ink;
+                            if (lane>1.88f) col=slate;
+                            col=Color.Lerp(col,haze,.33f*Mathf.Exp(-d*22));
+                        }
+                        Pixel(i,j,Color.Lerp(col,haze,bloom*.52f));
+                    }
+                }
+                Rect(12,217,98,26,ink);
+                Label(22,225,"LAP 2/3",2,white);
+                Rect(12,215,51,2,glow);
+                Rect(358,10,143,42,ink);
+                Rect(366,16,30,29,glow);
+                Label(373,20,"4",4,ink);
+                Label(405,20,"146",4,white);
+                Label(467,20,"KM",2,cyan);
+                for (int i=0;i<16;i++) Rect(358+i*9,53,7,5,i<9?cyan:i<12?glow:slate);
             }
             tex.SetPixels32(pixels);
             tex.Apply(true,true);
@@ -235,59 +330,46 @@ namespace Club
                 foreach (float z in new[]{.28f,.36f})
                     Round(t,"Bolt",x+side*.056f,.15f,z,.033f,.01f,Rubber,0,90);
                 Detail(t,"Seat slider",side*.194f,.225f,-.47f,.05f,.072f,.58f,Alloy,.01f);
-                Detail(t,"Thigh support",side*.24f,.45f,-.435f,.115f,.19f,.57f,Leather,.055f,9);
-                Detail(t,"Piping",side*.245f,.54f,-.435f,.028f,.018f,.48f,Trim,.008f,9);
-                Detail(t,"Side bolster",side*.242f,.815f,-.625f,.122f,.63f,.25f,Leather,.058f,-14,side*-5,side*-16);
-                Detail(t,"Harness",side*.122f,.81f,-.586f,.054f,.62f,.025f,Trim,.009f,-14);
-                Detail(t,"Shoulder",side*.219f,1.08f,-.719f,.174f,.16f,.24f,Leather,.068f,-14,side*-18,-side*21);
-                Detail(t,"Shell seam",side*.188f,.789f,-.76f,.012f,.464f,.015f,Trim,.005f,-14);
-                Detail(t,"Shoulder strap",side*.117f,.792f,-.783f,.046f,.522f,.019f,"A83E26",.007f,-14);
-                Detail(t,"Adjuster",side*.117f,.897f,-.82f,.059f,.062f,.021f,Frame,.006f,-14);
-                Detail(t,"Adjuster latch",side*.117f,.894f,-.83f,.032f,.037f,.011f,Alloy,.004f,-14);
                 Detail(t,"Rail cap",x,.115f,-.913f,.081f,.122f,.022f,Rubber,.006f);
                 Detail(t,"Rail badge",x,.115f,-.925f,.048f,.012f,.003f,Trim);
                 Detail(t,"Deck stripe",x+side*.035f,.525f,.277f,.003f,.47f,.018f,Rubber,0,-9);
-                Detail(t,"Harness port",side*.118f,1.059f,-.825f,.122f,.069f,.042f,Alloy,.02f,-14);
-                Detail(t,"Slot",side*.118f,1.059f,-.846f,.093f,.043f,.022f,Rubber,.01f,-14);
+                foreach (float z in new[]{-.78f,-.26f,.75f})
+                    Round(t,"Locking nut",x,.181f,z,.029f,.017f,Alloy,0);
+                Detail(t,"Profile cap",x,.897f,.22f,.073f,.021f,.103f,Rubber,.008f,-9);
+                Detail(t,"Deck insert",x,.518f,.228f,.016f,.699f,.013f,Rubber,0,-9);
             }
             foreach (float z in new[]{-.78f,-.26f,.75f})
                 Detail(t,"Brace",0,.131f,z,.54f,.08f,.08f,Frame,.008f);
-            Detail(t,"Seat cushion",0,.355f,-.43f,.47f,.169f,.59f,Cloth,.072f,9);
-            Detail(t,"Composite shell",0,.812f,-.69f,.49f,.96f,.155f,Rubber,.074f,-14);
-            for (int j=0;j<4;j++)
-                Detail(t,"Vent",0,.693f+j*.032f,-.745f-j*.008f,.126f,.014f,.014f,Frame,.006f,-14);
-            Detail(t,"Alcantara",0,.771f,-.604f,.394f,.618f,.14f,Cloth,.065f,-14);
-            Detail(t,"Head pad",0,1.232f,-.793f,.356f,.26f,.188f,Leather,.079f,-14);
-            for (int i=-1;i<=1;i++)
-                Detail(t,"Club insignia",i*.051f,1.242f,-.888f,.031f,.078f,.008f,i==1 ? Trim : Porcelain,0,-14,-22);
+            Bucket(t);
             Detail(t,"Pedal tray",0,.226f,.651f,.48f,.044f,.431f,Alloy,.014f,-12);
             for (int i=-1;i<=1;i++)
             {
                 Detail(t,"Pedal arm",i*.15f,.339f,.68f,.045f,.209f,.04f,Frame,.01f,-22);
+                Round(t,"Pivot",i*.15f,.271f,.671f,.042f,.081f,Frame,0,90);
+                Detail(t,"Load cell",i*.15f,.334f,.763f,.037f,.042f,.169f,Trim,.016f,21);
                 Detail(t,"Pedal plate",i*.15f,.429f,.681f,.102f,.15f,.032f,Alloy,.014f,-19);
                 for (int j=-1;j<=1;j++)
                     Detail(t,"Tread",i*.15f,.423f+.033f*j,.661f-.011f*j,.075f,.012f,.009f,Rubber,0,-19);
             }
             Detail(t,"Steering deck",0,.81f,.236f,.631f,.055f,.201f,Frame,.013f);
-            Detail(t,"Motor",0,.904f,.215f,.226f,.15f,.303f,Leather,.031f);
+            Detail(t,"Motor",0,.904f,.215f,.226f,.15f,.303f,Shell,.031f);
+            Round(t,"Drive shaft",0,.912f,.061f,.135f,.036f,Rubber);
+            Round(t,"Clamp",0,.912f,.027f,.106f,.018f,Trim);
+            for (int k=0;k<11;k++)
+                Detail(t,"Rev light",(k-5)*.013f,.988f,.076f,.009f,.006f,.009f,k<5?Ice:k<8?Warm:Accent);
             for (int i=0;i<6;i++)
                 Detail(t,"Cooling fin",0,.915f,.109f+.036f*i,.236f,.159f,.016f,Frame,.006f);
             Round(t,"Quick release",0,.912f,.013f,.09f,.15f,Alloy);
-            Ring(t,0,.912f,-.061f,.161f,Rubber);
-            Detail(t,"Centre index",0,1.073f,-.061f,.026f,.041f,.041f,Accent,.01f);
-            Detail(t,"Spokes",0,.912f,-.062f,.3f,.048f,.026f,Frame,.011f);
-            Detail(t,"Spoke",0,.842f,-.062f,.047f,.143f,.024f,Frame,.01f);
-            Round(t,"Hub",0,.912f,-.082f,.105f,.03f,Rubber);
-            Round(t,"Dial",0,.912f,-.099f,.039f,.01f,Trim);
-            for (int i=-1;i<=1;i+=2)
-            {
-                Round(t,"Button",i*.093f,.912f,-.081f,.023f,.01f,i==1 ? Accent : Ice);
-                Detail(t,"Shifter",i*.109f,.963f,-.015f,.05f,.113f,.013f,Alloy,.005f);
-            }
+            Wheel(t);
+            Cord(t,"USB harness",Rubber,.009f,new(.097f,.912f,.373f),new(.193f,.863f,.426f),
+                new(.217f,.709f,.48f),new(.224f,.684f,.634f),new(.271f,.661f,.918f));
+            Cord(t,"DisplayPort",Rubber,.008f,new(0,1.166f,.545f),new(.066f,1.028f,.638f),
+                new(.078f,.806f,.692f),new(.149f,.654f,.85f),new(.263f,.603f,.93f));
             Detail(t,"Screen support",0,.722f,.604f,.072f,1.154f,.062f,Frame,.012f);
             Detail(t,"Ultrawide",0,1.217f,.513f,.969f,.422f,.065f,Rubber,.024f);
             Detail(t,"Display",0,1.221f,.478f,.936f,.385f,.006f,Dark)
                 .GetComponent<Renderer>().sharedMaterial=Panel(false);
+            Detail(t,"Standby",.433f,1.015f,.477f,.024f,.004f,.005f,Ice);
             Detail(t,"Tower",.315f,.449f,.739f,.19f,.501f,.369f,Leather,.02f);
             for (int i=0;i<6;i++)
                 Detail(t,"Case vent",.411f,.446f,.632f+i*.041f,.003f,.321f,.014f,Rubber);
@@ -297,6 +379,7 @@ namespace Club
                 Ring(t,.315f,y,.536f,.061f,Ice);
                 Round(t,"Fan",.315f,y,.533f,.044f,.013f,Frame);
             }
+            Batch(t,"Chassis");
         }
 
         void Spot(string name,Vector3 origin,Vector3 aim,string hue,float power,float cone,bool shadow)
@@ -355,15 +438,29 @@ namespace Club
             Detail(root,"Mouse",-2.349f,.913f,-.86f,.069f,.048f,.118f,Leather,.021f);
             for (int row=0;row<4;row++)
             for (int i=0;i<13;i++)
-                Detail(root,"Key",-2.889f+i*.0315f,.924f,-.951f+.037f*row,.029f,.014f,.031f,
+                if (row!=0 || i<3 || i>8) Detail(root,"Key",-2.889f+i*.0315f,.924f,-.951f+.037f*row,.029f,.014f,.031f,
                     i==0 && row==3 ? Trim : Rubber);
-            Round(root,"Cup",-3.352f,.96f,-.759f,.102f,.16f,"E4CEAE",0);
-            Round(root,"Coffee",-3.352f,1.041f,-.759f,.09f,.003f,"482B21",0);
+            Detail(root,"Spacebar",-2.716f,.924f,-.951f,.187f,.014f,.031f,Leather,.003f);
+            Detail(root,"Scroll wheel",-2.349f,.937f,-.834f,.009f,.008f,.029f,Trim,.003f);
+            Round(root,"Coaster",-3.352f,.886f,-.759f,.161f,.01f,Leather,0);
+            var cup=Group(root,"Espresso",new Vector3(-3.352f,.889f,-.759f));
+            Loft(cup,"Stoneware mug","E4CEAE",1,S(0,.078f,.078f),S(.008f,.093f,.093f),
+                S(.029f,.103f,.103f),S(.119f,.113f,.113f),S(.121f,.105f,.105f));
+            Cord(cup,"Handle","E4CEAE",.009f,new(-.05f,.097f,0),new(-.078f,.096f,0),
+                new(-.09f,.088f,0),new(-.093f,.072f,0),new(-.089f,.054f,0),
+                new(-.078f,.042f,0),new(-.05f,.034f,0));
+            Round(root,"Coffee",-3.352f,1.011f,-.759f,.098f,.003f,"482B21",0);
             Detail(root,"Monitor LED",-2.359f,1.063f,-.689f,.034f,.006f,.005f,Ice);
             Detail(root,"Shelf",-2.78f,1.874f,-.114f,2.25f,.044f,.278f,Frame,.012f);
             Detail(root,"Diffuser",-2.78f,1.849f,-.219f,2.18f,.015f,.024f,Warm);
             for (int i=0;i<6;i++)
                 Detail(root,"Manual",-3.662f+i*.068f,2.02f,-.108f,.06f,.248f,.167f,i%2==0 ? Leather : Trim,.006f);
+            for(int i=0;i<6;i++)
+            {
+                float x=-3.662f+i*.068f;
+                Detail(root,"Spine band",x,1.943f,-.192f,.052f,.007f,.003f,"E4CEAE");
+                Detail(root,"Spine label",x,2.098f,-.192f,.038f,.018f,.003f,"E4CEAE");
+            }
             Plant(-1.984f,.886f,-.701f,.35f);
             Plant(-2.077f,1.899f,-.117f,.3f);
             Plant(3.62f,0,-2.137f,.91f);
@@ -399,13 +496,17 @@ namespace Club
             }
             Wordmark();
             Circuit();
+            Batch(root,"Hall");
+            Spot("Oak grazer",new Vector3(.172f,2.67f,1.91f),new Vector3(-.63f,1.27f,2.41f),"FF9958",5,81,false);
+            Spot("Indirect warm wash",new Vector3(-1.997f,1.82f,-.36f),new Vector3(-2.68f,1.27f,.03f),"FFBE7F",1.62f,107,false);
             Spot("Circuit grazer",new Vector3(3.22f,2.677f,-1.511f),new Vector3(4,1.707f,-1.511f),"FFCCA4",3,104,false);
             Spot("Reception",new Vector3(-2.9f,2.73f,-1.32f),new Vector3(-2.72f,.75f,-.45f),"FFE1BC",9,104,true);
             Spot("Storage",new Vector3(-2.75f,2.76f,1.44f),new Vector3(-2.69f,0,1.36f),"FFF1DF",7,94,false);
-            Spot("Key",new Vector3(.05f,2.755f,-1.44f),new Vector3(1.47f,.38f,.15f),"FFE1C1",14,107,true);
-            Spot("Rim",new Vector3(3.53f,2.756f,1.67f),new Vector3(1.66f,.635f,-.22f),"A8D4FF",13,104,true);
+            Spot("Key",new Vector3(.05f,2.755f,-1.44f),new Vector3(1.47f,.38f,.15f),"FFE3CA",17,98,true);
+            Spot("Rim",new Vector3(3.53f,2.756f,1.67f),new Vector3(1.66f,.635f,-.22f),"9FCDFF",18,95,true);
             Spot("Wall wash",new Vector3(1.77f,2.76f,1.631f),new Vector3(1.77f,1.475f,2.48f),"FFD2A1",5,123,false);
-            Spot("Lounge",new Vector3(3.11f,2.68f,-1.59f),new Vector3(2.47f,.22f,-2.2f),"FFB982",7,106,false);
+            Spot("Screen fill",new Vector3(1.02f,1.96f,2.26f),new Vector3(1.06f,.94f,-.116f),"95D8FF",5,82,false);
+            Spot("Lounge",new Vector3(2.11f,2.68f,-1.59f),new Vector3(2.47f,.22f,-2.2f),"FFB982",10,106,false);
         }
 
         void Plant(float x,float y,float z,float h)
@@ -414,15 +515,22 @@ namespace Club
             pot.SetParent(root,false);
             pot.localPosition=new Vector3(x,y,z);
             pot.localScale=Vector3.one*h;
-            Round(pot,"Stoneware",0,.168f,0,.389f,.336f,Cloth,0);
-            Round(pot,"Soil",0,.338f,0,.363f,.012f,Rubber,0);
-            for (int i=0;i<14;i++)
+            Loft(pot,"Clay planter",Cloth,1,S(0,.28f,.28f),S(.022f,.325f,.325f),
+                S(.278f,.386f,.386f),S(.334f,.385f,.385f),S(.339f,.36f,.36f));
+            Round(pot,"Soil",0,.339f,0,.358f,.01f,Rubber,0);
+            for (int i=0;i<24;i++)
             {
-                float a=i*137f;
-                float r=.045f+i*.01f;
-                Detail(pot,"Leaf",r*Mathf.Sin(a*Mathf.Deg2Rad),.635f-i*.011f,r*Mathf.Cos(a*Mathf.Deg2Rad),
-                    .093f,.643f-i*.018f,.036f,i%2==0 ? "547952" : "366457",.017f,9+3*i,0,a);
+                // Folded, tapered leaves with progressively more droop on the outer whorl.
+                var blade=Loft(pot,"Lance",i%3==0?"6F994C":i%3==1?"357054":"488049",.78f,
+                    S(0,.012f,.012f),S(.168f,.019f,.014f,.012f),S(.252f,.072f,.018f,.041f,-.012f),
+                    S(.364f,.096f,.021f,.105f,-.024f),S(.46f,.082f,.017f,.194f,-.019f),
+                    S(.526f,.048f,.009f,.295f,-.012f),S(.543f,.004f,.004f,.393f));
+                float a=i*137.508f, pitch=3*i-22;
+                blade.localRotation=Quaternion.Euler(pitch,a,7*Mathf.Sin(i));
+                blade.localPosition=Vector3.up*.327f+Quaternion.Euler(0,a,0)*Vector3.forward*(i*.004f);
+                blade.localScale=new Vector3(1,1-i*.017f,1-i*.022f);
             }
+            Batch(pot,"Fern");
         }
 
         void Circuit()

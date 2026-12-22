@@ -1,0 +1,109 @@
+using UnityEngine;
+
+namespace Club
+{
+    // Articulated meshes use the rig's local coordinates. All times are scaled game seconds.
+    public sealed class DriverPose : MonoBehaviour
+    {
+        internal sealed class Side
+        {
+            internal Transform upper,lower,hand,thigh,shin,shoe;
+        }
+        internal readonly Side[] limbs=new Side[2];
+        internal Transform spine,head;
+        internal Transform wheel;
+        float phase;
+        bool seatedOnLoad;
+        Vector3 approach;
+        Quaternion facing;
+        static readonly Vector3 Toe = new Vector3(0,-.06f,.199f);
+        internal Vector3 FootContact(int i) => limbs[i].shoe.TransformPoint(Toe);
+        internal Vector3 Grip(int i) => wheel.TransformPoint(new Vector3(i==0?-.161f:.161f,0,0));
+        internal static Vector3 Pedal(int i) => new Vector3(i==0?0:.15f,.423f,.66f);
+
+        // Two-bone IK with explicit elbow/knee pole and a stable limit at full extension.
+        static Vector3 Bend(Vector3 start,Vector3 end,float a,float b,Vector3 pole)
+        {
+            var axis=end-start;
+            float d=Mathf.Max(.001f,axis.magnitude);
+            axis/=d;
+            float x=Mathf.Clamp((a*a-b*b+d*d)/(2*d),0,a);
+            return start+axis*x+Vector3.ProjectOnPlane(pole,axis).normalized*Mathf.Sqrt(Mathf.Max(0,a*a-x*x));
+        }
+
+        static void Bone(Transform part,Vector3 from,Vector3 to,float length)
+        {
+            part.localPosition=from;
+            part.localRotation=Quaternion.FromToRotation(Vector3.up,to-from);
+            part.localScale=new Vector3(1,(to-from).magnitude/length,1);
+        }
+
+        void Solve(int i,Vector3 palm,Quaternion glove,Vector3 ankle,Quaternion trainer)
+        {
+            int sign=i*2-1;
+            var limb=limbs[i];
+            var shoulder=spine.localPosition+spine.localRotation*new Vector3(.193f*sign,.425f,0);
+            var wrist=palm+glove*new Vector3(sign*.01f,0,-.052f);
+            var elbow=Bend(shoulder,wrist,.297f,.264f,new Vector3(.44f*sign,-1,-.45f));
+            Bone(limb.upper,elbow,shoulder,.299f);
+            Bone(limb.lower,wrist,elbow,.265f);
+            limb.hand.SetLocalPositionAndRotation(palm,glove);
+            var hip=spine.localPosition+new Vector3(.09f*sign,0,0);
+            var knee=Bend(hip,ankle,.451f,.43f,new Vector3(.11f*sign,.5f,1));
+            Bone(limb.thigh,knee,hip,.45f);
+            Bone(limb.shin,ankle,knee,.425f);
+            limb.shoe.SetLocalPositionAndRotation(ankle,trainer);
+        }
+
+        internal void Stride(float distance)
+        {
+            phase+=distance*4.94f;
+            float swing=Mathf.Sin(phase);
+            spine.SetLocalPositionAndRotation(new Vector3(0,.926f+.031f*swing*swing,0),
+                Quaternion.Euler(4,-7*swing,2*swing));
+            head.localRotation=Quaternion.Euler(-2,5*swing,0);
+            for(int i=0;i<2;i++)
+            {
+                int side=2*i-1;
+                float step=swing*side;
+                float lift=Mathf.Max(0,Mathf.Cos(phase)*side);
+                Solve(i,new Vector3(.242f*side,.787f+.027f*lift,.063f-.186f*step),
+                    Quaternion.Euler(80+step*17,0,0),
+                    new Vector3(.086f*side,.085f+.116f*lift,step*.288f),Quaternion.Euler(lift*21,0,0));
+            }
+        }
+
+        internal void Board(Transform mount,bool restored)
+        {
+            seatedOnLoad=restored;
+            approach=restored ? mount.position : transform.position;
+            facing=restored ? mount.rotation : transform.rotation;
+            Drive(mount,restored ? 1 : 0);
+        }
+
+        internal void Drive(Transform mount,float seconds)
+        {
+            if (!wheel || wheel.parent!=mount) wheel=mount.Find("Steering");
+            float sit=seatedOnLoad ? 1 : Mathf.SmoothStep(0,1,seconds/.72f);
+            float enter=Mathf.SmoothStep(0,1,seconds/.52f);
+            transform.SetPositionAndRotation(Vector3.Lerp(approach,mount.position,enter),
+                Quaternion.Slerp(facing,mount.rotation,enter));
+            float turn=17*Mathf.Sin(seconds*1.69f)+6*Mathf.Sin(seconds*3.17f);
+            wheel.localRotation=Quaternion.Euler(0,0,turn*sit);
+            var pelvis=Vector3.Lerp(new Vector3(0,.946f,0),new Vector3(0,.506f,-.404f),sit);
+            spine.SetLocalPositionAndRotation(pelvis,
+                Quaternion.Euler(Mathf.Lerp(6,-9,sit)+12*Mathf.Sin(sit*Mathf.PI)+Mathf.Sin(seconds*2)*.6f,
+                    -turn*.081f,turn*.055f));
+            head.localRotation=Quaternion.Euler(11+Mathf.Sin(seconds*1.34f),-turn*.23f,0);
+            for(int i=0;i<2;i++)
+            {
+                int sign=i*2-1;
+                var trainer=Quaternion.Euler(-42*sit,0,0);
+                var ankle=Vector3.Lerp(new Vector3(.1f*sign,.085f,0),Pedal(i)-trainer*Toe,sit);
+                var hand=Vector3.Lerp(new Vector3(sign*.243f,.81f,.081f),
+                    wheel.localPosition+wheel.localRotation*new Vector3(sign*.161f,0,0),sit);
+                Solve(i,hand,Quaternion.Slerp(Quaternion.Euler(80,0,0),wheel.localRotation,sit),ankle,trainer);
+            }
+        }
+    }
+}
