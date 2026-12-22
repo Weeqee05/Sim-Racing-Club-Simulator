@@ -56,7 +56,7 @@ namespace Club
                 int index = pair.Key;
                 if (!state.IsBusy(index))
                 {
-                    room.Mount(index).Find("Steering").localRotation=Quaternion.identity;
+                    pair.Value.GetComponent<DriverPose>().StopReplay();
                     Destroy(pair.Value.gameObject);
                     departure.Add(index);
                 }

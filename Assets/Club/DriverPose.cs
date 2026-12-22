@@ -13,6 +13,13 @@ namespace Club
         internal Transform spine,head;
         internal Transform wheel;
         float phase;
+        Renderer monitor;
+        MaterialPropertyBlock display;
+        internal void StopReplay()
+        {
+            if (monitor) monitor.SetPropertyBlock(null);
+            if (wheel) wheel.localRotation=Quaternion.identity;
+        }
         bool seatedOnLoad;
         Vector3 approach;
         Quaternion facing;
@@ -78,12 +85,19 @@ namespace Club
             seatedOnLoad=restored;
             approach=restored ? mount.position : transform.position;
             facing=restored ? mount.rotation : transform.rotation;
-            Drive(mount,restored ? 1 : 0);
+            Drive(mount,0);
         }
 
         internal void Drive(Transform mount,float seconds)
         {
-            if (!wheel || wheel.parent!=mount) wheel=mount.Find("Steering");
+            if (!wheel || wheel.parent!=mount)
+            {
+                wheel=mount.Find("Steering");
+                monitor=ClubRoom.Monitor(mount);
+                display ??= new MaterialPropertyBlock();
+            }
+            display.SetFloat("_Travel",seconds);
+            monitor.SetPropertyBlock(display);
             float sit=seatedOnLoad ? 1 : Mathf.SmoothStep(0,1,seconds/.72f);
             float enter=Mathf.SmoothStep(0,1,seconds/.52f);
             transform.SetPositionAndRotation(Vector3.Lerp(approach,mount.position,enter),

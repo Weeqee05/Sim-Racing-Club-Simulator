@@ -305,6 +305,17 @@ namespace Club
             tex.SetPixels32(pixels);
             tex.Apply(true,true);
             maps.Add(tex);
+            if (!desk)
+            {
+                var replay=Resources.Load<Shader>("ClubPass");
+                if (replay && replay.isSupported)
+                {
+                    var monitor=new Material(replay) {name=key};
+                    monitor.SetTexture("_Sky",tex);
+                    palette.Add(key,monitor);
+                    return monitor;
+                }
+            }
             var panel=new Material(shader) { name=key, color=Color.black };
             panel.SetFloat("_Smoothness",.3f);
             panel.EnableKeyword("_EMISSION");

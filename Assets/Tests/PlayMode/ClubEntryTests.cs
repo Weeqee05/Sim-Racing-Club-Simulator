@@ -110,8 +110,25 @@ namespace Club.Tests
                     Aim(camera,new Vector3(-.755f,.03f,-1.076f),new Vector3(1.235f,.972f,.46f));
                     game.Act(0,false,false);
                     yield return Capture("Session");
+                    double start=Time.realtimeSinceStartupAsDouble;
+                    int frames=0;
+                    while (frames<180 && Time.realtimeSinceStartupAsDouble-start<3)
+                    {
+                        pose.Drive(pose.wheel.parent,1.25f+(float)(Time.realtimeSinceStartupAsDouble-start));
+                        yield return null;
+                        frames++;
+                    }
+                    double elapsed=Time.realtimeSinceStartupAsDouble-start;
+                    Debug.Log($"Club render sample {Screen.width}x{Screen.height}, {frames} frames in {elapsed:F2}s, {frames/elapsed:F1} FPS (Editor, scripted pose)");
+                    pose.Drive(pose.wheel.parent,1.25f);
                     Aim(camera,new Vector3(.144f,-.308f,.96f),new Vector3(1,1.015f,.268f));
                     yield return Capture("Driver");
+                    var mount=pose.wheel.parent;
+                    Aim(camera,mount.TransformPoint(new Vector3(.095f,-.37f,-.208f)),
+                        mount.TransformPoint(new Vector3(0,1.21f,.478f)));
+                    yield return Capture("Track");
+                    pose.Drive(mount,3.15f);
+                    yield return Capture("Bend");
                     game.enabled=true;
                     flow.enabled=true;
                 }
@@ -156,20 +173,29 @@ namespace Club.Tests
                 var flow=Object.FindAnyObjectByType<VisitorFlow>();
                 var rig=pose.wheel.parent;
                 Assert.Less(rig.GetComponentsInChildren<MeshRenderer>().Length,48);
+                var monitor=ClubRoom.Monitor(rig);
+                Assert.AreEqual("Club/Pass at dusk",monitor.sharedMaterial.shader.name);
+                var frame=new MaterialPropertyBlock();
                 var before=pose.wheel.rotation;
+                float maxTurn=0;
                 for (int sample=0;sample<12;sample++)
                 {
                     flow.Tick(.15f);
+                    maxTurn=Mathf.Max(maxTurn,Quaternion.Angle(before,pose.wheel.rotation));
                     for (int i=0;i<2;i++)
                     {
                         Assert.Less(Vector3.Distance(pose.limbs[i].hand.position,pose.Grip(i)),.002f);
                         Assert.Less(Vector3.Distance(pose.FootContact(i),rig.TransformPoint(DriverPose.Pedal(i))),.003f);
                     }
                 }
-                Assert.Greater(Quaternion.Angle(before,pose.wheel.rotation),5f);
+                monitor.GetPropertyBlock(frame);
+                Assert.AreEqual(1.8f,frame.GetFloat("_Travel"),.001f);
+                Assert.Greater(maxTurn,12f);
                 Assert.AreEqual(3100,game.Current.money);
                 var frozen=pose.wheel.rotation;
                 flow.Tick(0);
+                monitor.GetPropertyBlock(frame);
+                Assert.AreEqual(1.8f,frame.GetFloat("_Travel"),.001f);
                 Assert.Less(Quaternion.Angle(frozen,pose.wheel.rotation),.1f);
                 game.Act(0,true,false);
                 Press(root,"order");

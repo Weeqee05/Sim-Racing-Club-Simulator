@@ -57,6 +57,7 @@ namespace Club
             for (int i=0;i<2;i++)
             {
                 var demo=Rig(false);
+                demos[i]=Monitor(demo.transform);
                 if (i==0) prototype=demo.transform;
                 demo.GetComponent<BoxCollider>().enabled=false;
                 demo.transform.SetParent(display.transform,false);
@@ -87,6 +88,20 @@ namespace Club
         }
 
         Transform prototype;
+        readonly Renderer[] demos=new Renderer[2];
+        readonly MaterialPropertyBlock screenData=new MaterialPropertyBlock();
+
+        internal static Renderer Monitor(Transform mount) =>
+            mount.Find("Chassis Dusk").GetComponent<Renderer>();
+
+        public void AnimateShowroom(float t)
+        {
+            for (int i=0;i<demos.Length;i++)
+            {
+                screenData.SetFloat("_Travel",t+i*3.1f);
+                demos[i].SetPropertyBlock(screenData);
+            }
+        }
 
         GameObject Rig(bool ghost)
         {
@@ -139,6 +154,7 @@ namespace Club
             while (stations.Count<state.stations.Count)
             {
                 var obj=Rig(false);
+                Monitor(obj.transform).SetPropertyBlock(null);
                 Locate(obj,state.stations[stations.Count]);
                 stations.Add(obj);
             }

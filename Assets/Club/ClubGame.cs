@@ -203,6 +203,7 @@ namespace Club
 
         void Update()
         {
+            if (page==Page.Title) room.AnimateShowroom(Time.unscaledTime);
             if (Input.GetKeyDown(KeyCode.Escape))
             {
                 if (page == Page.Paused || page == Page.Shop) Navigate(Page.Playing);
