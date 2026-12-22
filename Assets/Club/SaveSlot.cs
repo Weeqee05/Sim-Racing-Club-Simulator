@@ -1,0 +1,47 @@
+using System;
+using System.IO;
+using System.Xml;
+using System.Xml.Serialization;
+
+namespace Club
+{
+    public static class SaveSlot
+    {
+        static readonly XmlSerializer Format = new XmlSerializer(typeof(ClubState));
+
+        public static void Write(Stream stream, ClubState state)
+        {
+            if (!state.Valid()) throw new InvalidDataException();
+            Format.Serialize(stream, state);
+        }
+
+        public static ClubState Read(Stream stream)
+        {
+            var policy = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit,
+                XmlResolver = null, MaxCharactersInDocument = 32768 };
+            using (var reader = XmlReader.Create(stream, policy))
+            {
+                var state = (ClubState)Format.Deserialize(reader);
+                if (state == null || !state.Valid()) throw new InvalidDataException();
+                return state;
+            }
+        }
+
+        public static void Store(string path, ClubState state)
+        {
+            var staging = path + ".tmp";
+            using (var file = File.Create(staging))
+            {
+                Write(file, state);
+                file.Flush(true);
+            }
+            if (File.Exists(path)) File.Replace(staging, path, path + ".bak");
+            else File.Move(staging, path);
+        }
+
+        public static ClubState Load(string path)
+        {
+            using (var file = File.OpenRead(path)) return Read(file);
+        }
+    }
+}

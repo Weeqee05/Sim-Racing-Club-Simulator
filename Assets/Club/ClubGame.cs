@@ -1,0 +1,256 @@
+using System;
+using System.IO;
+using UnityEngine;
+
+namespace Club
+{
+    public sealed class ClubGame : MonoBehaviour
+    {
+        enum Page { Title, Playing, Paused, Shop, Confirm }
+        [SerializeField] Shader lit = null;
+        ClubState state;
+        ClubRoom room;
+        ClubView ui;
+        CharacterController body;
+        Page page;
+        float pitch, yaw, arrival, speedY;
+        bool english, placing;
+        int turns;
+        int resumeFrame;
+        string slot;
+        string T(string ru, string en) => english ? en : ru;
+
+        sealed class Target : IInteraction
+        {
+            readonly string ru, en;
+            readonly Action use;
+            public Target(string ru, string en, Action use)
+            { this.ru = ru; this.en = en; this.use = use; }
+            public string Prompt(bool english) => english ? en : ru;
+            public void Use() => use();
+        }
+
+        void Start()
+        {
+            slot = Path.Combine(Application.persistentDataPath, "club-v1.xml");
+            state = ClubState.NewGame();
+            room = new ClubRoom(lit,
+                new Target("Каталог", "Catalogue", () => Navigate(Page.Shop)),
+                new Target("Распаковать", "Unpack", Unpack));
+            body = new GameObject("Manager").AddComponent<CharacterController>();
+            body.radius = .28f;
+            body.height = 1.78f;
+            body.center = Vector3.up * .9f;
+            body.stepOffset = .16f;
+            body.skinWidth = .035f;
+            transform.SetParent(body.transform);
+            transform.localPosition = Vector3.up * 1.59f;
+            GetComponent<Camera>().nearClipPlane = .045f;
+            GetComponent<Camera>().fieldOfView = 68;
+            ui = new ClubView(gameObject);
+            Spawn();
+            Navigate(Page.Title);
+        }
+
+        void Spawn()
+        {
+            body.enabled = false;
+            body.transform.position = new Vector3(-2.7f,.03f,-2.05f);
+            body.enabled = true;
+            speedY = yaw = 0;
+            pitch = 13;
+            transform.rotation = Quaternion.Euler(pitch,yaw,0);
+        }
+
+        void Begin(ClubState next)
+        {
+            state = next;
+            turns = 0;
+            arrival = 3;
+            placing = state.delivery == Delivery.Kit;
+            Spawn();
+            room.Refresh(state);
+            Navigate(Page.Playing);
+        }
+
+        void Navigate(Page next)
+        {
+            page = next;
+            room.HidePreview();
+            bool running = next == Page.Playing;
+            if (!Application.isBatchMode)
+            {
+                UnityEngine.Cursor.lockState = running ? CursorLockMode.Locked : CursorLockMode.None;
+                UnityEngine.Cursor.visible = !running;
+            }
+            Time.timeScale = running ? 1 : 0;
+            resumeFrame = Time.frameCount + 1;
+            if (running) { ui.Screen(null,null); return; }
+            string funds = "$" + state.money;
+            if (next == Page.Shop)
+            {
+                ui.Screen(T("Каталог","Catalogue") + "    /    " + funds,
+                    T("Комплект S1  ·  Руль, педали, кокпит, ПК и монитор. Доставка на склад.",
+                      "S1 kit  ·  Wheel, pedals, cockpit, PC and monitor. Delivered to storage."));
+                ui.Action("order", state.CanOrder ? T("Купить","Buy") + "   $" + ClubState.Price :
+                    (state.money < ClubState.Price ? T("Недостаточно средств","Insufficient funds") :
+                    T("Завершите установку","Finish installation")), Buy, state.CanOrder);
+                ui.Action("back",T("Закрыть","Close"), () => Navigate(Page.Playing));
+                return;
+            }
+            if (next == Page.Confirm)
+            {
+                ui.Screen(T("Начать заново?","Start over?"),
+                    T("Новая игра заменит сохранение только при записи.", "Your old save remains until you save again."));
+                ui.Action("confirm",T("Начать","Start"), () => Begin(ClubState.NewGame()));
+                ui.Action("cancel",T("Назад","Back"), () => Navigate(Page.Title));
+                return;
+            }
+            if (next == Page.Title)
+            {
+                ui.Screen("Sim Racing Club Simulator",T("Оборудуйте первое место в своём клубе.", "Set up your first racing station."));
+                ui.Action("new",T("Новая игра","New game"), () =>
+                {
+                    if (File.Exists(slot)) Navigate(Page.Confirm);
+                    else Begin(ClubState.NewGame());
+                });
+            }
+            else
+            {
+                ui.Screen(T("Пауза","Paused"),funds + "    /    " + Objective());
+                ui.Action("resume",T("Продолжить","Resume"), () => Navigate(Page.Playing));
+                ui.Action("save",T("Сохранить","Save"), Save);
+            }
+            ui.Action("load",T("Загрузить","Load"), Load, File.Exists(slot));
+            ui.Action("language",english ? "Русский" : "English", () => {english = !english; Navigate(page);});
+            if (next == Page.Paused)
+                ui.Action("title",T("В меню с сохранением","Save and return"), () => { if (TrySave()) Navigate(Page.Title); });
+            else if (!Application.isEditor) ui.Action("quit",T("Выход","Quit"), () => Application.Quit());
+        }
+
+        void Save() => TrySave();
+        bool TrySave()
+        {
+            try
+            {
+                SaveSlot.Store(slot,state);
+                Navigate(Page.Paused);
+                ui.Message(T("Игра сохранена","Game saved"));
+                return true;
+            }
+            catch (Exception e)
+            {
+                ui.Message(T("Не удалось сохранить","Save failed") + "  " + e.GetType().Name);
+                return false;
+            }
+        }
+
+        void Load()
+        {
+            ClubState next;
+            try { next = SaveSlot.Load(slot); }
+            catch (Exception) { ui.Message(T("Сохранение недоступно или повреждено","Save unavailable or invalid")); return; }
+            Begin(next);
+        }
+
+        void Buy()
+        {
+            if (!state.Order()) return;
+            arrival = 3;
+            Navigate(Page.Playing);
+        }
+
+        void Unpack()
+        {
+            if (!state.Unpack()) return;
+            room.Refresh(state);
+            placing = true;
+        }
+
+        string Objective()
+        {
+            switch (state.delivery)
+            {
+                case Delivery.InTransit: return T("Доставка на склад","Delivery to storage") + "  " + Mathf.CeilToInt(arrival);
+                case Delivery.Box: return T("Склад за стойкой  /  Распакуйте коробку","Storage behind desk  /  Unpack the box");
+                case Delivery.Kit: return T("Установите кокпит в зале", "Place the cockpit in the hall");
+                default: return state.stations.Count > 0 ? T("Место готово!", "Station ready!") :
+                    T("Купите комплект на компьютере", "Order a kit at the computer");
+            }
+        }
+
+        void Update()
+        {
+            if (Input.GetKeyDown(KeyCode.Escape))
+            {
+                if (page == Page.Paused || page == Page.Shop) Navigate(Page.Playing);
+                else if (page == Page.Playing) Navigate(Page.Paused);
+                else if (page == Page.Confirm) Navigate(Page.Title);
+                return;
+            }
+            if (page != Page.Playing || Time.frameCount <= resumeFrame) return;
+            float dt = Time.deltaTime;
+            yaw += Input.GetAxisRaw("Mouse X") * 2;
+            pitch = Mathf.Clamp(pitch - Input.GetAxisRaw("Mouse Y") * 2, -80, 84);
+            transform.rotation = Quaternion.Euler(pitch,yaw,0);
+            Vector3 axis = new Vector3(Input.GetAxisRaw("Horizontal"),0,Input.GetAxisRaw("Vertical"));
+            speedY = body.isGrounded ? -2 : Mathf.Max(-12,speedY - dt*20);
+            body.Move((Quaternion.Euler(0,yaw,0) * Vector3.ClampMagnitude(axis,1)*3 + Vector3.up*speedY)*dt);
+            if (state.delivery == Delivery.InTransit && (arrival -= dt) <= 0 && state.Receive())
+                room.Refresh(state);
+            if (state.delivery == Delivery.Kit && Input.GetKeyDown(KeyCode.B))
+            {
+                placing = !placing;
+                room.HidePreview();
+            }
+            string hint = placing ? Placement() : Interact();
+            ui.Status("$" + state.money + T("   /   Мест  ","   /   Stations  ") + state.stations.Count, Objective(), hint);
+        }
+
+        string Interact()
+        {
+            if (Physics.Raycast(transform.position, transform.forward, out var hit, 2.4f) &&
+                room.actions.TryGetValue(hit.collider, out var target))
+            {
+                if (Input.GetKeyDown(KeyCode.E)) target.Use();
+                return "E    " + target.Prompt(english);
+            }
+            if (state.delivery == Delivery.Kit) return T("B    Разместить", "B    Place");
+            return T("WASD    Ходьба      E    Действие      Esc    Пауза","WASD    Walk      E    Use      Esc    Pause");
+        }
+
+        string Placement()
+        {
+            if (Input.GetKeyDown(KeyCode.R)) turns = (turns+1)%4;
+            if (!Physics.Raycast(transform.position, transform.forward, out var hit, 4.5f)
+                || hit.normal.y < .98f || hit.point.y > .03f)
+            {
+                room.HidePreview();
+                return T("Наведитесь на пол зала      B    Убрать","Aim at the hall floor      B    Stow");
+            }
+            var spot = new Station(Mathf.RoundToInt(hit.point.x*4),Mathf.RoundToInt(hit.point.z*4),turns);
+            bool valid = room.Show(state,spot);
+            if (valid && Input.GetMouseButtonDown(0) && state.Place(spot))
+            {
+                room.Refresh(state);
+                placing = false;
+                return T("Установлено","Installed");
+            }
+            return (valid ? T("ЛКМ    Установить","LMB    Install") : T("Место недоступно","Blocked"))
+                + T("      R    Поворот      B    Убрать","      R    Rotate      B    Stow");
+        }
+
+        void OnApplicationFocus(bool focus)
+        {
+            if (!focus && page == Page.Playing && !Application.isBatchMode) Navigate(Page.Paused);
+        }
+
+        void OnDestroy()
+        {
+            Time.timeScale = 1;
+            if (!Application.isBatchMode) { UnityEngine.Cursor.lockState = CursorLockMode.None; UnityEngine.Cursor.visible = true; }
+            room?.Dispose();
+            ui?.Dispose();
+        }
+    }
+}
