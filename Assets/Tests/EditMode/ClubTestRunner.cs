@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 namespace Club.Tests
 {
     // Explicit local request only. Never change a dirty scene or close the editor.
-    [InitializeOnLoad]
+    [InitializeOnLoad, Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public sealed class ClubTestRunner : ICallbacks
     {
         const string Request = "Logs/ClubTests.request";

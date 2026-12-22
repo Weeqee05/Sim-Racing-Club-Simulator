@@ -93,7 +93,7 @@ namespace Club
             menu.style.display = play ? DisplayStyle.None : DisplayStyle.Flex;
             menu.Clear();
             if (play) return;
-            var badge = Text("PIT  /  01      +      SIM RACING CLUB     ·     0.1",15);
+            var badge = Text("PIT  /  01      +      SIM RACING CLUB     ·     0.2",15);
             badge.style.color = Hot;
             menu.Add(badge);
             menu.Add(Text(title,32));

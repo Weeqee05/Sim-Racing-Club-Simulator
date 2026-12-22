@@ -27,7 +27,7 @@ namespace Club
             Math.Abs(z - other.z) < HalfDepth + other.HalfDepth + 1;
     }
 
-    public sealed class ClubState
+    public sealed partial class ClubState
     {
         public const int Budget = 5000, Price = 2000;
         public int version;
@@ -74,9 +74,9 @@ namespace Club
         public bool Valid()
         {
             if (version != 1 || !Enum.IsDefined(typeof(Delivery), delivery) ||
-                stations == null || stations.Count > Budget / Price) return false;
+                stations == null || stations.Count > 32 || !ValidVisits()) return false;
             int purchases = stations.Count + (delivery == Delivery.None ? 0 : 1);
-            if (money < 0 || money != Budget - purchases * Price) return false;
+            if (money < 0 || money != Budget + (long)paidVisits * Fee - purchases * Price) return false;
             for (int i = 0; i < stations.Count; i++)
             {
                 if (!stations[i].InsideHall) return false;

@@ -5,6 +5,7 @@ using System.Xml.Serialization;
 
 namespace Club
 {
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class SaveSlot
     {
         static readonly XmlSerializer Format = new XmlSerializer(typeof(ClubState));

@@ -2,6 +2,8 @@ using System;
 using System.IO;
 using UnityEngine;
 
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Club.PlayMode")]
+
 namespace Club
 {
     public sealed class ClubGame : MonoBehaviour
@@ -17,7 +19,9 @@ namespace Club
         bool english, placing;
         int turns;
         int resumeFrame;
-        string slot;
+        internal string slot;
+        internal ClubState Current => state;
+        internal void Pause() => Navigate(Page.Paused);
         string T(string ru, string en) => english ? en : ru;
 
         sealed class Target : IInteraction
@@ -174,7 +178,16 @@ namespace Club
                 case Delivery.InTransit: return T("Доставка на склад","Delivery to storage") + "  " + Mathf.CeilToInt(arrival);
                 case Delivery.Box: return T("Склад за стойкой  /  Распакуйте коробку","Storage behind desk  /  Unpack the box");
                 case Delivery.Kit: return T("Установите кокпит в зале", "Place the cockpit in the hall");
-                default: return state.stations.Count > 0 ? T("Место готово!", "Station ready!") :
+                default:
+                    if (state.visits.Count > 0)
+                    {
+                        var visit = state.visits[0];
+                        string status = visit.stage == VisitStage.Walking ? T("Идёт к месту", "Walking to rig") :
+                            Mathf.CeilToInt(visit.remaining) + T(" с", " s");
+                        return T("Занято ", "Busy ") + state.visits.Count + "/" + state.stations.Count +
+                            "   ·   $" + ClubState.Fee + T(" за сеанс", " per session") + "   ·   " + status;
+                    }
+                    return state.stations.Count > 0 ? T("Ждём посетителя", "Waiting for a guest") :
                     T("Купите комплект на компьютере", "Order a kit at the computer");
             }
         }
@@ -196,6 +209,12 @@ namespace Club
             Vector3 axis = new Vector3(Input.GetAxisRaw("Horizontal"),0,Input.GetAxisRaw("Vertical"));
             speedY = body.isGrounded ? -2 : Mathf.Max(-12,speedY - dt*20);
             body.Move((Quaternion.Euler(0,yaw,0) * Vector3.ClampMagnitude(axis,1)*3 + Vector3.up*speedY)*dt);
+            Act(dt, Input.GetKeyDown(KeyCode.E), Input.GetMouseButtonDown(0));
+        }
+
+        internal void Act(float dt, bool use, bool install)
+        {
+            if (page != Page.Playing) return;
             if (state.delivery == Delivery.InTransit && (arrival -= dt) <= 0 && state.Receive())
                 room.Refresh(state);
             if (state.delivery == Delivery.Kit && Input.GetKeyDown(KeyCode.B))
@@ -203,23 +222,23 @@ namespace Club
                 placing = !placing;
                 room.HidePreview();
             }
-            string hint = placing ? Placement() : Interact();
+            string hint = placing ? Placement(install) : Interact(use);
             ui.Status("$" + state.money + T("   /   Мест  ","   /   Stations  ") + state.stations.Count, Objective(), hint);
         }
 
-        string Interact()
+        string Interact(bool use)
         {
             if (Physics.Raycast(transform.position, transform.forward, out var hit, 2.4f) &&
                 room.actions.TryGetValue(hit.collider, out var target))
             {
-                if (Input.GetKeyDown(KeyCode.E)) target.Use();
+                if (use) target.Use();
                 return "E    " + target.Prompt(english);
             }
             if (state.delivery == Delivery.Kit) return T("B    Разместить", "B    Place");
             return T("WASD    Ходьба      E    Действие      Esc    Пауза","WASD    Walk      E    Use      Esc    Pause");
         }
 
-        string Placement()
+        string Placement(bool install)
         {
             if (Input.GetKeyDown(KeyCode.R)) turns = (turns+1)%4;
             if (!Physics.Raycast(transform.position, transform.forward, out var hit, 4.5f)
@@ -230,7 +249,7 @@ namespace Club
             }
             var spot = new Station(Mathf.RoundToInt(hit.point.x*4),Mathf.RoundToInt(hit.point.z*4),turns);
             bool valid = room.Show(state,spot);
-            if (valid && Input.GetMouseButtonDown(0) && state.Place(spot))
+            if (valid && install && state.Place(spot))
             {
                 room.Refresh(state);
                 placing = false;

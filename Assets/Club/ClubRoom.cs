@@ -14,6 +14,7 @@ namespace Club
     {
         readonly Dictionary<string, Material> palette = new Dictionary<string, Material>();
         readonly Transform root;
+        readonly VisitorFlow visitors;
         readonly Shader shader;
         readonly GameObject parcel, preview;
         readonly List<GameObject> stations = new List<GameObject>();
@@ -24,6 +25,7 @@ namespace Club
         {
             shader = lit;
             root = new GameObject("Club | 8 x 5 m").transform;
+            visitors = root.gameObject.AddComponent<VisitorFlow>();
             Box(root, "Floor", 0,-.1f,0, 8,.2f,5, "697681");
             Box(root, "Hall", 1.5f,.001f,.25f, 4.5f,.002f,3.5f, "53636C", false);
             Box(root, "Back", 0,1.5f,2.6f, 8,3,.2f, Wall);
@@ -122,6 +124,22 @@ namespace Club
             obj.transform.SetPositionAndRotation(new Vector3(s.x*.25f,0,s.z*.25f),
                 Quaternion.Euler(0,90*s.turns,0));
 
+        internal Transform Customer(Vector3 position)
+        {
+            var person = new GameObject("Visitor").transform;
+            person.SetParent(root);
+            person.position = position;
+            Box(person,"Jacket",0,1.15f,0,.43f,.65f,.28f,"398988",false);
+            Box(person,"Head",0,1.62f,0,.28f,.31f,.28f,"C89273",false);
+            Box(person,"Hair",0,1.77f,-.02f,.30f,.10f,.30f,Dark,false);
+            foreach (float side in new [] {-1f,1f})
+            {
+                Box(person,"Leg",side*.11f,.435f,0,.17f,.84f,.19f,Dark,false);
+                Box(person,"Arm",side*.258f,1.15f,0,.105f,.58f,.15f,"245B65",false);
+            }
+            return person;
+        }
+
         public void Refresh(ClubState state)
         {
             HidePreview();
@@ -134,6 +152,7 @@ namespace Club
                 Locate(obj, spot);
                 stations.Add(obj);
             }
+            visitors.Bind(this,state);
             Physics.SyncTransforms();
         }
 
@@ -153,7 +172,7 @@ namespace Club
         public void Dispose()
         {
             foreach (var mat in palette.Values) UnityEngine.Object.Destroy(mat);
-            UnityEngine.Object.Destroy(root.gameObject);
+            if (root) UnityEngine.Object.Destroy(root.gameObject);
         }
     }
 }
