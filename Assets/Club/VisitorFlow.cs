@@ -8,7 +8,7 @@ namespace Club
     {
         internal static readonly Vector3 Entry = new Vector3(-1.1f,0,-2.27f);
         static readonly Vector3 Desk = new Vector3(-2.05f,0,-1.52f);
-        static readonly Vector3 Aisle = new Vector3(-1f,0,-2f);
+        static readonly Vector3 Aisle = new Vector3(-1f,0,-1.75f);
         readonly Dictionary<int,Transform> customers = new Dictionary<int,Transform>();
         readonly Dictionary<int,Queue<Vector3>> routes = new Dictionary<int,Queue<Vector3>>();
         readonly List<int> departure = new List<int>();
@@ -37,6 +37,12 @@ namespace Club
                     routes.Add(index, path);
                 else Sit(index);
             }
+        }
+
+        public void SetVisible(bool visible)
+        {
+            if (arriving) arriving.gameObject.SetActive(visible);
+            foreach (var actor in customers.Values) actor.gameObject.SetActive(visible);
         }
 
         void Update() => Tick(Time.deltaTime);
@@ -101,11 +107,37 @@ namespace Club
             actor.SetPositionAndRotation(new Vector3(spot.x*.25f,0,spot.z*.25f)
                 + rotation * new Vector3(0,-.29f,-.43f),rotation);
             foreach (Transform part in actor)
-                if (part.name == "Leg")
+            {
+                float side=Mathf.Sign(part.localPosition.x);
+                switch (part.name)
                 {
-                    part.localPosition += new Vector3(0,.31f,.26f);
-                    part.localRotation = Quaternion.Euler(-75,0,0);
+                    case "Leg":
+                        Pose(part,side*.105f,.811f,.216f,-85);
+                        break;
+                    case "Shin":
+                        Pose(part,side*.105f,.706f,.61f,-64);
+                        break;
+                    case "Shoe":
+                        Pose(part,side*.105f,.618f,.842f,-18);
+                        break;
+                    case "Arm":
+                        Pose(part,side*.227f,1.263f,.069f,-27);
+                        break;
+                    case "Forearm":
+                        Pose(part,side*.193f,1.159f,.246f,-107);
+                        part.localRotation*=Quaternion.Euler(0,0,-side*12);
+                        break;
+                    case "Hand":
+                        Pose(part,side*.154f,1.213f,.378f,0);
+                        break;
                 }
+            }
+        }
+
+        static void Pose(Transform part,float x,float y,float z,float pitch)
+        {
+            part.localPosition=new Vector3(x,y,z);
+            part.localRotation=Quaternion.Euler(pitch,0,0);
         }
 
         // Shortest walk on the same 25 cm grid used by the placement tool.
@@ -113,7 +145,7 @@ namespace Club
         {
             path = new Queue<Vector3>();
             Station target = state.stations[index];
-            var start = new Vector2Int(-4,-8);
+            var start = new Vector2Int(-4,-7);
             var open = new Queue<Vector2Int>();
             var prev = new Dictionary<Vector2Int,Vector2Int> { [start] = start };
             open.Enqueue(start);
@@ -134,7 +166,7 @@ namespace Club
                 foreach (var step in steps)
                 {
                     var q = p + step;
-                    if (q.x < -4 || q.x > 15 || q.y < -8 || q.y > 9 || prev.ContainsKey(q)) continue;
+                    if (q.x < -4 || q.x > 15 || q.y < -7 || q.y > 9 || prev.ContainsKey(q)) continue;
                     if (state.stations.Exists(s => Mathf.Abs(q.x-s.x) <= s.HalfWidth &&
                         Mathf.Abs(q.y-s.z) <= s.HalfDepth)) continue;
                     prev[q]=p;

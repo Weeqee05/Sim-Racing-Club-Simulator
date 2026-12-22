@@ -58,6 +58,8 @@ namespace Club
 
         void Spawn()
         {
+            transform.localPosition = Vector3.up * 1.59f;
+            GetComponent<Camera>().fieldOfView = 68;
             body.enabled = false;
             body.transform.position = new Vector3(-2.7f,.03f,-2.05f);
             body.enabled = true;
@@ -79,6 +81,13 @@ namespace Club
 
         void Navigate(Page next)
         {
+            bool title = next == Page.Title || next == Page.Confirm;
+            room.Showcase(title);
+            if (title)
+            {
+                transform.SetPositionAndRotation(new Vector3(-.99f,1.571f,-2.359f),Quaternion.Euler(10,25,0));
+                GetComponent<Camera>().fieldOfView = 49;
+            }
             page = next;
             room.HidePreview();
             bool running = next == Page.Playing;

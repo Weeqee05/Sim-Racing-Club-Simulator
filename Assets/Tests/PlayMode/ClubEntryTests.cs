@@ -31,6 +31,31 @@ namespace Club.Tests
             Physics.SyncTransforms();
         }
 
+        static IEnumerator Capture(string name)
+        {
+#if UNITY_EDITOR
+            if (!Application.isBatchMode && System.IO.File.Exists("Logs/ClubShots.request"))
+            {
+                // Wait for the first fully shaded frame in a cold editor session.
+                for (int frame=0;frame<5;frame++) yield return null;
+                float deadline=Time.realtimeSinceStartup+15;
+                while (UnityEditor.ShaderUtil.anythingCompiling && Time.realtimeSinceStartup<deadline)
+                    yield return null;
+                yield return null;
+                yield return new WaitForEndOfFrame();
+                var image = new Texture2D(Screen.width,Screen.height,TextureFormat.RGB24,false);
+                try
+                {
+                    image.ReadPixels(new Rect(0,0,image.width,image.height),0,0);
+                    image.Apply();
+                    System.IO.File.WriteAllBytes("Logs/Club-" + name + ".png",image.EncodeToPNG());
+                }
+                finally { Object.Destroy(image); }
+            }
+#endif
+            yield break;
+        }
+
         [UnityTest]
         public IEnumerator OrderInstallAndServe()
         {
@@ -57,6 +82,16 @@ namespace Club.Tests
                 game.Act(0,false,true);
                 Assert.AreEqual(1,game.Current.stations.Count);
                 var flow = Object.FindAnyObjectByType<VisitorFlow>();
+                if (System.IO.File.Exists("Logs/ClubShots.request"))
+                {
+                    game.enabled=false;
+                    flow.enabled=false;
+                    Aim(camera,new Vector3(-.17f,.02f,.038f),new Vector3(.995f,.814f,.673f));
+                    game.Act(0,false,false);
+                    yield return Capture("Station");
+                    game.enabled=true;
+                    flow.enabled=true;
+                }
                 for (int n=0;n<100 && !game.Current.IsBusy(0);n++) flow.Tick(.05f);
                 Assert.AreEqual(3100,game.Current.money);
                 Assert.AreEqual(VisitStage.Walking,game.Current.visits[0].stage);
@@ -66,6 +101,16 @@ namespace Club.Tests
                 Assert.AreNotEqual(desk,actor.position);
                 for (int n=0;n<160 && game.Current.visits[0].stage == VisitStage.Walking;n++) flow.Tick(.05f);
                 Assert.AreEqual(VisitStage.Driving,game.Current.visits[0].stage);
+                if (System.IO.File.Exists("Logs/ClubShots.request"))
+                {
+                    game.enabled=false;
+                    flow.enabled=false;
+                    Aim(camera,new Vector3(-.755f,.03f,-1.076f),new Vector3(1.235f,.972f,.46f));
+                    game.Act(0,false,false);
+                    yield return Capture("Session");
+                    game.enabled=true;
+                    flow.enabled=true;
+                }
                 flow.Tick(8);
                 game.Pause();
                 Press(root,"save");
@@ -94,6 +139,7 @@ namespace Club.Tests
             var camera = Camera.main;
             var root = camera.GetComponent<UIDocument>().rootVisualElement;
             Assert.That(Time.timeScale, Is.Zero);
+            yield return Capture("Title");
             Press(root,"new");
             yield return null;
             if (root.Q<Button>("confirm") != null) Press(root,"confirm");
@@ -104,6 +150,7 @@ namespace Club.Tests
                 out var hit, 2.4f), Is.True);
             Assert.That(hit.collider.gameObject.name, Is.EqualTo("Admin terminal"));
             Assert.That(GameObject.Find("Delivery"), Is.Null);
+            yield return Capture("Desk");
         }
     }
 }

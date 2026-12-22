@@ -10,8 +10,8 @@ namespace Club
         readonly Label cash, objective, prompt, note;
         readonly PanelSettings settings;
         readonly VisualElement root;
-        static readonly Color Ink = new Color32(14,27,38,240);
-        static readonly Color Hot = new Color32(255,117,66,255);
+        static readonly Color Ink = new Color32(17,19,25,242);
+        static readonly Color Hot = new Color32(255,103,59,255);
 
         public ClubView(GameObject host)
         {
@@ -40,10 +40,13 @@ namespace Club
             dot.style.position = Position.Absolute;
             dot.style.left = dot.style.top = Length.Percent(50);
             dot.style.marginTop = dot.style.marginLeft = -3;
+            dot.style.borderTopLeftRadius = dot.style.borderTopRightRadius = 3;
+            dot.style.borderBottomLeftRadius = dot.style.borderBottomRightRadius = 3;
             hud.Add(dot);
             menu = new VisualElement();
             menu.style.backgroundColor = Ink;
-            menu.style.width = 480;
+            menu.style.width = 424;
+            menu.style.borderBottomRightRadius = menu.style.borderBottomLeftRadius = 12;
             menu.style.paddingTop = menu.style.paddingBottom = 24;
             menu.style.paddingLeft = menu.style.paddingRight = 30;
             menu.style.borderTopWidth = 4;
@@ -65,6 +68,8 @@ namespace Club
             t.style.backgroundColor = Ink;
             t.style.paddingLeft = t.style.paddingRight = 15;
             t.style.paddingTop = t.style.paddingBottom = 9;
+            t.style.borderLeftWidth = 3;
+            t.style.borderLeftColor = Hot;
             hud.Add(t);
             return t;
         }
@@ -93,11 +98,22 @@ namespace Club
             menu.style.display = play ? DisplayStyle.None : DisplayStyle.Flex;
             menu.Clear();
             if (play) return;
-            var badge = Text("PIT  /  01      +      SIM RACING CLUB     ·     0.2",15);
-            badge.style.color = Hot;
+            bool cover=title=="Sim Racing Club Simulator";
+            menu.style.alignSelf=cover ? Align.FlexStart : Align.Center;
+            menu.style.marginLeft=cover ? Length.Percent(5) : 0;
+            var badge=Text(cover ? "///     CLUB SERIES      •      0.2" : "///     SIM CLUB      /      01",14);
+            badge.style.color=Hot;
+            badge.style.unityFontStyleAndWeight=FontStyle.Bold;
+            badge.style.letterSpacing=2;
             menu.Add(badge);
-            menu.Add(Text(title,32));
-            menu.Add(Text(detail,18));
+            var heading=Text(cover ? "SIM RACING\nCLUB SIMULATOR" : title,cover ? 35 : 31);
+            heading.style.unityFontStyleAndWeight=cover ? FontStyle.BoldAndItalic : FontStyle.Bold;
+            heading.style.letterSpacing=-1;
+            menu.Add(heading);
+            var description=Text(detail,17);
+            description.style.color=(Color)new Color32(200,205,215,255);
+            description.style.marginBottom=18;
+            menu.Add(description);
         }
 
         public void Action(string id, string text, Action callback, bool available = true)
@@ -107,9 +123,18 @@ namespace Club
             b.style.marginTop = 7;
             b.style.fontSize = 19;
             b.style.color = Color.white;
-            Color normal = new Color32(43,69,85,255);
+            bool primary=id=="new" || id=="order" || id=="resume" || id=="confirm";
+            Color normal=primary && available ? Hot : (Color)new Color32(42,46,56,255);
+            if (primary && available)
+            {
+                b.style.unityFontStyleAndWeight=FontStyle.Bold;
+                b.style.color=(Color)new Color32(21,22,26,255);
+            }
+            b.style.borderLeftWidth=b.style.borderRightWidth=b.style.borderTopWidth=b.style.borderBottomWidth=0;
+            b.style.unityTextAlign=TextAnchor.MiddleLeft;
+            b.style.paddingLeft=18;
             b.style.backgroundColor = normal;
-            b.RegisterCallback<PointerEnterEvent>(_ => b.style.backgroundColor = (Color)new Color32(170,67,29,255));
+            b.RegisterCallback<PointerEnterEvent>(_ => b.style.backgroundColor = primary ? (Color)new Color32(255,148,98,255) : (Color)new Color32(68,75,92,255));
             b.RegisterCallback<PointerLeaveEvent>(_ => b.style.backgroundColor = normal);
             b.SetEnabled(available);
             menu.Add(b);
