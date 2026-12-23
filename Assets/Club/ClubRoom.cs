@@ -59,7 +59,7 @@ namespace Club
             actions.Add(parcel.GetComponent<Collider>(), delivery);
             parcel.SetActive(false);
             preview = Rig(true);
-            previewParts=preview.GetComponentsInChildren<Renderer>();
+            previewParts=preview.GetComponentsInChildren<Renderer>(true);
             preview.SetActive(false);
             FinishRoom();
             StudioReflections();

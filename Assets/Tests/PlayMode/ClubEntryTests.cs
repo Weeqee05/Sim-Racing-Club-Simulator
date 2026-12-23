@@ -301,6 +301,45 @@ namespace Club.Tests
         }
 
         [UnityTest]
+        public IEnumerator CancelUnfinishedStationInEnglish()
+        {
+            yield return SceneManager.LoadSceneAsync("Club");
+            yield return null;
+            var camera=Camera.main;
+            var game=camera.GetComponent<ClubGame>();
+            var root=game.GetComponent<UIDocument>().rootVisualElement;
+            game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
+                "club-return-"+System.Guid.NewGuid().ToString("N")+".xml");
+            Press(root,"language");
+            Press(root,"new");
+            game.enabled=false;
+            game.Act(0,true,false);
+            Press(root,"parts");
+            Press(root,"basic");
+            game.Act(3.1f,false,false);
+            Aim(camera,new Vector3(-1.15f,.03f,1),GameObject.Find("Delivery").transform.position);
+            game.Act(0,true,false);
+            Aim(camera,new Vector3(-1,.03f,-1),new Vector3(1,0,.5f));
+            game.Act(0,false,true);
+            Assert.IsNotNull(GameObject.Find("Worksite"));
+            Aim(camera,new Vector3(-2.7f,.03f,-2.05f),new Vector3(-2.7f,1.29f,-.65f));
+            game.Act(0,true,false);
+            Assert.IsFalse(root.Q<Button>("pro").enabledInHierarchy);
+            StringAssert.Contains("$600",root.Q<Button>("return").text);
+            yield return Capture("PartsEN");
+            Press(root,"return");
+            Press(root,"keep");
+            Assert.AreEqual(4400,game.Current.money);
+            Press(root,"return");
+            Press(root,"refund");
+            Assert.AreEqual(5000,game.Current.money);
+            Assert.IsNull(GameObject.Find("Worksite"));
+            Assert.IsTrue(game.Current.Valid());
+            Press(root,"order");
+            Assert.AreEqual(3000,game.Current.money);
+        }
+
+        [UnityTest]
         public IEnumerator AssemblePremiumFromThreeDeliveries()
         {
             yield return SceneManager.LoadSceneAsync("Club");

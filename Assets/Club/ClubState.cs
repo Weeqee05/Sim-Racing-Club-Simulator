@@ -106,17 +106,31 @@ namespace Club
             return true;
         }
 
-        bool ValidBuild(out int invested)
+        public int PartsPaid => Cost(shipment) + Cost(fitted) + (fitted switch
         {
-            invested = Cost(shipment) + Cost(fitted);
+            ComponentPack.Belt => Cost(ComponentPack.Steel),
+            ComponentPack.Direct => Cost(ComponentPack.Profile),
+            _ => 0
+        });
+
+        public bool ReturnParts()
+        {
+            if (!Modular || !ValidBuild() || money > int.MaxValue - PartsPaid) return false;
+            money += PartsPaid;
+            fitted = shipment = ComponentPack.None;
+            worksite = default;
+            delivery = Delivery.None;
+            return true;
+        }
+
+        bool ValidBuild()
+        {
             if (!Modular) return true;
             if ((delivery == Delivery.None) != (shipment == ComponentPack.None) ||
                 (shipment != ComponentPack.None && !Compatible(shipment))) return false;
             if (!Building) return true;
             if (Required == ComponentPack.None || !worksite.InsideHall ||
                 worksite.equipment != Equipment.Standard || stations.Exists(worksite.Overlaps)) return false;
-            if (fitted == ComponentPack.Belt) invested += Cost(ComponentPack.Steel);
-            if (fitted == ComponentPack.Direct) invested += Cost(ComponentPack.Profile);
             return true;
         }
 
@@ -181,13 +195,13 @@ namespace Club
         {
             if (version != 1 || !Enum.IsDefined(typeof(Delivery), delivery) ||
                 stations == null || stations.Count > 32 || !ValidVisits()) return false;
-            if (!ValidBuild(out int invested)) return false;
+            if (!ValidBuild()) return false;
             int purchases = stations.Count + (delivery == Delivery.None || Modular ? 0 : 1);
             int upgrades = stations.FindAll(s => s.equipment != Equipment.Standard).Count;
             if (premiumVisits < 0 || premiumVisits > paidVisits ||
                 (premiumVisits > 0 && !stations.Exists(s => s.equipment == Equipment.DirectDrive))) return false;
             long revenue = (long)paidVisits * Fee + (long)premiumVisits * (DirectFee - Fee);
-            if (money < 0 || money != Budget + revenue - purchases * Price - upgrades * UpgradePrice - invested) return false;
+            if (money < 0 || money != Budget + revenue - purchases * Price - upgrades * UpgradePrice - PartsPaid) return false;
             for (int i = 0; i < stations.Count; i++)
             {
                 var equipment = stations[i].equipment;

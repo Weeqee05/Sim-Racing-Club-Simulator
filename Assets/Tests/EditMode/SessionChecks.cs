@@ -89,6 +89,20 @@ namespace Club.Tests
         }
 
         [NUnit.Framework.Test]
+        public void RefundOnlyTheUnfinishedJobOnce()
+        {
+            var s=ClubState.NewGame();
+            Check(s.Order() && !s.ReturnParts() && s.Receive() && s.Unpack() && s.Place(new Station(1,0,0)));
+            Check(s.TryCheckIn(0) && s.Seat(0));
+            Check(s.BuyPart(ComponentPack.Profile) && s.ReturnParts() && s.money==3100);
+            Check(s.BuyPart(ComponentPack.Steel) && s.Receive() && s.Unpack() && s.Place(new Station(8,0,0)));
+            Check(s.BuyPart(ComponentPack.Belt) && s.Receive() && s.Unpack() && s.FitPart());
+            Check(s.BuyPart(ComponentPack.Flat) && s.Receive() && s.PartsPaid==2000);
+            Check(s.ReturnParts() && !s.ReturnParts() && !s.Unpack() && !s.FitPart());
+            Check(s.money==3100 && s.Valid() && s.IsBusy(0) && s.stations.Count==1);
+        }
+
+        [NUnit.Framework.Test]
         public void PaymentIsUniqueAndTimed()
         {
             var state=ClubState.NewGame();

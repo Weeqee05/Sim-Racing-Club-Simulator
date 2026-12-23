@@ -8,7 +8,7 @@ namespace Club
 {
     public sealed class ClubGame : MonoBehaviour
     {
-        enum Page { Title, Playing, Paused, Shop, Parts, Confirm }
+        enum Page { Title, Playing, Paused, Shop, Parts, ReturnParts, Confirm }
         [SerializeField] Shader lit = null;
         ClubState state;
         ClubRoom room;
@@ -106,9 +106,28 @@ namespace Club
             resumeFrame = Time.frameCount + 1;
             if (running) { ui.Screen(null,null); return; }
             string funds = "$" + state.money;
+            if (next == Page.ReturnParts)
+            {
+                ui.Screen(T("Отменить сборку?","Cancel assembly?"),
+                    T("Вернём все детали текущей сборки, включая доставку. На счёт поступит $",
+                      "Return all unfinished parts, including the current shipment. Refund   $")+state.PartsPaid);
+                ui.Action("keep",T("Продолжить сборку","Keep building"),()=>Navigate(Page.Shop));
+                ui.Action("refund",T("Вернуть детали","Return parts"),()=>
+                {
+                    if (!state.ReturnParts()) return;
+                    placing=false;
+                    turns=0;
+                    room.Refresh(state);
+                    Navigate(Page.Shop);
+                });
+                return;
+            }
             if (next == Page.Parts || (next == Page.Shop && state.Modular))
             {
                 Parts(funds);
+                if (state.Modular)
+                    ui.Action("return",T("Отменить сборку и вернуть $","Cancel assembly and reclaim $")+state.PartsPaid,
+                        ()=>Navigate(Page.ReturnParts));
                 ui.Action("back",state.Modular ? T("Закрыть","Close") : T("Назад","Back"),
                     () => Navigate(state.Modular ? Page.Playing : Page.Shop));
                 return;
@@ -213,8 +232,11 @@ namespace Club
                     state.money<price ? T("Не хватает $","Short by $")+(price-state.money) :
                     T("После покупки   $","Balance after purchase   $")+(state.money-price);
                 int total=ClubState.Price+(premium?ClubState.UpgradePrice:0);
+                string estimate=state.Building && fits ?
+                    T("Осталось оплатить   $","Still to pay   $")+(total-state.PartsPaid) :
+                    T("Все три этапа   $","All three stages   $")+total;
                 ui.Offer(row,premium?"D1":"S1",caption,spec,
-                    T("Все три этапа   $","All three stages   $")+total,label,premium?"pro":"basic",
+                    estimate,label,premium?"pro":"basic",
                     T("Заказать   $","Order   $")+price,()=>
                     {
                         if (!state.BuyPart(part)) return;
@@ -320,7 +342,7 @@ namespace Club
             if (page==Page.Title) room.AnimateShowroom(Time.unscaledTime);
             if (Input.GetKeyDown(KeyCode.Escape))
             {
-                if (page==Page.Parts) Navigate(Page.Shop);
+                if (page==Page.Parts || page==Page.ReturnParts) Navigate(Page.Shop);
                 else if (page == Page.Paused || page == Page.Shop) Navigate(Page.Playing);
                 else if (page == Page.Playing) Navigate(Page.Paused);
                 else if (page == Page.Confirm) Navigate(Page.Title);
