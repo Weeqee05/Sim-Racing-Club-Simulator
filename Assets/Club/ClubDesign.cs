@@ -46,6 +46,11 @@ namespace Club
                 material.SetFloat("_Metallic",.67f);
                 material.SetFloat("_Smoothness",.41f);
             }
+            if (hex==SeatWeave)
+            {
+                Surface(material,"denim_fabric","B2B1AC",new Vector2(1.6f,1.2f),.47f);
+                material.SetFloat("_Smoothness",.09f);
+            }
             if (hex==Suede) Surface(material,"scuba_suede","9A8495",new Vector2(1.2f,.88f),.65f);
             // FitSurface supplies metric coordinates. Scans span 1.05, 1.5 and 2 metres.
             if (hex==Brick) Surface(material,"dark_brick_wall","999899",Vector2.one/1.05f,.48f);

@@ -4,7 +4,7 @@ namespace Club
 {
     public sealed partial class ClubRoom
     {
-        const string Shell="1D232B", Webbing="C64525", Suede="424149";
+        const string Shell="1D232B", Webbing="C64525", Suede="424149", SeatWeave="596575";
 
         void Bucket(Transform t)
         {
@@ -24,7 +24,7 @@ namespace Club
                 S(.443f,.407f,.432f,-.384f),S(.449f,.33f,.29f,-.377f));
             for (int j=0;j<4;j++)
                 Detail(t,"Quilt",0,.448f,-.421f+j*.068f,.345f,.028f,.067f,Suede,.013f,3);
-            Loft(t,"Lumbar pad",Cloth,.69f,S(.423f,.364f,.121f,-.548f),S(.526f,.422f,.182f,-.554f,.068f),
+            Loft(t,"Lumbar pad",SeatWeave,.69f,S(.423f,.364f,.121f,-.548f),S(.526f,.422f,.182f,-.554f,.068f),
                 S(.615f,.387f,.151f,-.568f,.057f),S(.771f,.35f,.147f,-.597f,.05f),
                 S(.879f,.346f,.15f,-.629f,.045f),S(.946f,.323f,.147f,-.637f,.036f),
                 S(1.014f,.269f,.118f,-.679f,.032f));
