@@ -107,12 +107,7 @@ namespace Club
             string funds = "$" + state.money;
             if (next == Page.Shop)
             {
-                ui.Screen(T("Каталог","Catalogue") + "    /    " + funds,
-                    T("Комплект S1  ·  Руль, педали, кокпит, ПК и монитор. Доставка на склад.",
-                      "S1 kit  ·  Wheel, pedals, cockpit, PC and monitor. Delivered to storage."));
-                ui.Action("order", state.CanOrder ? T("Купить","Buy") + "   $" + ClubState.Price :
-                    (state.money < ClubState.Price ? T("Недостаточно средств","Insufficient funds") :
-                    T("Завершите установку","Finish installation")), Buy, state.CanOrder);
+                Catalogue(funds);
                 ui.Action("back",T("Закрыть","Close"), () => Navigate(Page.Playing));
                 return;
             }
@@ -144,6 +139,40 @@ namespace Club
             if (next == Page.Paused)
                 ui.Action("title",T("В меню с сохранением","Save and return"), () => { if (TrySave()) Navigate(Page.Title); });
             else if (!Application.isEditor) ui.Action("quit",T("Выход","Quit"), () => Application.Quit());
+        }
+
+        void Catalogue(string funds)
+        {
+            ui.Screen(T("Каталог","Catalogue") + "    /    " + funds,
+                T("S1   •   Ременной руль, педали, кресло, ПК и монитор 31,5″. Доставка на склад.",
+                  "S1   •   Belt drive, pedals, seat, PC and 31.5″ screen. Delivered to storage."));
+            ui.Action("order", state.CanOrder ? T("Купить S1","Buy S1") + "   $" + ClubState.Price :
+                (state.delivery != Delivery.None ? T("Завершите установку","Finish installation") :
+                    T("Недостаточно средств","Insufficient funds")), Buy, state.CanOrder);
+            int index = state.NextUpgrade;
+            if (index >= 0)
+            {
+                string when = state.IsBusy(index) ? T("После сеанса","After this session") : T("Сразу","Immediately");
+                ui.Detail(T("D1   •   Прямой привод и изогнутый экран.","D1   •   Direct drive and curved display.") +
+                    "\n" + when + "   ·   $" + ClubState.Fee + " → $" + ClubState.DirectFee + T(" за сеанс"," per session"));
+                bool affordable = state.money >= ClubState.UpgradePrice;
+                ui.Action("upgrade", T("Улучшить место ","Upgrade rig ") + (index+1) + "   $" + ClubState.UpgradePrice,
+                    () =>
+                    {
+                        if (!state.Upgrade(index)) return;
+                        room.SyncEquipment(index);
+                        Navigate(Page.Shop);
+                    }, affordable);
+            }
+            int direct=0, pending=0;
+            foreach (var station in state.stations)
+            {
+                if (station.equipment == Equipment.DirectDrive) direct++;
+                if (station.equipment == Equipment.Pending) pending++;
+            }
+            if (direct+pending>0)
+                ui.Detail("D1   × " + direct + "   ·   $" + ClubState.DirectFee +
+                    (pending > 0 ? T("   ·   Ожидают ","   ·   Pending ") + pending : ""));
         }
 
         void Save() => TrySave();
@@ -199,7 +228,7 @@ namespace Club
                         string status = visit.stage == VisitStage.Walking ? T("Идёт к месту", "Walking to rig") :
                             Mathf.CeilToInt(visit.remaining) + T(" с", " s");
                         return T("Занято ", "Busy ") + state.visits.Count + "/" + state.stations.Count +
-                            "   ·   $" + ClubState.Fee + T(" за сеанс", " per session") + "   ·   " + status;
+                            "   ·   $" + state.Rate(visit.station) + T(" за сеанс", " per session") + "   ·   " + status;
                     }
                     return state.stations.Count > 0 ? T("Ждём посетителя", "Waiting for a guest") :
                     T("Купите комплект на компьютере", "Order a kit at the computer");

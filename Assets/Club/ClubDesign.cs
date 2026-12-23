@@ -318,17 +318,26 @@ namespace Club
 
         void BuildRig(Transform t)
         {
+            var premium=Group(t,"D1",Vector3.zero);
+            var standard=Group(t,"S1",Vector3.zero);
             Detail(t,"Isolation mat",0,.012f,0,.98f,.015f,1.97f,Rubber,.006f);
             for (int side=-1;side<=1;side+=2)
             {
                 float x=.305f*side;
-                Rails(t,x,side);
+                Rails(premium,x,side);
+                // Lighter painted box section for the belt-driven starter rig.
+                Detail(standard,"Steel sill",x,.136f,0,.058f,.078f,1.81f,Frame,.009f);
+                Detail(standard,"Steel post",x,.498f,.282f,.054f,.765f,.059f,Frame,.008f,-9);
+                Detail(standard,"Foot pad",x,.088f,.78f,.06f,.026f,.091f,Rubber,.006f);
+                Detail(standard,"Foot pad",x,.088f,-.78f,.06f,.026f,.091f,Rubber,.006f);
+                Detail(standard,"Post cap",x,.877f,.222f,.056f,.016f,.063f,Rubber,.004f,-9);
+                Detail(standard,"End plate",x,.136f,-.911f,.06f,.079f,.015f,Rubber,.005f);
                 foreach (float z in new[]{-.78f,.78f})
                     Round(t,"Foot",x,.04f,z,.095f,.04f,Rubber,0);
                 Detail(t,"Side bracket",x+side*.044f,.23f,.32f,.02f,.25f,.15f,Alloy,.008f);
                 Detail(t,"Seat slider",side*.194f,.225f,-.47f,.05f,.072f,.58f,Alloy,.01f);
-                Detail(t,"Rail cap",x,.115f,-.913f,.081f,.122f,.022f,Rubber,.006f);
-                Detail(t,"Rail badge",x,.115f,-.925f,.048f,.012f,.003f,Trim);
+                Detail(premium,"Rail cap",x,.115f,-.913f,.081f,.122f,.022f,Rubber,.006f);
+                Detail(premium,"Rail badge",x,.115f,-.925f,.048f,.012f,.003f,Trim);
                 foreach (float z in new[]{-.78f,-.26f,.75f})
                     Round(t,"Locking nut",x,.181f,z,.029f,.017f,Alloy,0);
             }
@@ -346,14 +355,17 @@ namespace Club
                     Detail(t,"Tread",i*.15f,.423f+.033f*j,.661f-.011f*j,.075f,.012f,.009f,Rubber,0,-19);
             }
             Detail(t,"Steering deck",0,.81f,.236f,.631f,.055f,.201f,Frame,.013f);
-            Motor(t);
+            Motor(premium);
+            StarterKit(standard);
             Wheel(t);
             Cord(t,"USB harness",Rubber,.009f,new(.082f,.913f,.381f),new(.193f,.863f,.426f),
                 new(.217f,.709f,.48f),new(.224f,.684f,.634f),new(.271f,.661f,.918f));
             Cord(t,"DisplayPort",Rubber,.008f,new(0,1.166f,.545f),new(.066f,1.028f,.638f),
                 new(.078f,.806f,.692f),new(.149f,.654f,.85f),new(.263f,.603f,.93f));
             Detail(t,"Screen support",0,.722f,.604f,.072f,1.154f,.062f,Frame,.012f);
-            Ultrawide(t);
+            Ultrawide(premium);
+            Batch(standard,"S1");
+            Batch(premium,"D1");
             Detail(t,"Tower",.315f,.449f,.739f,.19f,.501f,.369f,Leather,.02f);
             for (int i=0;i<6;i++)
                 Detail(t,"Case vent",.411f,.446f,.632f+i*.041f,.003f,.321f,.014f,Rubber);

@@ -71,6 +71,7 @@ namespace Club
                 {
                     var driver=pair.Value.GetComponent<DriverPose>();
                     driver.StopReplay();
+                    room.SyncEquipment(index);
                     if (Route(index,out var exitPath))
                     {
                         var reverse=new Queue<Vector3>(new Stack<Vector3>(exitPath));

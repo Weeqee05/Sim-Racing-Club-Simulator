@@ -5,6 +5,32 @@ namespace Club.Tests
     {
         static void Check(bool ok) { if (!ok) throw new System.Exception("Session invariant"); }
         [NUnit.Framework.Test]
+        public void EquipmentAndLegacyOrders()
+        {
+            const string old="<ClubState><version>1</version><money>3000</money>"+
+                "<delivery>InTransit</delivery><stations/><paidVisits>0</paidVisits><visits/></ClubState>";
+            using (var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(old)))
+            {
+                var state=SaveSlot.Read(stream);
+                Check(state.Receive() && state.Unpack());
+                var spot=new Station(1,0,0);
+                var hacked=spot;
+                hacked.equipment=Equipment.DirectDrive;
+                Check(!state.Place(hacked) && state.Place(spot));
+                Check(state.Rate(0)==100 && !state.Upgrade(-1) && !state.Upgrade(1));
+                Check(state.Upgrade(0) && !state.Upgrade(0) && !state.CanOrder && state.money==1200);
+                Check(state.TryCheckIn(0) && !state.TryCheckIn(0) && state.money==1375 && state.Valid());
+                state.premiumVisits=0;
+                Check(!state.Valid());
+            }
+            var two=ClubState.NewGame();
+            foreach(int x in new[]{1,9})
+                Check(two.Order() && two.Receive() && two.Unpack() && two.Place(new Station(x,0,0)));
+            Check(!two.Upgrade(0) && two.money==1000);
+            Check(two.TryCheckIn(0) && two.TryCheckIn(1) && two.money==1200 && two.Valid());
+        }
+
+        [NUnit.Framework.Test]
         public void PaymentIsUniqueAndTimed()
         {
             var state=ClubState.NewGame();

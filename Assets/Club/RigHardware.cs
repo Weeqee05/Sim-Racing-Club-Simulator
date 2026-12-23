@@ -90,6 +90,37 @@ namespace Club
             }
         }
 
+        void StarterKit(Transform rig)
+        {
+            // Twin pulley housing. Centreline and shaft match the wheel shared by both kits.
+            Detail(rig,"Belt casing",0,.903f,.225f,.284f,.131f,.259f,Leather,.043f);
+            Detail(rig,"Cover seam",0,.896f,.225f,.286f,.008f,.258f,Rubber,.0035f);
+            Detail(rig,"Nose",0,.92f,.113f,.219f,.123f,.082f,Dark,.033f);
+            Round(rig,"Hub",0,.912f,.063f,.114f,.034f,Rubber);
+            Round(rig,"Sleeve",0,.912f,.008f,.062f,.134f,Frame);
+            Round(rig,"Lock ring",0,.912f,.039f,.088f,.016f,Alloy);
+            Round(rig,"Power connector",.082f,.913f,.366f,.028f,.029f,Rubber);
+            for(int i=-4;i<=4;i++)
+                Detail(rig,"Louvre",i*.019f,.969f,.248f,.008f,.003f,.092f,Rubber,.001f);
+            Detail(rig,"Power",.078f,.926f,.069f,.022f,.005f,.007f,Ice,.002f);
+
+            // 31.5 inch flat screen. The replay shader expects reversed U and V.
+            Detail(rig,"Housing",0,1.219f,.498f,.724f,.423f,.039f,Dark,.012f);
+            Detail(rig,"VESA",0,1.219f,.547f,.199f,.174f,.067f,Shell,.016f);
+            Detail(rig,"Standby",.321f,1.016f,.477f,.012f,.003f,.004f,Ice);
+            var glass=new Mesh {name="Flat panel"};
+            const float w=.349f,h=.1963f;
+            glass.vertices=new Vector3[]{new(-w,-h,0),new(-w,h,0),new(w,h,0),new(w,-h,0)};
+            glass.uv=new[]{Vector2.one,Vector2.right,Vector2.zero,Vector2.up};
+            glass.triangles=new[]{0,1,2,0,2,3};
+            glass.RecalculateNormals();
+            glass.RecalculateTangents();
+            models.Add(glass.name,glass);
+            var screen=Part(rig,"Panel",glass,Dark);
+            screen.localPosition=new Vector3(0,1.219f,.476f);
+            screen.GetComponent<Renderer>().sharedMaterial=RacePanel();
+        }
+
         // Separate finned housing, machined end plates and cable relief for the direct drive base.
         void Motor(Transform rig)
         {

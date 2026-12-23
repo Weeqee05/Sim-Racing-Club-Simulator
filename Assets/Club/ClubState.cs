@@ -5,12 +5,17 @@ namespace Club
 {
     public enum Delivery { None, InTransit, Box, Kit }
 
+    // Zero preserves legacy XML stations and all in-flight S1 orders.
+    public enum Equipment { Standard, Pending, DirectDrive }
+
     // Integer quarter-metres ensure identical collision bounds after a save/load.
     public struct Station
     {
         public int x, z, turns;
+        public Equipment equipment;
         public Station(int x, int z, int turns)
         {
+            equipment = Equipment.Standard;
             this.x = x;
             this.z = z;
             this.turns = turns;
@@ -29,7 +34,7 @@ namespace Club
 
     public sealed partial class ClubState
     {
-        public const int Budget = 5000, Price = 2000;
+        public const int Budget = 5000, Price = 2000, UpgradePrice = 1800;
         public int version;
         public int money;
         public Delivery delivery;
@@ -37,6 +42,24 @@ namespace Club
 
         public static ClubState NewGame() => new ClubState { version = 1, money = Budget };
         public bool CanOrder => delivery == Delivery.None && money >= Price;
+
+        public int NextUpgrade => stations.FindIndex(s => s.equipment == Equipment.Standard);
+
+        public bool Upgrade(int index)
+        {
+            if (index < 0 || index >= stations.Count || money < UpgradePrice ||
+                stations[index].equipment != Equipment.Standard) return false;
+            money -= UpgradePrice;
+            SetEquipment(index, IsBusy(index) ? Equipment.Pending : Equipment.DirectDrive);
+            return true;
+        }
+
+        void SetEquipment(int index, Equipment equipment)
+        {
+            var station = stations[index];
+            station.equipment = equipment;
+            stations[index] = station;
+        }
 
         public bool Order()
         {
@@ -61,7 +84,7 @@ namespace Club
         }
 
         public bool CanPlace(Station spot) => delivery == Delivery.Kit &&
-            spot.InsideHall && !stations.Exists(spot.Overlaps);
+            spot.equipment == Equipment.Standard && spot.InsideHall && !stations.Exists(spot.Overlaps);
 
         public bool Place(Station spot)
         {
@@ -76,10 +99,16 @@ namespace Club
             if (version != 1 || !Enum.IsDefined(typeof(Delivery), delivery) ||
                 stations == null || stations.Count > 32 || !ValidVisits()) return false;
             int purchases = stations.Count + (delivery == Delivery.None ? 0 : 1);
-            if (money < 0 || money != Budget + (long)paidVisits * Fee - purchases * Price) return false;
+            int upgrades = stations.FindAll(s => s.equipment != Equipment.Standard).Count;
+            if (premiumVisits < 0 || premiumVisits > paidVisits ||
+                (premiumVisits > 0 && !stations.Exists(s => s.equipment == Equipment.DirectDrive))) return false;
+            long revenue = (long)paidVisits * Fee + (long)premiumVisits * (DirectFee - Fee);
+            if (money < 0 || money != Budget + revenue - purchases * Price - upgrades * UpgradePrice) return false;
             for (int i = 0; i < stations.Count; i++)
             {
-                if (!stations[i].InsideHall) return false;
+                var equipment = stations[i].equipment;
+                if (!stations[i].InsideHall || !Enum.IsDefined(typeof(Equipment), equipment) ||
+                    (equipment == Equipment.Pending && !IsBusy(i))) return false;
                 for (int j = 0; j < i; j++)
                     if (stations[i].Overlaps(stations[j])) return false;
             }

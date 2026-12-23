@@ -237,9 +237,9 @@ namespace Club.Tests
                 Assert.Less(rig.GetComponentsInChildren<MeshRenderer>().Length,48);
                 Assert.IsNotNull(ClubRoom.Monitor(rig).sharedMaterial.GetTexture("_Dawn"));
                 var panel=ClubRoom.Monitor(rig).GetComponent<MeshFilter>().sharedMesh.bounds;
-                Assert.That(panel.size.x,Is.InRange(.93f,1f));
-                Assert.That(panel.size.z,Is.InRange(.105f,.13f),"Ultrawide curvature");
-                Assert.IsNotNull(rig.Find("Chassis 667283"));
+                Assert.That(panel.size.x,Is.InRange(.69f,.71f));
+                Assert.Less(panel.size.z,.001f,"S1 flat screen");
+                Assert.IsFalse(rig.Find("D1").gameObject.activeSelf);
                 var monitor=ClubRoom.Monitor(rig);
                 Assert.AreEqual("Club/Pass at dusk",monitor.sharedMaterial.shader.name);
                 var frame=new MaterialPropertyBlock();
@@ -281,6 +281,79 @@ namespace Club.Tests
                 Debug.Log("Club rig renderers: "+rig.GetComponentsInChildren<MeshRenderer>().Length);
             }
             finally { System.IO.File.Delete(game.slot); }
+        }
+
+        [UnityTest]
+        public IEnumerator UpgradeFromCatalogueBetweenSessions()
+        {
+            yield return SceneManager.LoadSceneAsync("Club");
+            yield return null;
+            var camera=Camera.main;
+            var game=camera.GetComponent<ClubGame>();
+            var root=game.GetComponent<UIDocument>().rootVisualElement;
+            game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
+                "club-upgrade-"+System.Guid.NewGuid().ToString("N")+".xml");
+            try
+            {
+                var state=ClubState.NewGame();
+                Assert.IsTrue(state.Order() && state.Receive() && state.Unpack());
+                Assert.IsTrue(state.Place(new Station(5,2,0)) && state.TryCheckIn(0) && state.Seat(0));
+                SaveSlot.Store(game.slot,state);
+                game.Pause();
+                Press(root,"load");
+                var flow=Object.FindAnyObjectByType<VisitorFlow>();
+                flow.enabled=false;
+                game.Act(0,true,false);
+                Assert.IsTrue(root.Q<Button>("order").enabledInHierarchy);
+                Assert.IsTrue(root.Q<Button>("upgrade").enabledInHierarchy);
+                yield return Capture("Choice");
+                Press(root,"upgrade");
+                Assert.IsNull(root.Q<Button>("upgrade"));
+                Assert.IsFalse(root.Q<Button>("order").enabledInHierarchy);
+                Assert.AreEqual(1300,game.Current.money);
+                Assert.AreEqual(Equipment.Pending,game.Current.stations[0].equipment);
+                Assert.AreEqual(100,game.Current.Rate(0));
+                Press(root,"back");
+                game.Pause();
+                Press(root,"save");
+                Press(root,"load");
+                flow.enabled=false;
+                Assert.AreEqual(Equipment.Pending,game.Current.stations[0].equipment);
+                var mount=GameObject.Find("Station").transform;
+                Assert.IsTrue(mount.Find("S1").gameObject.activeSelf);
+                flow.Tick(30);
+                Assert.IsFalse(game.Current.IsBusy(0));
+                Assert.AreEqual(Equipment.DirectDrive,game.Current.stations[0].equipment);
+                Assert.IsFalse(mount.Find("S1").gameObject.activeSelf);
+                Assert.IsTrue(mount.Find("D1").gameObject.activeSelf);
+                Assert.IsNotNull(mount.Find("D1/D1 667283"));
+                var panel=ClubRoom.Monitor(mount).GetComponent<MeshFilter>().sharedMesh.bounds;
+                Assert.That(panel.size.x,Is.InRange(.93f,1f));
+                Assert.That(panel.size.z,Is.InRange(.105f,.13f),"Ultrawide curvature");
+                for(int n=0;n<250 && (game.Current.visits.Count==0 || game.Current.visits[0].stage!=VisitStage.Driving);n++)
+                    flow.Tick(.05f);
+                Assert.AreEqual(1,game.Current.visits.Count);
+                Assert.AreEqual(VisitStage.Driving,game.Current.visits[0].stage);
+                Assert.AreEqual(1475,game.Current.money);
+                Assert.AreEqual(1,game.Current.premiumVisits);
+                game.Pause();
+                Press(root,"save");
+                Press(root,"load");
+                flow.enabled=false;
+                Assert.AreEqual(1475,game.Current.money);
+                Assert.IsFalse(game.Current.TryCheckIn(0));
+                Assert.IsFalse(game.Current.Upgrade(0));
+                Assert.AreEqual(Equipment.DirectDrive,game.Current.stations[0].equipment);
+                game.enabled=false;
+                Aim(camera,new Vector3(-.755f,.03f,-1.076f),new Vector3(1.235f,.972f,.46f));
+                game.Act(0,false,false);
+                yield return Capture("Direct");
+            }
+            finally
+            {
+                System.IO.File.Delete(game.slot);
+                System.IO.File.Delete(game.slot+".bak");
+            }
         }
 
         [UnityTest]

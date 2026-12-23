@@ -60,7 +60,7 @@ namespace Club
             StudioReflections();
             display=new GameObject("Showroom | title only");
             display.transform.SetParent(root,false);
-            var demo=Rig(false);
+            var demo=Rig(false,true);
             prototype=demo.transform;
             demo.GetComponent<BoxCollider>().enabled=false;
             prototype.SetParent(display.transform,false);
@@ -97,15 +97,30 @@ namespace Club
         Transform prototype;
         readonly DriverPose presenter;
 
-        internal static Renderer Monitor(Transform mount) =>
-            mount.Find("Chassis Dusk").GetComponent<Renderer>();
+        // Keep the same mount, steering wheel and contact points while changing hardware.
+        static void Equip(Transform mount,bool direct)
+        {
+            mount.Find("S1").gameObject.SetActive(!direct);
+            mount.Find("D1").gameObject.SetActive(direct);
+        }
+
+        internal void SyncEquipment(int index)
+        {
+            Equip(Mount(index),renderedState.stations[index].equipment==Equipment.DirectDrive);
+        }
+
+        internal static Renderer Monitor(Transform mount)
+        {
+            bool direct=mount.Find("D1").gameObject.activeSelf;
+            return mount.Find(direct ? "D1/D1 Dusk" : "S1/S1 Dusk").GetComponent<Renderer>();
+        }
 
         public void AnimateShowroom(float t)
         {
             presenter.Drive(prototype,t);
         }
 
-        GameObject Rig(bool ghost)
+        GameObject Rig(bool ghost,bool direct=false)
         {
             var rig = new GameObject(ghost ? "Preview" : "Station");
             var t = rig.transform;
@@ -122,7 +137,7 @@ namespace Club
                 Object.Instantiate(wheel,t,false).name="Steering";
                 foreach (Transform part in prototype)
                 {
-                    if (part==wheel || !part.gameObject.activeSelf) continue;
+                    if (part==wheel || (!part.gameObject.activeSelf && part.name!="S1" && part.name!="D1")) continue;
                     Object.Instantiate(part,t,false).name=part.name;
                 }
             }
@@ -131,6 +146,7 @@ namespace Club
                 BuildRig(t);
                 prototype=t;
             }
+            Equip(t,direct);
             return rig;
         }
 
@@ -155,7 +171,7 @@ namespace Club
             }
             while (stations.Count<state.stations.Count)
             {
-                var obj=Rig(false);
+                var obj=Rig(false,state.stations[stations.Count].equipment==Equipment.DirectDrive);
                 Monitor(obj.transform).SetPropertyBlock(null);
                 Locate(obj,state.stations[stations.Count]);
                 stations.Add(obj);

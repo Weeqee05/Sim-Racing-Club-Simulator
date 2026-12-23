@@ -116,6 +116,14 @@ namespace Club
             menu.Add(description);
         }
 
+        public void Detail(string value)
+        {
+            var text=Text(value,16);
+            text.style.marginTop=15;
+            text.style.color=(Color)new Color32(211,221,230,255);
+            menu.Add(text);
+        }
+
         public void Action(string id, string text, Action callback, bool available = true)
         {
             var b = new Button(callback) { text = text, name = id };
