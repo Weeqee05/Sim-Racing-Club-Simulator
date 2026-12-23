@@ -37,3 +37,16 @@ No MakeHuman program code is included.
   Run `node ../../Tools/BakeDriver.cjs` from that directory. This optional offline step fits the outfit,
   removes covered body faces, remaps the weights to the club's 46 joints and preserves UV seams.
   Regular Unity use requires neither Node nor the source pack.
+
+## Waiting area and reception
+
+[Modern Arm Chair 01](https://polyhaven.com/a/modern_arm_chair_01) and
+[Potted Plant 04](https://polyhaven.com/a/potted_plant_04) are from Poly Haven under
+[CC0 1.0](https://polyhaven.com/license). Furniture contains converted triangle buffers
+and the original 1K diffuse and OpenGL normal maps. No website previews are included.
+
+To reproduce the optional conversion, store each API response from
+`https://api.polyhaven.com/files/{id}` as `Logs/ArtSource/{id}.manifest.json`.
+Place the 1K glTF and the included geometry, diffuse and normal files in
+`Logs/ArtSource/Props` using their basenames. Run `node ../../Tools/BakeFurniture.cjs`
+from Logs/ArtSource. The converter checks input sizes and published checksums.

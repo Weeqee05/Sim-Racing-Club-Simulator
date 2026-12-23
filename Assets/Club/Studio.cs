@@ -50,13 +50,12 @@ namespace Club
         void Studio()
         {
             // The entry and the lounge share a continuous timber dado and a strip of cove light.
-            Detail(root,"Lounge panel",1.795f,.566f,-2.476f,4.29f,1.13f,.041f,Oak);
             Detail(root,"Lounge trim",1.795f,1.124f,-2.442f,4.29f,.053f,.048f,Frame,.006f);
             Detail(root,"Lounge glow",1.795f,1.144f,-2.415f,4.29f,.008f,.012f,Warm);
             Detail(root,"Shadow gap",1.795f,2.725f,-2.411f,4.29f,.084f,.092f,Dark,.011f);
             Detail(root,"Recess",1.795f,2.689f,-2.359f,4.29f,.011f,.008f,Warm);
             for(int i=0;i<17;i++)
-                Detail(root,"Joint",-.23f+i*.249f,.551f,-2.452f,.006f,1.09f,.009f,Dark);
+                if(i<5 || i>13) Detail(root,"Joint",-.23f+i*.249f,.551f,-2.452f,.006f,1.09f,.009f,Dark);
             for(int i=0;i<9;i++)
                 Detail(root,"Fins",3.328f+i*.071f,1.915f,-2.451f,.032f,1.505f,.087f,Oak,.005f);
             var prizes=Group(root,"Race archive",new Vector3(2.024f,1.407f,-2.345f));

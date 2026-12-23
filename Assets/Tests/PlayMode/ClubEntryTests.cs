@@ -176,6 +176,8 @@ namespace Club.Tests
                     yield return Capture("Exit");
                     Aim(camera,new Vector3(.635f,-.04f,.789f),new Vector3(1.74f,1.24f,-2.32f));
                     yield return Capture("Lounge");
+                    Aim(camera,new Vector3(1.91f,-.18f,-.705f),new Vector3(2,.94f,-2.4f));
+                    yield return Capture("Seating");
                     flow.enabled=true;
                     game.enabled=true;
                 }
@@ -303,6 +305,16 @@ namespace Club.Tests
             Assert.That(hit.collider.gameObject.name, Is.EqualTo("Admin terminal"));
             Assert.That(GameObject.Find("Delivery"), Is.Null);
             Assert.IsFalse(showcase.activeInHierarchy);
+            var seat=GameObject.Find("Lounge seat").GetComponent<BoxCollider>();
+            Assert.Less(seat.bounds.max.z,-2f,"Keep the front of the chairs outside the aisle");
+            foreach(string part in new[]{"modern_arm_chair_01_legs","modern_arm_chair_01_pillow","potted_plant_04"})
+            {
+                var furniture=GameObject.Find("Hall "+part);
+                Assert.IsNotNull(furniture,part);
+                var finish=furniture.GetComponent<Renderer>().sharedMaterial;
+                Assert.IsNotNull(finish.GetTexture("_BaseMap"),part);
+                Assert.IsNotNull(finish.GetTexture("_BumpMap"),part);
+            }
             yield return Capture("Desk");
         }
     }

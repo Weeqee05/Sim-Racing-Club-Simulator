@@ -115,6 +115,24 @@ namespace Club
         }
 
         // Share one combined mesh per finish across all stations. Moving parts have their own root.
+        // Map the combined walls and floor in metres. A narrow slat gets only its share
+        // of the grain and adjacent tiles no longer sample an identical square.
+        static void FitSurface(Mesh mesh)
+        {
+            var p=mesh.vertices;
+            var normals=mesh.normals;
+            var uv=new Vector2[p.Length];
+            for(int i=0;i<p.Length;i++)
+            {
+                var n=normals[i];
+                float x=Mathf.Abs(n.x),y=Mathf.Abs(n.y),z=Mathf.Abs(n.z);
+                uv[i]=y>x && y>z ? new Vector2(p[i].x,p[i].z) :
+                    x>z ? new Vector2(p[i].z,p[i].y) : new Vector2(p[i].x,p[i].y);
+            }
+            mesh.uv=uv;
+            mesh.RecalculateTangents();
+        }
+
         void Batch(Transform group,string family)
         {
             var pieces=new Dictionary<Material,List<CombineInstance>>();
@@ -141,6 +159,8 @@ namespace Club
                 {
                     mesh=new Mesh {name=key};
                     mesh.CombineMeshes(set.Value.ToArray());
+                    if(set.Key.name==Oak || set.Key.name==Tile || (group==root && set.Key.name==Cloth))
+                        FitSurface(mesh);
                     models.Add(key,mesh);
                 }
                 var node=Group(group,key,Vector3.zero);

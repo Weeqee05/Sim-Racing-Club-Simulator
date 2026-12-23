@@ -28,7 +28,6 @@ namespace Club
             visitors = root.gameObject.AddComponent<VisitorFlow>();
             Box(root, "Floor", 0,-.1f,0, 8,.2f,5, Rubber);
             Box(root, "Back", 0,1.5f,2.6f, 8,3,.2f, Wall);
-            Box(root, "Entry", 0,1.5f,-2.6f, 8,3,.2f, Wall);
             Box(root, "West", -4.1f,1.5f,0, .2f,3,5, Frame);
             Box(root, "East", 4.1f,1.5f,0, .2f,3,5, Frame);
             Box(root, "Ceiling", 0,3.1f,0, 8,.2f,5, Wall);

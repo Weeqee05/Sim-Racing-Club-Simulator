@@ -48,15 +48,15 @@ namespace Club
                 material.SetFloat("_Smoothness",.41f);
             }
             if (hex==Suede) Surface(material,"scuba_suede","9A8495",new Vector2(1.2f,.88f),.65f);
-            if (hex==Oak) Surface(material,"wood_table_001","F6D5BA",new Vector2(.09f,1),.52f);
+            if (hex==Oak) Surface(material,"wood_table_001","E9D7CE",new Vector2(.83f,.61f),.3f);
             if (hex==Leather || hex=="9E6147" || hex=="B06D51")
                 Surface(material,"leather_white",hex==Leather?"464950":hex,new Vector2(1.5f,1),.65f);
             if (hex==Jeans) Surface(material,"denim_fabric","A4AEBF",Vector2.one,.39f);
             if (hex==Shell) Surface(material,"denim_fabric","283240",new Vector2(2.7f,1.3f),.23f,false);
             if (hex==Jacket || hex=="88393B" || hex=="526740" || hex==Cloth || hex==Webbing)
-                Surface(material,"denim_fabric",hex,hex==Cloth?new Vector2(1,4):new Vector2(1.5f,1.4f),.68f,false);
+                Surface(material,"denim_fabric",hex,hex==Cloth?new Vector2(1.46f,1.46f):new Vector2(1.5f,1.4f),.68f,false);
             if (hex==Felt || hex==Rubber)
-                Surface(material,"rubber_tiles",hex==Felt?"FAFBFF":hex,new Vector2(.38f,.38f),.81f,hex==Felt);
+                Surface(material,"rubber_tiles",hex==Felt?"FAFBFF":hex,new Vector2(.38f,.38f),.46f,hex==Felt);
             if (hex==Opal)
             {
                 material.EnableKeyword("_EMISSION");
@@ -477,17 +477,10 @@ namespace Club
                 Detail(root,"Spine band",x,1.943f,-.192f,.052f,.007f,.003f,"E4CEAE");
                 Detail(root,"Spine label",x,2.098f,-.192f,.038f,.018f,.003f,"E4CEAE");
             }
-            Plant(-1.984f,.886f,-.701f,.35f);
-            Plant(-2.077f,1.899f,-.117f,.3f);
+            Furniture("potted_plant_04",new Vector3(-1.984f,.881f,-.701f),Vector3.one,"E6DDD6",.34f,-33);
+            Furniture("potted_plant_04",new Vector3(-2.077f,1.899f,-.117f),Vector3.one*.79f,"E6DDD6",.34f,88);
             Plant(3.62f,0,-2.137f,.91f);
-            // Upholstered bench stays outside the buildable area.
-            Box(root,"Bench",1.994f,.211f,-2.259f,1.96f,.422f,.451f,Rubber);
-            for (int i=0;i<3;i++)
-            {
-                float x=1.35f+i*.644f;
-                Detail(root,"Suede pad",x,.448f,-2.25f,.638f,.149f,.472f,"9E6147",.061f);
-                Detail(root,"Suede back",x,.694f,-2.39f,.638f,.546f,.185f,"B06D51",.074f,8);
-            }
+            Lounge();
             for (int i=0;i<5;i++)
             {
                 float x=-3.18f+i*1.59f;
@@ -525,7 +518,7 @@ namespace Club
             Spot("Wall wash",new Vector3(1.77f,2.76f,1.631f),new Vector3(1.77f,1.475f,2.48f),"9AAFDE",4.7f,122,false);
             Spot("Screen fill",new Vector3(1.02f,1.96f,2.26f),new Vector3(1.06f,.94f,-.116f),"7EDAFF",5.3f,82,false);
             Spot("Side cove",new Vector3(3.12f,2.53f,.35f),new Vector3(4,.91f,.49f),"859CDA",6.5f,96,false);
-            Spot("Lounge",new Vector3(2.11f,2.68f,-1.59f),new Vector3(2.47f,.22f,-2.2f),"FFB982",10,106,false);
+            Spot("Lounge",new Vector3(2.11f,2.68f,-1.59f),new Vector3(2.47f,.22f,-2.2f),"FFE1C5",9,101,true);
         }
 
         void Plant(float x,float y,float z,float h)
