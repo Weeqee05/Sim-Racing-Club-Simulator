@@ -11,7 +11,6 @@ namespace Club
             Leather="242831", Tile="55545A", Felt="343943", Trim="E96038",
             Ice="7DD6EC", Warm="FFD9AC", Porcelain="EFEAE0";
         readonly Dictionary<Vector4,Mesh> forms = new Dictionary<Vector4,Mesh>();
-        readonly List<Texture2D> maps = new List<Texture2D>();
         readonly GameObject display;
         Mesh hoop;
         Renderer[] previewParts;
@@ -204,116 +203,25 @@ namespace Club
         {
             const string key="Dusk";
             if (palette.TryGetValue(key,out var ready)) return ready;
-            var tex=new Texture2D(512,256,TextureFormat.RGBA32,true);
-            var pixels=new Color32[512*256];
-            var sky=Tint("294B79");
-            var glow=Tint("FF8149");
-            var white=Tint("FFF1DC");
-            var cyan=Tint("63E0E6");
-            var ink=Tint("101827");
-            var slate=Tint("28374D");
-            var haze=Tint("FFBD82");
-            var moss=Tint("67754C");
-            var rock=Tint("686782");
-            var asphalt=Tint("494657");
-
-            // Front face of Unity's cube is inverted on both axes.
-            void Pixel(int x,int y,Color color) => pixels[(255-y)*512+511-x]=color;
-            void Rect(int x,int y,int w,int h,Color color)
-            {
-                for (int j=y;j<y+h;j++)
-                for (int i=x;i<x+w;i++) Pixel(i,j,color);
-            }
-            void Label(int x,int y,string text,int unit,Color color)
-            {
-                const string chars="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/";
-                string[] glyphs={"699F9","E9E9E","78887","E999E","F8E8F","F8E88","78B97",
-                    "99F99","E444E","71196","9ACA9","8888F","9FF99","9DB99","69996",
-                    "E9E88","699B7","E9EA9","78E1E","F4444","99996","999A4","99FF9","99699",
-                    "99644","F124F","69996","4C44E","E168F","E161E","99F11","F8E1E","68E96",
-                    "F1244","69696","69716","12248"};
-                foreach (char c in text)
-                {
-                    int g=chars.IndexOf(c);
-                    if (g>=0)
-                        for(int j=0;j<5;j++)
-                        {
-                            int row=System.Convert.ToInt32(glyphs[g].Substring(j,1),16);
-                            for(int i=0;i<4;i++)
-                                if((row & (8>>i))!=0) Rect(x+unit*i,y+(4-j)*unit,unit,unit,color);
-                        }
-                    x+=unit*5;
-                }
-            }
-            // Sunset above a mountain pass. Project track markings and rails by inverse depth.
-            for(int i=0;i<512;i++)
-            {
-                float x=i/512f;
-                float ridge=.52f+.21f*Mathf.PerlinNoise(x*8,17)+.055f*Mathf.PerlinNoise(x*38,31);
-                float ridge2=.48f+.15f*Mathf.PerlinNoise(x*13,23)+.043f*Mathf.PerlinNoise(x*52,6);
-                float pine=.461f+Mathf.Abs(x-.5f)*(.24f+.14f*Mathf.PerlinNoise(x*17,34)
-                    +.16f*Mathf.Abs(Mathf.Sin(i*1.74f)));
-                float dx=(x-.667f)*2.32f;
-                for(int j=0;j<256;j++)
-                {
-                    float y=j/256f;
-                    float d=.452f-y;
-                    float noise=Mathf.Repeat(i*.7167f+j*.329f+i*j*.0034f,1);
-                    float sun=dx*dx+(y-.696f)*(y-.696f);
-                    float bloom=.015f/(.016f+sun);
-                    var col=Color.Lerp(glow,sky,(y-.545f)*2.2f);
-                    if(y>.62f && Mathf.PerlinNoise(x*7,y*55)>.64f) col=Color.Lerp(col,haze,.28f);
-                    if (sun<.0043f) col=white;
-                    if (y<ridge) col=Color.Lerp(rock,haze,.22f);
-                    if (y<ridge2) col=Color.Lerp(slate,rock,.4f);
-                    if (y<pine) col=ink*(1+noise*.35f);
-                    if (d>0)
-                    {
-                        float bend=.21f*Mathf.Exp(-d*15)*Mathf.Sin(2.8f+d*41);
-                        float lane=Mathf.Abs(x-.5f-bend)/d;
-                        float stripe=Mathf.Repeat(2.6f/(d+.001f),1);
-                        col=lane<.94f ? asphalt*(.92f+noise*.15f) : moss*(.77f+.3f*noise);
-                        if (lane>.49f && lane<.67f) col*=.87f;
-                        if (lane>.88f && lane<.904f) col=white;
-                        if (lane>.94f && lane<1.092f) col=stripe<.5f ? glow : white;
-                        if (lane>1.42f) col=stripe<.45f ? rock : slate;
-                        if (lane>1.52f) col=ink;
-                        if (lane>1.57f) col=rock;
-                        if (lane>1.61f) col=ink;
-                        if (lane>1.88f) col=slate;
-                        col=Color.Lerp(col,haze,.33f*Mathf.Exp(-d*22));
-                    }
-                    Pixel(i,j,Color.Lerp(col,haze,bloom*.52f));
-                }
-            }
-            Rect(12,217,98,26,ink);
-            Label(22,225,"LAP 2/3",2,white);
-            Rect(12,215,51,2,glow);
-            Rect(358,10,143,42,ink);
-            Rect(366,16,30,29,glow);
-            Label(373,20,"4",4,ink);
-            Label(405,20,"146",4,white);
-            Label(467,20,"KM",2,cyan);
-            for (int i=0;i<16;i++) Rect(358+i*9,53,7,5,i<9?cyan:i<12?glow:slate);
-            tex.SetPixels32(pixels);
-            tex.Apply(true,true);
-            maps.Add(tex);
             var replay=Resources.Load<Shader>("ClubPass");
+            var panorama=Resources.Load<Texture2D>("Surfaces/kiara_1_dawn_2k");
+            Material monitor;
             if (replay && replay.isSupported)
             {
-                var monitor=new Material(replay) {name=key};
-                monitor.SetTexture("_Sky",tex);
-                monitor.SetTexture("_Dawn",Resources.Load<Texture2D>("Surfaces/kiara_1_dawn_2k"));
-                palette.Add(key,monitor);
-                return monitor;
+                monitor=new Material(replay) {name=key};
+                monitor.SetTexture("_Instruments",InstrumentAtlas());
+                monitor.SetTexture("_Dawn",panorama);
             }
-            var panel=new Material(shader) { name=key, color=Color.black };
-            panel.SetFloat("_Smoothness",.3f);
-            panel.EnableKeyword("_EMISSION");
-            panel.SetTexture("_EmissionMap",tex);
-            panel.SetColor("_EmissionColor",Color.white*1.35f);
-            palette.Add(key,panel);
-            return panel;
+            else
+            {
+                // Still display for renderers without the playback shader.
+                monitor=new Material(shader) { name=key, color=Color.black };
+                monitor.EnableKeyword("_EMISSION");
+                monitor.SetTexture("_EmissionMap",panorama);
+                monitor.SetColor("_EmissionColor",Color.white*.4f);
+            }
+            palette.Add(key,monitor);
+            return monitor;
         }
 
         void BuildRig(Transform t)

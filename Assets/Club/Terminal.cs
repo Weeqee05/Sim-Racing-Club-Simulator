@@ -5,31 +5,70 @@ namespace Club
 {
     public sealed partial class ClubRoom
     {
-        UIDocument terminal;
-        RenderTexture screen;
-        PanelSettings panel;
+        UIDocument terminal, instruments;
+        PanelSettings deskSettings, replaySettings;
         Label category, contents, prompt;
 
-        void BuildTerminal()
+        UIDocument DisplayPanel(string name,int width,int height)
         {
-            // Separate panel: the real HUD and its navigation stay on the player.
-            screen = new RenderTexture(1280,720,24,RenderTextureFormat.ARGB32)
+            // Dedicated render targets never participate in HUD navigation.
+            var screen=new RenderTexture(width,height,24,RenderTextureFormat.ARGB32)
             {
-                name="Reception catalogue", useMipMap=true, autoGenerateMips=true,
+                name=name, useMipMap=true, autoGenerateMips=true,
                 filterMode=FilterMode.Trilinear, anisoLevel=4, mipMapBias=-.32f
             };
             screen.Create();
-            panel=ScriptableObject.CreateInstance<PanelSettings>();
+            var panel=ScriptableObject.CreateInstance<PanelSettings>();
             panel.themeStyleSheet=Resources.Load<ThemeStyleSheet>("ClubTheme");
             panel.targetTexture=screen;
             panel.scaleMode=PanelScaleMode.ConstantPixelSize;
             panel.clearColor=true;
-            terminal=Group(root,"Reception screen",Vector3.zero).gameObject.AddComponent<UIDocument>();
-            terminal.panelSettings=panel;
-            var view=terminal.rootVisualElement;
+            var document=Group(root,name,Vector3.zero).gameObject.AddComponent<UIDocument>();
+            document.panelSettings=panel;
+            var view=document.rootVisualElement;
             view.pickingMode=PickingMode.Ignore;
-            view.style.width=screen.width;
-            view.style.height=screen.height;
+            view.style.width=width;
+            view.style.height=height;
+            return document;
+        }
+
+        // One atlas for every playback instance. No per-driver label updates or texture uploads.
+        RenderTexture InstrumentAtlas()
+        {
+            const int cell=96;
+            instruments=DisplayPanel("Replay instruments",16*cell,144);
+            replaySettings=instruments.panelSettings;
+            var view=instruments.rootVisualElement;
+            view.style.backgroundColor=Color.black;
+            void Glyph(string value,int start,int width,int size)
+            {
+                var label=new Label(value) {pickingMode=PickingMode.Ignore};
+                var style=label.style;
+                style.position=Position.Absolute;
+                style.left=cell*start;
+                style.top=0;
+                style.width=cell*width;
+                style.height=144;
+                style.marginLeft=style.marginRight=style.marginTop=style.marginBottom=0;
+                style.fontSize=size;
+                style.unityTextAlign=TextAnchor.MiddleCenter;
+                style.unityFontStyleAndWeight=FontStyle.BoldAndItalic;
+                style.whiteSpace=WhiteSpace.NoWrap;
+                style.color=Color.white;
+                view.Add(label);
+            }
+            for (int i=0;i<10;i++) Glyph(i.ToString(),i,1,113);
+            Glyph("LAP",10,2,77);
+            Glyph("/",12,1,89);
+            Glyph("km/h",13,3,83);
+            return instruments.panelSettings.targetTexture;
+        }
+
+        void BuildTerminal()
+        {
+            terminal=DisplayPanel("Reception screen",1280,720);
+            deskSettings=terminal.panelSettings;
+            var view=terminal.rootVisualElement;
             view.style.backgroundColor=Tint("131B23");
 
             void Place(VisualElement item,int x,int y,int w,int h)
@@ -81,7 +120,7 @@ namespace Club
             var finish=new Material(shader) {name="Terminal",color=Color.black};
             finish.SetFloat("_Smoothness",.22f);
             finish.EnableKeyword("_EMISSION");
-            finish.SetTexture("_EmissionMap",screen);
+            finish.SetTexture("_EmissionMap",terminal.panelSettings.targetTexture);
             finish.SetColor("_EmissionColor",Color.white*1.12f);
             palette.Add(finish.name,finish);
 
@@ -150,11 +189,12 @@ namespace Club
             prompt.text=english ? "E    Open catalogue" : "E    Открыть каталог";
         }
 
-        void DisposeTerminal()
+        static void DisposePanel(UIDocument document,PanelSettings settings)
         {
-            if (terminal) terminal.enabled=false;
-            if (panel) Object.Destroy(panel);
-            if (screen) Object.Destroy(screen);
+            if (document) document.enabled=false;
+            if (!settings) return;
+            Object.Destroy(settings.targetTexture);
+            Object.Destroy(settings);
         }
     }
 }

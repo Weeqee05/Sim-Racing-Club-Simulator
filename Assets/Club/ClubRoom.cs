@@ -199,11 +199,11 @@ namespace Club
         public void HidePreview() => preview.SetActive(false);
         public void Dispose()
         {
-            DisposeTerminal();
+            DisposePanel(terminal,deskSettings);
+            DisposePanel(instruments,replaySettings);
             foreach (var mat in palette.Values) UnityEngine.Object.Destroy(mat);
             foreach (var mesh in models.Values) UnityEngine.Object.Destroy(mesh);
             foreach (var mesh in forms.Values) UnityEngine.Object.Destroy(mesh);
-            foreach (var tex in maps) UnityEngine.Object.Destroy(tex);
             if (grade)
             {
                 foreach (var component in grade.components) UnityEngine.Object.Destroy(component);

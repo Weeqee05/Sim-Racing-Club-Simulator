@@ -236,6 +236,9 @@ namespace Club.Tests
                 Object.Destroy(baked);
                 Assert.Less(rig.GetComponentsInChildren<MeshRenderer>().Length,48);
                 Assert.IsNotNull(ClubRoom.Monitor(rig).sharedMaterial.GetTexture("_Dawn"));
+                var atlas=ClubRoom.Monitor(rig).sharedMaterial.GetTexture("_Instruments") as RenderTexture;
+                Assert.IsTrue(atlas && atlas.IsCreated() && atlas.useMipMap);
+                Assert.AreEqual(1536,atlas.width);
                 var panel=ClubRoom.Monitor(rig).GetComponent<MeshFilter>().sharedMesh.bounds;
                 Assert.That(panel.size.x,Is.InRange(.69f,.71f));
                 Assert.Less(panel.size.z,.001f,"S1 flat screen");
@@ -318,6 +321,10 @@ namespace Club.Tests
                 for(int i=0;i<185;i++) flow.Tick(.05f);
                 Assert.AreEqual(2,game.Current.visits.Count);
                 Assert.AreEqual(2,game.Current.paidVisits);
+                var seats=Object.FindObjectsByType<DriverPose>();
+                Assert.AreEqual(2,seats.Length);
+                Assert.AreSame(ClubRoom.Monitor(seats[0].wheel.parent).sharedMaterial,
+                    ClubRoom.Monitor(seats[1].wheel.parent).sharedMaterial);
                 Assert.AreEqual(1200,game.Current.money);
                 Assert.IsTrue(game.Current.IsBusy(0) && game.Current.IsBusy(1));
                 Assert.IsTrue(game.Current.visits.TrueForAll(v=>v.stage==VisitStage.Driving));
