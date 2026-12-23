@@ -301,6 +301,49 @@ namespace Club.Tests
         }
 
         [UnityTest]
+        public IEnumerator GuestsChooseReachableTierAndPayOnce()
+        {
+            yield return SceneManager.LoadSceneAsync("Club");
+            yield return null;
+            var game=Camera.main.GetComponent<ClubGame>();
+            var root=game.GetComponent<UIDocument>().rootVisualElement;
+            var state=ClubState.NewGame();
+            foreach (int x in new[]{3,10})
+                Assert.IsTrue(state.Order() && state.Receive() && state.Unpack() && state.Place(new Station(x,2,0)));
+            for(int i=0;i<8;i++)
+            {
+                Assert.IsTrue(state.TryCheckIn(0) && state.Seat(0));
+                state.Advance(ClubState.SessionLength);
+            }
+            Assert.IsTrue(state.Upgrade(1) && state.money==0);
+            game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
+                "club-choice-"+System.Guid.NewGuid().ToString("N")+".xml");
+            try
+            {
+                SaveSlot.Store(game.slot,state);
+                game.Pause();
+                Press(root,"load");
+                var flow=Object.FindAnyObjectByType<VisitorFlow>();
+                flow.enabled=false;
+                var live=game.Current;
+                for(int n=0;n<100 && live.visits.Count==0;n++) flow.Tick(.05f);
+                Assert.IsFalse(live.IsBusy(0));
+                Assert.IsTrue(live.IsBusy(1));
+                Assert.AreEqual(175,live.money);
+                for(int n=0;n<240;n++) flow.Tick(.05f);
+                Assert.IsTrue(live.IsBusy(0) && live.IsBusy(1));
+                Assert.AreEqual(275,live.money);
+                Assert.AreEqual(1,live.premiumVisits);
+                Assert.IsTrue(live.Valid());
+                game.enabled=false;
+                Aim(Camera.main,new Vector3(-.81f,.03f,-1.68f),new Vector3(1.57f,.88f,.49f));
+                game.Act(0,false,false);
+                yield return Capture("Mixed");
+            }
+            finally { System.IO.File.Delete(game.slot); }
+        }
+
+        [UnityTest]
         public IEnumerator SecondStationWhileServing()
         {
             yield return SceneManager.LoadSceneAsync("Club");

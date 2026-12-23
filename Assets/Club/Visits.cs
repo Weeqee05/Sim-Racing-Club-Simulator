@@ -18,6 +18,8 @@ namespace Club
         public const int Fee = 100, DirectFee = 175;
         public const float SessionLength = 30f;
         public int paidVisits, premiumVisits;
+        // The paid visit ordinal survives save/load and keeps repeat arrivals deterministic.
+        public int PreferredRate => paidVisits % 3 == 2 ? DirectFee : Fee;
         public int Rate(int index) => stations[index].equipment == Equipment.DirectDrive ? DirectFee : Fee;
         public List<Visit> visits = new List<Visit>();
 

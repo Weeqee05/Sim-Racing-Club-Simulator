@@ -236,7 +236,7 @@ namespace Club
                         var visit = state.visits[0];
                         string status = visit.stage == VisitStage.Walking ? T("Идёт к месту", "Walking to rig") :
                             Mathf.CeilToInt(visit.remaining) + T(" с", " s");
-                        return T("Место ", "Rig ") + (visit.station+1) +
+                        return T("Место ", "Rig ") + (visit.station+1) + (state.Rate(visit.station)==ClubState.DirectFee ? "   D1" : "   S1") +
                             "   ·   $" + state.Rate(visit.station) + T(" за сеанс", " per session") + "   ·   " + status;
                     }
                     return state.stations.Count > 0 ? T("Ждём посетителя", "Waiting for a guest") :

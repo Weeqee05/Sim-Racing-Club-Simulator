@@ -111,8 +111,11 @@ namespace Club
             if (state.stations.Count == state.visits.Count || (delay -= dt) > 0) return;
             if (!arriving) arriving = room.Customer(Entry,state.paidVisits);
             if (!Walk(arriving,Desk,dt)) return;
+            // Prefer the requested tier, then accept the other one if no matching rig is reachable.
+            for (int pass=0;pass<2;pass++)
             for (int i=0; i<state.stations.Count; i++)
             {
+                if ((state.Rate(i)==state.PreferredRate) != (pass==0)) continue;
                 if (state.IsBusy(i) || !Route(i,out var route) || !state.TryCheckIn(i)) continue;
                 customers.Add(i,arriving);
                 routes.Add(i,route);
