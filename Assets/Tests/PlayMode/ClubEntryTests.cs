@@ -76,6 +76,13 @@ namespace Club.Tests
                 game.Act(3.1f,false,false);
                 Assert.AreEqual(Delivery.Box,game.Current.delivery);
                 Aim(camera,new Vector3(-1.15f,.03f,1),GameObject.Find("Delivery").transform.position);
+                if (System.IO.File.Exists("Logs/ClubShots.request"))
+                {
+                    game.enabled=false;
+                    game.Act(0,false,false);
+                    yield return Capture("Locker");
+                    game.enabled=true;
+                }
                 game.Act(0,true,false);
                 Assert.AreEqual(Delivery.Kit,game.Current.delivery);
                 Aim(camera,new Vector3(-1,.03f,-1),new Vector3(1,0,.5f));
@@ -157,6 +164,8 @@ namespace Club.Tests
                     Aim(camera,new Vector3(-1.55f,.01f,-2.16f),departing.transform.position+Vector3.up*1.14f);
                     game.Act(0,false,false);
                     yield return Capture("Exit");
+                    Aim(camera,new Vector3(.635f,-.04f,.789f),new Vector3(1.74f,1.24f,-2.32f));
+                    yield return Capture("Lounge");
                     flow.enabled=true;
                     game.enabled=true;
                 }

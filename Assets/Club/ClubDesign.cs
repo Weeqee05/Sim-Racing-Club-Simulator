@@ -33,6 +33,12 @@ namespace Club
             material.SetFloat("_Smoothness",metal ? .54f : hex==Shell ? .47f : hex==Leather ? .31f :
                 hex==Felt || hex==Cloth || hex==Jeans || hex==Suede || hex==Jacket ? .08f :
                 hex==Tile ? .35f : hex==Rubber ? .13f : .23f);
+            if (hex==Brass || hex==Glaze || hex==Enamel)
+            {
+                material.SetFloat("_Metallic",hex==Brass?.81f:.16f);
+                material.SetFloat("_Smoothness",hex==Glaze?.84f:.59f);
+            }
+            if (hex==Tile) Surface(material,"rubber_tiles","686673",new Vector2(.5f,.5f),.18f,false);
             if (hex==Oak) Surface(material,"wood_table_001","F6D5BA",new Vector2(.09f,1),.52f);
             if (hex==Leather || hex=="9E6147" || hex=="B06D51")
                 Surface(material,"leather_white",hex==Leather?"464950":hex,new Vector2(1.5f,1),.65f);
@@ -505,6 +511,7 @@ namespace Club
                 Detail(root,"Stripe",3.935f,1.5f,-.035f+i*.404f,.058f,3.55f,.236f,i==2 ? Trim : Cloth,0,-23);
                 Detail(root,"Badge",.44f+i*.139f,2.064f,2.386f,.091f,.365f,.034f,i==2 ? Accent : Porcelain,.007f,0,-21);
             }
+            Studio();
             Wordmark();
             Circuit();
             Batch(root,"Hall");
@@ -514,6 +521,7 @@ namespace Club
             Spot("Reception",new Vector3(-2.9f,2.73f,-1.32f),new Vector3(-2.72f,.75f,-.45f),"FFE1BC",9,104,true);
             Spot("Storage",new Vector3(-2.75f,2.76f,1.44f),new Vector3(-2.69f,0,1.36f),"FFF1DF",7,94,false);
             Spot("Key",new Vector3(.05f,2.755f,-1.44f),new Vector3(1.47f,.38f,.15f),"FFE3CA",17,98,true);
+            Spot("Soft side",new Vector3(-.42f,2.58f,1.524f),new Vector3(1.025f,.725f,-.971f),"9BCAF9",6,84,false);
             Spot("Rim",new Vector3(3.53f,2.756f,1.67f),new Vector3(1.66f,.635f,-.22f),"9FCDFF",18,95,true);
             Spot("Wall wash",new Vector3(1.77f,2.76f,1.631f),new Vector3(1.77f,1.475f,2.48f),"FFD2A1",5,123,false);
             Spot("Screen fill",new Vector3(1.02f,1.96f,2.26f),new Vector3(1.06f,.94f,-.116f),"95D8FF",5,82,false);

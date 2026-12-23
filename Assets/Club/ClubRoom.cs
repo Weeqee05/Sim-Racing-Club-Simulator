@@ -46,6 +46,12 @@ namespace Club
             actions.Add(pc.GetComponent<Collider>(), computer);
             parcel = Box(root, "Delivery", -2.72f,.58f,1.33f, 1.04f,.86f,.98f, "C08B50");
             Box(parcel.transform,"Tape", 0,.01f,0, .13f,1,1.01f, "ECD6A7", false);
+            Detail(parcel.transform,"Freight label",.502f,.103f,-.115f,.009f,.338f,.382f,Enamel);
+            for (int j=0;j<17;j++)
+                Detail(parcel.transform,"Barcode",.509f,.052f,-.249f+j*.017f,.005f,.145f,j%4==0?.015f:.008f,Dark);
+            Detail(parcel.transform,"Express",.509f,.207f,-.115f,.007f,.047f,.323f,Trim);
+            foreach(float z in new[]{-.397f,.397f})
+                Detail(parcel.transform,"Band",.003f,0,z,1.006f,1.009f,.037f,Rubber);
             actions.Add(parcel.GetComponent<Collider>(), delivery);
             parcel.SetActive(false);
             preview = Rig(true);
