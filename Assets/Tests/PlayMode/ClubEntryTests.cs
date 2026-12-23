@@ -250,6 +250,11 @@ namespace Club.Tests
                 Object.Destroy(baked);
                 Assert.Less(rig.GetComponentsInChildren<MeshRenderer>().Length,48);
                 Assert.IsNotNull(ClubRoom.Monitor(rig).sharedMaterial.GetTexture("_Dawn"));
+                var traffic=ClubRoom.Monitor(rig).sharedMaterial.GetTexture("_Traffic") as Texture2D;
+                Assert.IsNotNull(traffic);
+                Assert.AreEqual(2048,traffic.width);
+                Assert.AreEqual(256,traffic.height);
+                Assert.Greater(traffic.mipmapCount,1);
                 var atlas=ClubRoom.Monitor(rig).sharedMaterial.GetTexture("_Instruments") as RenderTexture;
                 Assert.IsTrue(atlas && atlas.IsCreated() && atlas.useMipMap);
                 Assert.AreEqual(1536,atlas.width);

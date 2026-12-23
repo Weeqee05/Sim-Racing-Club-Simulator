@@ -3,6 +3,7 @@ Shader "Club/Pass at dusk"
     Properties
     {
         _Dawn ("Kiara dawn", 2D) = "black" {}
+        _Traffic ("Spectral GT rear angles", 2D) = "black" {}
         _Instruments ("Dashboard", 2D) = "black" {}
         _Travel ("Playback in seconds", Float) = 0
     }
@@ -18,6 +19,8 @@ Shader "Club/Pass at dusk"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             TEXTURE2D(_Dawn);
             SAMPLER(sampler_Dawn);
+            TEXTURE2D(_Traffic);
+            SAMPLER(sampler_Traffic);
             TEXTURE2D(_Instruments);
             SAMPLER(sampler_Instruments);
             CBUFFER_START(UnityPerMaterial)
@@ -27,17 +30,20 @@ Shader "Club/Pass at dusk"
             {
                 float4 p : POSITION;
                 float2 uv : TEXCOORD0;
+                float2 panel : TEXCOORD1;
             };
             struct Screen
             {
                 float4 p : SV_POSITION;
                 float2 uv : TEXCOORD0;
+                float wide : TEXCOORD1;
             };
             Screen Vert(Vertex input)
             {
                 Screen output;
                 output.p=TransformObjectToHClip(input.p.xyz);
                 output.uv=1-input.uv;
+                output.wide=input.panel.x;
                 return output;
             }
             float bend(float t,float depth)
@@ -127,24 +133,26 @@ Shader "Club/Pass at dusk"
                 if(height>.14 && height<.44 && gate>.12 && gate<.41)
                     color=lerp(color,half3(.9,.24,.042),fade);
 
-                // Silhouette of the lead GT car, spoiler, reflections and brake lights.
-                float delta=.151+.044*sin(.87*t);
-                float2 car=(uv-float2(.5+bend(t,delta)+delta*.33*sin(1.69*t),.452-delta))/delta;
-                car.y*=.61;
-                float a=abs(car.x);
-                if (car.y>-.05 && car.y<.036 && a<.239) color*=.34;
-                if (car.y>0 && car.y<.284 && a<.222-.29*max(0,car.y-.105))
+                // Offline views from the licensed mesh. Keep physical proportions on both displays.
+                float delta=.173+.067*sin(.87*t);
+                float2 car=(float2(uv.x,y)-float2(.5+bend(t,delta)+delta*.295*sin(1.69*t),.452-delta))/delta;
+                float2 extent=lerp(float2(.94,1.67),float2(.795,2.01),input.wide);
+                float2 local=car/extent+float2(.5,.21);
+                float2 shadow=car/float2(.382,.088);
+                color*=1-.78*exp(-1.65*dot(shadow,shadow));
+                if (all(abs(local-.5)<.498))
                 {
-                    color=car.y>.185 ? half3(.05,.082,.119) : half3(.68,.085,.017);
-                    if(car.y<.067 || (a<.093 && car.y<.115)) color=.016;
-                    if(car.y>.115 && car.y<.158 && a>.093) color=half3(2,.034,.006);
+                    float angle=3.5+2.74*sin(.74*t)+.7*cos(1.69*t);
+                    float2 scale=float2(.125,1.)/(delta*extent);
+                    float2 at=float2((floor(angle)+local.x)*.125,local.y);
+                    half4 a=SAMPLE_TEXTURE2D_GRAD(_Traffic,sampler_Traffic,at,dx*scale,dy*scale);
+                    half4 b=SAMPLE_TEXTURE2D_GRAD(_Traffic,sampler_Traffic,at+float2(.125,0),dx*scale,dy*scale);
+                    half4 gt=lerp(a,b,frac(angle));
+                    float brake=smoothstep(.46,.94,sin(1.48*t));
+                    float2 rear=float2(abs(local.x-.5)-.216,local.y-.446);
+                    gt.rgb+=half3(1.8,.031,.006)*brake*exp(-dot(rear*float2(15,48),rear*float2(15,48)))*gt.a;
+                    color=color*(1-gt.a)+gt.rgb+half3(.045,.024,.022)*gt.a*(1-smoothstep(.11,.22,delta));
                 }
-                if(a<.254 && car.y>.232 && car.y<.252) color=.009;
-                if(a<.123 && car.y>.26 && car.y<.299-.85*max(0,a-.075)) color=half3(.074,.115,.164);
-                if(a>.126 && a<.142 && car.y>.145 && car.y<.245) color=.014;
-                if(car.y>.164 && car.y<.188 && a<.16) color=half3(.97,.39,.055);
-                if(car.y>.084 && car.y<.124 && a<.046) color=.75;
-                if(car.y>.02 && car.y<.094 && a>.15 && a<.227) color=.008;
                 if (uv.x>.025 && uv.x<.224 && uv.y>.855 && uv.y<.97)
                 {
                     float lap=min(3.,1+floor(t/10));

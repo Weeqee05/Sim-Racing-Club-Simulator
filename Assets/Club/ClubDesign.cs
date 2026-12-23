@@ -211,6 +211,7 @@ namespace Club
                 monitor=new Material(replay) {name=key};
                 monitor.SetTexture("_Instruments",InstrumentAtlas());
                 monitor.SetTexture("_Dawn",panorama);
+                monitor.SetTexture("_Traffic",Resources.Load<Texture2D>("SpectralGT"));
             }
             else
             {

@@ -127,6 +127,12 @@ namespace Club
             var mesh=new Mesh {name=key};
             mesh.SetVertices(v);
             mesh.SetUVs(0,uv);
+            if (glass)
+            {
+                var wide=new Vector2[v.Count];
+                System.Array.Fill(wide,Vector2.right);
+                mesh.uv2=wide;
+            }
             mesh.SetTriangles(indices,0);
             mesh.RecalculateNormals();
             mesh.RecalculateTangents();

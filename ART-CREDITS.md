@@ -51,3 +51,17 @@ To reproduce the optional conversion, store each API response from
 Place the 1K glTF and the included geometry, diffuse and normal files in
 `Logs/ArtSource/Props` using their basenames. Run `node ../../Tools/BakeFurniture.cjs`
 from Logs/ArtSource. The converter checks input sizes and published checksums.
+
+## Lead car on the in-game display
+
+[Spectral GT RS](https://github.com/JaronKBragg7337/spectral-gt-rs/tree/34499c501908818a2b08e589a7aecf963343cee7)
+by JaronKBragg7337 is dedicated to the public domain under
+[CC0 1.0](https://github.com/JaronKBragg7337/spectral-gt-rs/blob/34499c501908818a2b08e589a7aecf963343cee7/LICENSE).
+The rear fairing, fit of the wheels, glazing, wing and paint have been adapted for the replay.
+Only an eight-view texture is shipped. No third-party viewer, animation scripts or libraries are needed.
+
+To rebuild with Node.js 24, place the pinned
+[GLB](https://raw.githubusercontent.com/JaronKBragg7337/spectral-gt-rs/34499c501908818a2b08e589a7aecf963343cee7/spectral_gt_rs_game_ready.glb)
+under `Logs/ArtSource/` with its original filename and run `node Tools/BakeTraffic.cjs`
+in the project root. The converter checks the source digest and rasterizes the triangles
+into a premultiplied sRGB atlas. Leave alpha transparency processing off on import.
