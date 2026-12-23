@@ -51,6 +51,8 @@ namespace Club
         internal Transform spine,head;
         internal Transform wheel;
         internal Transform[] eyes;
+        internal SkinnedMeshRenderer face;
+        internal GameObject headphones;
         internal int style;
         float phase;
         void Gaze(float clock,float pitch,float yaw,float bank)
@@ -58,6 +60,7 @@ namespace Club
             float blink=Mathf.Repeat(clock+style*.83f,3.6f);
             float open=Mathf.Clamp01(Mathf.Abs(blink-2.23f)/.085f);
             foreach (var eye in eyes) eye.localScale=new Vector3(1,.09f+.91f*open,1);
+            if(face) face.SetBlendShapeWeight(0,100*(1-open));
             head.localRotation=Quaternion.Euler(pitch+.86f*Mathf.Sin(clock*3.1f),
                 yaw+2.8f*Mathf.Sin(clock*1.7f+style),bank);
         }
@@ -113,6 +116,7 @@ namespace Club
 
         internal void Stride(float distance)
         {
+            if(headphones.activeSelf) headphones.SetActive(false);
             phase+=distance*4.94f;
             float swing=Mathf.Sin(phase);
             spine.SetLocalPositionAndRotation(new Vector3(0,.926f+.031f*swing*swing,0),
@@ -157,6 +161,7 @@ namespace Club
             display.SetFloat("_Travel",seconds);
             monitor.SetPropertyBlock(display);
             float sit=seatedOnLoad ? 1 : Mathf.SmoothStep(0,1,seconds/.72f);
+            if(headphones.activeSelf!=(sit>.83f)) headphones.SetActive(sit>.83f);
             float enter=Mathf.SmoothStep(0,1,seconds/.52f);
             transform.SetPositionAndRotation(Vector3.Lerp(approach,mount.position,enter),
                 Quaternion.Slerp(facing,mount.rotation,enter));

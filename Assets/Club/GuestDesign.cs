@@ -50,6 +50,7 @@ namespace Club
             var normals=new List<Vector3>();
             var uv=new List<Vector2>();
             var links=new List<BoneWeight>();
+            int skinCount=0;
             var triangles=new int[6][];
             for(int part=0;part<triangles.Length;part++)
             {
@@ -66,6 +67,7 @@ namespace Club
                         weight2=file.ReadSingle(), weight3=file.ReadSingle()
                     });
                 }
+                if(part==0) skinCount=count;
                 var indices=triangles[part]=new int[file.ReadInt32()];
                 for(int i=0;i<indices.Length;i++) indices[i]=offset+file.ReadInt32();
             }
@@ -77,6 +79,21 @@ namespace Club
             mesh.boneWeights=links.ToArray();
             mesh.subMeshCount=triangles.Length;
             for(int i=0;i<triangles.Length;i++) mesh.SetTriangles(triangles[i],i);
+            // Fold the lid margins toward each other around the eye centres in bind space.
+            // Limit the morph to facial skin, preserving eye corners and the eyebrow mesh.
+            var blink=new Vector3[vertices.Count];
+            var eyeCentre=bind[15].inverse.MultiplyPoint3x4(Vector3.zero);
+            for(int i=0;i<skinCount;i++)
+            {
+                var p=vertices[i];
+                p.x=Mathf.Abs(p.x);
+                var d=p-eyeCentre;
+                float x=Mathf.InverseLerp(.017f,.009f,Mathf.Abs(d.x));
+                float y=Mathf.InverseLerp(.016f,.005f,Mathf.Abs(d.y+.002f));
+                float z=Mathf.InverseLerp(.007f,.013f,d.z);
+                blink[i]=x*y*z*new Vector3(0,(-.0024f-d.y)*1.03f,.001f);
+            }
+            mesh.AddBlendShapeFrame("Blink",100,blink,null,null);
             mesh.RecalculateTangents();
             mesh.RecalculateBounds();
             models.Add("Pilot",mesh);
@@ -148,8 +165,10 @@ namespace Club
                     arm.fingers[j]=new DriverPose.Finger(joint,pivot,end-pivot,rest[hand].rotation);
                 }
             }
+            driver.headphones=Headset(driver.head);
             driver.Stride(0);
             var skin=person.gameObject.AddComponent<SkinnedMeshRenderer>();
+            driver.face=skin;
             skin.sharedMesh=mesh;
             skin.rootBone=person;
             skin.bones=bones;

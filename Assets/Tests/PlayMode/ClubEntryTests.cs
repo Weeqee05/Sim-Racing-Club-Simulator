@@ -136,6 +136,9 @@ namespace Club.Tests
                     yield return Capture("Club");
                     Aim(camera,new Vector3(-.83f,-.37f,-.636f),new Vector3(1.08f,.869f,.478f));
                     yield return Capture("Apex");
+                    camera.fieldOfView=35;
+                    Aim(camera,new Vector3(.31f,-.345f,.535f),new Vector3(.97f,1.105f,.084f));
+                    yield return Capture("Portrait");
                     camera.fieldOfView=originalFov;
                     var mount=pose.wheel.parent;
                     Aim(camera,mount.TransformPoint(new Vector3(.095f,-.37f,-.208f)),
@@ -254,8 +257,11 @@ namespace Club.Tests
                 Assert.Greater(maxTurn,12f);
                 Assert.AreEqual(3100,game.Current.money);
                 pose.Drive(rig,2.23f);
+                Assert.IsTrue(pose.headphones.activeInHierarchy);
+                Assert.Greater(pose.face.GetBlendShapeWeight(0),99);
                 Assert.Less(pose.eyes[0].localScale.y,.15f);
                 pose.Drive(rig,1.8f);
+                Assert.Less(pose.face.GetBlendShapeWeight(0),1);
                 Assert.Greater(pose.eyes[0].localScale.y,.95f);
                 var frozen=pose.wheel.rotation;
                 flow.Tick(0);
