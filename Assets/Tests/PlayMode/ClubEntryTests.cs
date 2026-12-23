@@ -463,6 +463,11 @@ namespace Club.Tests
                 Assert.IsNotNull(finish.GetTexture("_BumpMap"),part);
             }
             var game=camera.GetComponent<ClubGame>();
+            var labels=GameObject.Find("Key legends").GetComponent<UIDocument>();
+            Assert.AreEqual(87,labels.rootVisualElement.Query<Label>().ToList().Count);
+            var keys=GameObject.Find("Keyboard 303842");
+            Assert.AreSame(labels.panelSettings.targetTexture,keys.GetComponent<Renderer>().sharedMaterial.mainTexture);
+            Assert.That(keys.GetComponent<Renderer>().bounds.size.x,Is.InRange(.34f,.36f));
             var doc=GameObject.Find("Reception screen").GetComponent<UIDocument>();
             var texture=doc.panelSettings.targetTexture;
             Assert.IsTrue(texture.IsCreated());

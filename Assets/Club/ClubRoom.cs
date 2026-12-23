@@ -39,8 +39,9 @@ namespace Club
             Box(root, "Worktop", -2.78f,.84f,-.65f, 2.12f,.08f,.74f, Dark)
                 .GetComponent<Renderer>().enabled=false;
             Box(root, "Stand", -2.7f,1,-.62f, .08f,.28f,.08f, Frame);
-            Box(root, "Keyboard", -2.7f,.9f,-.89f, .44f,.035f,.17f, Frame);
+            DeskHardware();
             var pc = Box(root, "Admin terminal", -2.7f,1.29f,-.65f, .82f,.49f,.07f, Dark);
+            pc.GetComponent<Renderer>().enabled=false;
             BuildTerminal();
             actions.Add(pc.GetComponent<Collider>(), computer);
             parcel = Box(root, "Delivery", -2.72f,.58f,1.33f, 1.04f,.86f,.98f, "C08B50");
@@ -200,6 +201,7 @@ namespace Club
         public void HidePreview() => preview.SetActive(false);
         public void Dispose()
         {
+            DisposePanel(legends,keySettings);
             DisposePanel(terminal,deskSettings);
             DisposePanel(instruments,replaySettings);
             foreach (var mat in palette.Values) UnityEngine.Object.Destroy(mat);
