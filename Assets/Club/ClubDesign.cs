@@ -266,23 +266,12 @@ namespace Club
             Motor(premium);
             StarterKit(standard);
             Wheel(t);
-            Cord(t,"USB harness",Rubber,.009f,new(.082f,.913f,.381f),new(.193f,.863f,.426f),
-                new(.217f,.709f,.48f),new(.224f,.684f,.634f),new(.271f,.661f,.918f));
-            Cord(t,"DisplayPort",Rubber,.008f,new(0,1.166f,.545f),new(.066f,1.028f,.638f),
-                new(.078f,.806f,.692f),new(.149f,.654f,.85f),new(.263f,.603f,.93f));
+            RigHarness(t);
             Detail(t,"Screen support",0,.722f,.604f,.072f,1.154f,.062f,Frame,.012f);
             Ultrawide(premium);
             Batch(standard,"S1");
             Batch(premium,"D1");
-            Detail(t,"Tower",.315f,.449f,.739f,.19f,.501f,.369f,Leather,.02f);
-            for (int i=0;i<6;i++)
-                Detail(t,"Case vent",.411f,.446f,.632f+i*.041f,.003f,.321f,.014f,Rubber);
-            foreach (float y in new[]{.348f,.558f})
-            {
-                Round(t,"Intake",.315f,y,.55f,.149f,.022f,Rubber);
-                Ring(t,.315f,y,.536f,.061f,Ice);
-                Round(t,"Fan",.315f,y,.533f,.044f,.013f,Frame);
-            }
+            Computer(t);
             Batch(t,"Chassis");
         }
 

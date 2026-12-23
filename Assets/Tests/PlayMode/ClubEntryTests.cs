@@ -104,6 +104,12 @@ namespace Club.Tests
                     Aim(camera,new Vector3(-.17f,.02f,.038f),new Vector3(.995f,.814f,.673f));
                     game.Act(0,false,false);
                     yield return Capture("Station");
+                    var pc=GameObject.Find("Station").transform.Find("PC cradle");
+                    Assert.IsNotNull(pc);
+                    Assert.Less(pc.GetComponentsInChildren<Renderer>().Length,12);
+                    Aim(camera,new Vector3(2.43f,.02f,-.83f),pc.position+Vector3.up*.36f);
+                    game.Act(0,false,false);
+                    yield return Capture("Hardware");
                     game.enabled=true;
                     flow.enabled=true;
                 }

@@ -90,6 +90,92 @@ namespace Club
             }
         }
 
+        void Computer(Transform rig)
+        {
+            var pc=Group(rig,"PC cradle",new Vector3(.35f,.18f,.735f));
+            // Steel cradle sits on the right rail. The case clears the pedal tray by 14 mm.
+            Detail(pc,"Shelf",0,.003f,0,.209f,.014f,.413f,Frame,.004f);
+            foreach (int s in new[]{-1,1})
+            {
+                float side=s*.094f;
+                Detail(pc,"Cradle lip",s*.101f,.023f,0,.008f,.046f,.412f,Frame,.003f);
+                foreach (float end in new[]{-.14f,.14f})
+                    Round(pc,"Isolator",s*.067f,.019f,end,.028f,.018f,Rubber,0);
+                Detail(pc,"Service panel",side,.247f,0,.005f,.424f,.353f,"343F4E",.002f);
+                foreach(float y in new[]{.05f,.444f})
+                foreach(float z in new[]{-.159f,.159f})
+                {
+                    Round(pc,"Panel screw",side+s*.003f,y,z,.011f,.004f,Frame,0,90);
+                    Round(pc,"Hex drive",side+s*.005f,y,z,.004f,.001f,Rubber,0,90);
+                }
+                for (int i=0;i<13;i++)
+                    Detail(pc,"Side intake",side+s*.003f,.138f,-.117f+i*.013f,.002f,.122f,.005f,Rubber);
+            }
+            Detail(pc,"Chassis",0,.246f,0,.185f,.436f,.362f,Dark,.008f);
+            Detail(pc,"Front recess",0,.226f,-.182f,.17f,.372f,.006f,Rubber,.002f);
+            foreach(float centre in new[]{.137f,.317f})
+            {
+                Round(pc,"Intake well",0,centre,-.186f,.157f,.006f,"080D12");
+                for(int i=0;i<9;i++)
+                {
+                    float angle=40*i;
+                    var blade=Detail(pc,"Impeller",0,0,0,.034f,.055f,.004f,Frame,.0018f,0,angle+22);
+                    blade.localPosition=new Vector3(-.043f*Mathf.Sin(angle*Mathf.Deg2Rad),
+                        centre+.043f*Mathf.Cos(angle*Mathf.Deg2Rad),-.19f);
+                }
+                Ring(pc,0,centre,-.191f,.072f,Frame);
+                Round(pc,"Bearing",0,centre,-.193f,.047f,.009f,Dark);
+                Round(pc,"Centre",0,centre,-.198f,.029f,.004f,Anodized);
+            }
+            for(int i=0;i<17;i++)
+                Detail(pc,"Front grille",-.08f+i*.01f,.226f,-.202f,.003f,.367f,.005f,Dark,.001f);
+            foreach(int side in new[]{-1,1})
+                Detail(pc,"Front trim",side*.088f,.225f,-.193f,.009f,.383f,.029f,Frame,.004f);
+            Detail(pc,"IO",0,.437f,-.19f,.182f,.052f,.025f,Dark,.005f);
+            Round(pc,"Power switch",-.056f,.438f,-.204f,.022f,.004f,Frame);
+            Round(pc,"Power indicator",-.056f,.438f,-.207f,.006f,.001f,Ice);
+            foreach(float x in new[]{.013f,.038f})
+                Detail(pc,"USB",x,.438f,-.203f,.015f,.007f,.003f,Rubber,.001f);
+            Round(pc,"Audio",.063f,.438f,-.203f,.007f,.004f,Rubber);
+            for(int i=0;i<16;i++)
+                Detail(pc,"Top exhaust",0,.465f,-.026f+i*.011f,.124f,.002f,.005f,Rubber);
+            foreach(float y in new[]{.189f,.375f})
+            {
+                Detail(pc,"Rear patch",-.046f,y,.183f,.059f,.053f,.006f,Frame,.0025f);
+                Detail(pc,"Plug",-.046f,y,.194f,.023f,.014f,.027f,Rubber,.003f);
+            }
+            Batch(pc,"Enclosure");
+        }
+
+        void RigHarness(Transform rig)
+        {
+            // Separate leads to the rear USB and graphics connectors. Keep inside the footprint.
+            Cord(rig,"USB harness",Rubber,.0038f,new(.082f,.913f,.376f),new(.082f,.913f,.406f),
+                new(.091f,.899f,.437f),new(.115f,.86f,.471f),new(.121f,.788f,.503f),
+                new(.127f,.701f,.57f),new(.161f,.613f,.714f),new(.213f,.558f,.879f),
+                new(.244f,.551f,.955f),new(.276f,.552f,.967f),new(.298f,.555f,.962f),new(.304f,.555f,.94f));
+            Cord(rig,"DisplayPort",Rubber,.0046f,new(.142f,1.105f,.501f),new(.142f,1.105f,.565f),
+                new(.12f,1.081f,.617f),new(.078f,1.012f,.649f),new(.032f,.943f,.648f),
+                new(.023f,.715f,.643f),new(.021f,.549f,.647f),new(.043f,.453f,.705f),
+                new(.138f,.369f,.863f),new(.209f,.351f,.948f),new(.269f,.362f,.968f),
+                new(.294f,.367f,.963f),new(.304f,.369f,.94f));
+            Detail(rig,"Video plug",.142f,1.105f,.512f,.026f,.014f,.051f,Rubber,.005f);
+            foreach(float y in new[]{.752f,.901f})
+                Detail(rig,"Cable clip",.019f,y,.642f,.042f,.017f,.026f,Dark,.004f);
+            foreach(int side in new[]{-1,1})
+            {
+                float x=side*.305f;
+                Detail(rig,"Deck clamp",x,.809f,.235f,.088f,.071f,.081f,Dark,.007f,-9);
+                foreach(float z in new[]{.207f,.259f})
+                {
+                    Round(rig,"Deck bolt",x+side*.046f,.81f,z,.017f,.009f,Alloy,0,90);
+                    Round(rig,"Deck recess",x+side*.051f,.81f,z,.008f,.002f,Rubber,0,90);
+                }
+                foreach(float z in new[]{.504f,.809f})
+                    Detail(rig,"Tray support",side*.251f,.225f+(z-.65f)*.21f,z,.067f,.035f,.053f,Frame,.006f,-12);
+            }
+        }
+
         void StarterKit(Transform rig)
         {
             // Twin pulley housing. Centreline and shaft match the wheel shared by both kits.
@@ -102,6 +188,18 @@ namespace Club
             Round(rig,"Power connector",.082f,.913f,.366f,.028f,.029f,Rubber);
             for(int i=-4;i<=4;i++)
                 Detail(rig,"Louvre",i*.019f,.969f,.248f,.008f,.003f,.092f,Rubber,.001f);
+            foreach(int s in new[]{-1,1})
+            {
+                foreach(float y in new[]{.136f,.302f})
+                foreach(float z in new[]{.28f,.36f})
+                {
+                    Round(rig,"Plate bolt",.363f*s,y,z,.021f,.008f,Frame,0,90);
+                    Round(rig,"Socket",.368f*s,y,z,.008f,.002f,Rubber,0,90);
+                }
+                foreach(float z in new[]{.158f,.316f})
+                    Round(rig,"Case screw",s*.108f,.968f,z,.008f,.003f,Rubber,0);
+                Detail(rig,"Panel stop",s*.315f,1.017f,.476f,.048f,.004f,.002f,Frame);
+            }
             Detail(rig,"Power",.078f,.926f,.069f,.022f,.005f,.007f,Ice,.002f);
 
             // 31.5 inch flat screen. The replay shader expects reversed U and V.
