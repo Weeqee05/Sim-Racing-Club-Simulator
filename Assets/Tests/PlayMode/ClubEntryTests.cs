@@ -326,6 +326,10 @@ namespace Club.Tests
             Assert.AreEqual(4,glass.GetComponent<MeshFilter>().sharedMesh.vertexCount);
             var action=doc.rootVisualElement.Q<Label>("desk-action");
             StringAssert.Contains("Открыть",action.text);
+            var masonry=GameObject.Find("Hall 676362").GetComponent<Renderer>().sharedMaterial;
+            Assert.AreEqual("dark_brick_wall_diff_1k",masonry.GetTexture("_BaseMap").name);
+            Assert.AreEqual("dark_brick_wall_nor_gl_1k",masonry.GetTexture("_BumpMap").name);
+            Assert.AreEqual(1f/1.05f,masonry.GetTextureScale("_BaseMap").x,.001f);
             yield return Capture("Desk");
             game.Act(0,true,false);
             StringAssert.Contains("Купить",root.Q<Button>("order").text);
@@ -372,7 +376,7 @@ namespace Club.Tests
                         if (i%3==0 && !Application.isBatchMode)
                         {
                             yield return new WaitForEndOfFrame();
-                            var p=camera.WorldToScreenPoint(new Vector3(-2.7f+.38f*(95/640f-1),1.29f-.38f*(600-360)/640f,-.687f));
+                            var p=camera.WorldToScreenPoint(new Vector3(-2.7f+.38f*(286/640f-1),1.29f-.38f*(567-360)/640f,-.687f));
                             sample.ReadPixels(new Rect(Mathf.Round(p.x)-2,Mathf.Round(p.y)-2,5,5),0,0,false);
                             float mean=0;
                             foreach(var pixel in sample.GetPixels32()) mean+=pixel.r/(255f*25);

@@ -11,6 +11,7 @@ The following original 1K diffuse and OpenGL normal JPG pairs in `Assets/Club/Re
 - [Wood Table 001](https://polyhaven.com/a/wood_table_001) for the ash slats and counter
 - [Rubber Tiles](https://polyhaven.com/a/rubber_tiles) for the club floor and mat relief
 - [Scuba Suede](https://polyhaven.com/a/scuba_suede) for bolsters and grip
+- [Dark Brick Wall](https://polyhaven.com/a/dark_brick_wall) by Dario Barresi and Dimitrios Savva for the two masonry returns (1.05 m square)
 - [Brushed Concrete 03](https://polyhaven.com/a/brushed_concrete_03) for walls and perimeter tiles
 - [Metal Plate 02](https://polyhaven.com/a/metal_plate_02) for coated metal profiles
 

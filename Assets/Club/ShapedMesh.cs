@@ -159,7 +159,8 @@ namespace Club
                 {
                     mesh=new Mesh {name=key};
                     mesh.CombineMeshes(set.Value.ToArray());
-                    if(set.Key.name==Oak || set.Key.name==Tile || (group==root && set.Key.name==Cloth))
+                    if(set.Key.name==Oak || set.Key.name==Tile || set.Key.name==Brick ||
+                        set.Key.name==Counter || set.Key.name==Felt || (group==root && set.Key.name==Cloth))
                         FitSurface(mesh);
                     models.Add(key,mesh);
                 }

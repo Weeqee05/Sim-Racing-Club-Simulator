@@ -36,7 +36,8 @@ namespace Club
             Box(root, "Delivery pad", -2.72f,.055f,1.33f, 1.22f,.11f,1.18f, Frame);
             Box(root, "Bay accent", -2.72f,.13f,1.33f, 1.22f,.04f,1.18f, Accent);
             Box(root, "Reception", -2.78f,.4f,-.65f, 2.04f,.8f,.68f, Dark);
-            Box(root, "Worktop", -2.78f,.84f,-.65f, 2.12f,.08f,.74f, Dark);
+            Box(root, "Worktop", -2.78f,.84f,-.65f, 2.12f,.08f,.74f, Dark)
+                .GetComponent<Renderer>().enabled=false;
             Box(root, "Stand", -2.7f,1,-.62f, .08f,.28f,.08f, Frame);
             Box(root, "Keyboard", -2.7f,.9f,-.89f, .44f,.035f,.17f, Frame);
             var pc = Box(root, "Admin terminal", -2.7f,1.29f,-.65f, .82f,.49f,.07f, Dark);

@@ -6,6 +6,7 @@ namespace Club
 {
     public sealed partial class ClubRoom
     {
+        const string Brick="676362", Counter="746A60";
         const string Oak="B88054", Cloth="39404B", Alloy="A2AFBC", Rubber="161A20",
             Leather="242831", Tile="55545A", Felt="343943", Trim="E96038",
             Ice="7DD6EC", Warm="FFD9AC", Porcelain="EFEAE0";
@@ -38,7 +39,7 @@ namespace Club
                 material.SetFloat("_Metallic",hex==Brass?.74f:.16f);
                 material.SetFloat("_Smoothness",hex==Glaze?.84f:.59f);
             }
-            if (hex==Tile) Surface(material,"brushed_concrete_03","C2D0FB",new Vector2(.84f,.84f),.38f);
+            if (hex==Tile) Surface(material,"brushed_concrete_03","C2D0FB",Vector2.one*.5f,.29f);
             if (hex==Wall) Surface(material,"brushed_concrete_03","7D8BAB",new Vector2(2.4f,1.5f),.44f);
             if (hex==Frame) Surface(material,"metal_plate_02","627180",new Vector2(.18f,.28f),.09f,false);
             if (hex==Anodized)
@@ -48,7 +49,14 @@ namespace Club
                 material.SetFloat("_Smoothness",.41f);
             }
             if (hex==Suede) Surface(material,"scuba_suede","9A8495",new Vector2(1.2f,.88f),.65f);
-            if (hex==Oak) Surface(material,"wood_table_001","E9D7CE",new Vector2(.83f,.61f),.3f);
+            // FitSurface supplies metric coordinates. Scans span 1.05, 1.5 and 2 metres.
+            if (hex==Brick) Surface(material,"dark_brick_wall","838A93",Vector2.one/1.05f,.48f);
+            if (hex==Oak) Surface(material,"wood_table_001","C3D3DF",Vector2.one/1.5f,.24f);
+            if (hex==Counter)
+            {
+                Surface(material,"wood_table_001","839199",Vector2.one/1.5f,.19f);
+                material.SetFloat("_Smoothness",.32f);
+            }
             if (hex==Leather || hex=="9E6147" || hex=="B06D51")
                 Surface(material,"leather_white",hex==Leather?"464950":hex,new Vector2(1.5f,1),.65f);
             if (hex==Jeans) Surface(material,"denim_fabric","A4AEBF",Vector2.one,.39f);
@@ -56,7 +64,7 @@ namespace Club
             if (hex==Jacket || hex=="88393B" || hex=="526740" || hex==Cloth || hex==Webbing)
                 Surface(material,"denim_fabric",hex,hex==Cloth?new Vector2(1.46f,1.46f):new Vector2(1.5f,1.4f),.68f,false);
             if (hex==Felt || hex==Rubber)
-                Surface(material,"rubber_tiles",hex==Felt?"FAFBFF":hex,new Vector2(.38f,.38f),.46f,hex==Felt);
+                Surface(material,"rubber_tiles",hex==Felt?"EAF2F9":hex,Vector2.one*(hex==Felt?.5f:.38f),.33f,hex==Felt);
             if (hex==Opal)
             {
                 material.EnableKeyword("_EMISSION");
@@ -385,13 +393,14 @@ namespace Club
             RenderSettings.ambientGroundColor=Tint("665866");
             foreach (var lamp in Object.FindObjectsByType<Light>())
                 if (lamp.type==LightType.Directional) lamp.enabled=false;
-            Detail(root,"Underlay",1.5f,.002f,.25f,4.5f,.001f,3.5f,"282D35");
+            // Leave the solid perimeter walls in place for collisions.
+            Detail(root,"West masonry",-3.992f,1.5f,-1.229f,.024f,3,2.54f,Brick);
+            Detail(root,"East masonry",3.992f,1.5f,0,.024f,3,5,Brick);
+            Detail(root,"Skirting",-3.968f,.047f,-1.229f,.026f,.094f,2.54f,Dark,.004f);
             for (int i=0;i<8;i++)
             for (int j=0;j<5;j++)
                 Detail(root,"Porcelain tile",i-3.5f,-.004f,j-2,.995f,.01f,.995f,Tile);
-            for (int i=0;i<6;i++)
-            for (int j=0;j<5;j++)
-                Detail(root,"Acoustic floor",i*.75f-.375f,.003f,-1.15f+j*.7f,.747f,.006f,.697f,Felt,0,0,0,(i+j)%2*180);
+            Detail(root,"Acoustic floor",1.5f,.003f,.25f,4.5f,.006f,3.5f,Felt);
             foreach (float z in new[]{-1.5f,2})
                 Detail(root,"Pit line",1.5f,.007f,z,4.5f,.002f,.023f,Trim);
             foreach (float x in new[]{-.75f,3.75f})
@@ -408,15 +417,20 @@ namespace Club
                 Detail(root,"Counter wall",-3.95f+i*.078f,1.5f,.023f,.052f,3,.05f,Oak,.005f);
             for (int i=0;i<24;i++)
                 Detail(root,"Counter fluting",-3.735f+i*.083f,.431f,-1.006f,.059f,.68f,.041f,Oak,.006f);
-            Detail(root,"Worktop edge",-2.78f,.791f,-1.013f,2.075f,.016f,.024f,Warm);
+            Detail(root,"Counter slab",-2.78f,.855f,-.65f,2.12f,.05f,.74f,Counter,.009f);
+            Detail(root,"Counter return",-2.78f,.814f,-.65f,2.092f,.032f,.723f,Dark,.005f);
+            Detail(root,"Worktop edge",-2.78f,.791f,-1.013f,2.075f,.008f,.024f,Warm);
             Detail(root,"Toe kick",-2.78f,.05f,-.99f,2.066f,.092f,.072f,Rubber);
-            Detail(root,"Desk mat",-2.61f,.883f,-.789f,.825f,.006f,.38f,Felt);
+            Detail(root,"Desk mat",-2.61f,.883f,-.789f,.825f,.006f,.38f,Leather,.002f);
             Detail(root,"Stand base",-2.7f,.899f,-.61f,.29f,.029f,.188f,Dark,.012f);
+            Round(root,"Cable port",-2.516f,.881f,-.481f,.063f,.004f,Dark,0);
+            Cord(root,"Power lead",Rubber,.0048f,new(-2.69f,1.097f,-.579f),new(-2.672f,.938f,-.55f),
+                new(-2.651f,.897f,-.536f),new(-2.617f,.889f,-.511f),new(-2.531f,.891f,-.489f),new(-2.516f,.881f,-.481f));
             Detail(root,"Mouse",-2.349f,.913f,-.86f,.069f,.048f,.118f,Leather,.021f);
             for (int row=0;row<4;row++)
             for (int i=0;i<13;i++)
                 if (row!=0 || i<3 || i>8) Detail(root,"Key",-2.889f+i*.0315f,.924f,-.951f+.037f*row,.029f,.014f,.031f,
-                    i==0 && row==3 ? Trim : Rubber);
+                    i==0 && row==3 ? Trim : Rubber,.002f);
             Detail(root,"Spacebar",-2.716f,.924f,-.951f,.187f,.014f,.031f,Leather,.003f);
             Detail(root,"Scroll wheel",-2.349f,.937f,-.834f,.009f,.008f,.029f,Trim,.003f);
             Round(root,"Coaster",-3.352f,.886f,-.759f,.161f,.01f,Leather,0);
@@ -469,16 +483,17 @@ namespace Club
             Circuit();
             Batch(root,"Hall");
             Spot("Oak grazer",new Vector3(.172f,2.67f,1.91f),new Vector3(-.63f,1.27f,2.41f),"FF9958",5,81,false);
-            Spot("Indirect warm wash",new Vector3(-1.997f,1.82f,-.36f),new Vector3(-2.68f,1.27f,.03f),"FFBE7F",1.62f,107,false);
+            Spot("Indirect warm wash",new Vector3(-1.997f,1.82f,-.36f),new Vector3(-2.68f,1.27f,.03f),"FFDAB6",1.25f,109,false);
             Spot("Circuit grazer",new Vector3(3.22f,2.677f,-1.511f),new Vector3(4,1.707f,-1.511f),"FFCCA4",3,104,false);
-            Spot("Reception",new Vector3(-2.9f,2.73f,-1.32f),new Vector3(-2.72f,.75f,-.45f),"FFE1BC",9,104,true);
+            Spot("Counter bounce",new Vector3(-3.31f,2.61f,-1.17f),new Vector3(-3.99f,1.47f,-.95f),"FFDBB7",2.5f,112,false);
+            Spot("Reception",new Vector3(-2.9f,2.73f,-1.32f),new Vector3(-2.72f,.75f,-.45f),"FFE8CC",7.7f,104,true);
             Spot("Storage",new Vector3(-2.75f,2.76f,1.44f),new Vector3(-2.69f,0,1.36f),"FFF1DF",7,94,false);
             Spot("Key",new Vector3(.05f,2.755f,-1.44f),new Vector3(1.47f,.38f,.15f),"FFD4AF",13,90,true);
             Spot("Soft side",new Vector3(-.42f,2.58f,1.524f),new Vector3(1.025f,.725f,-.971f),"BDD9FF",6.7f,79,false);
-            Spot("Rim",new Vector3(3.53f,2.756f,1.67f),new Vector3(1.66f,.635f,-.22f),"8FB2F6",20,91,true);
-            Spot("Wall wash",new Vector3(1.77f,2.76f,1.631f),new Vector3(1.77f,1.475f,2.48f),"9AAFDE",4.7f,122,false);
+            Spot("Rim",new Vector3(3.53f,2.756f,1.67f),new Vector3(1.66f,.635f,-.22f),"AEC8EE",15,94,true);
+            Spot("Wall wash",new Vector3(1.77f,2.76f,1.631f),new Vector3(1.77f,1.475f,2.48f),"B6CBEB",5.1f,122,false);
             Spot("Screen fill",new Vector3(1.02f,1.96f,2.26f),new Vector3(1.06f,.94f,-.116f),"7EDAFF",5.3f,82,false);
-            Spot("Side cove",new Vector3(3.12f,2.53f,.35f),new Vector3(4,.91f,.49f),"859CDA",6.5f,96,false);
+            Spot("Side cove",new Vector3(3.12f,2.53f,.35f),new Vector3(4,.91f,.49f),"B7C8E2",6.1f,104,false);
             Spot("Lounge",new Vector3(2.11f,2.68f,-1.59f),new Vector3(2.47f,.22f,-2.2f),"FFE1C5",9,101,true);
         }
 
