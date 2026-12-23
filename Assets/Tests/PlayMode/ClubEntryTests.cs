@@ -369,7 +369,17 @@ namespace Club.Tests
                     yield return Capture("Parts"+step);
                     Press(root,"pro");
                     Assert.AreEqual(Delivery.InTransit,game.Current.delivery);
-                    game.Act(3.1f,false,false);
+                    game.Act(1.2f,false,false);
+                    game.Pause();
+                    game.Act(4,false,false);
+                    Press(root,"save");
+                    Press(root,"load");
+                    flow.enabled=false;
+                    Assert.AreEqual(1.8f,game.Current.Remaining,.001f);
+                    game.Act(1.7f,false,false);
+                    Assert.AreEqual(Delivery.InTransit,game.Current.delivery);
+                    game.Act(.11f,false,false);
+                    Assert.AreEqual(Delivery.Box,game.Current.delivery);
                     var parcel=GameObject.Find("Delivery");
                     Aim(camera,new Vector3(-1.15f,.03f,1),parcel.transform.position);
                     var slip=GameObject.Find("Packing slip").GetComponent<UIDocument>().rootVisualElement;

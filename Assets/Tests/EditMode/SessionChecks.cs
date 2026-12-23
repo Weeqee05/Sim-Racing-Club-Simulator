@@ -25,6 +25,26 @@ namespace Club.Tests
         }
 
         [NUnit.Framework.Test]
+        public void TransitTimingAndCancellation()
+        {
+            var s=ClubState.NewGame();
+            Check(s.BuyPart(ComponentPack.Steel) && !s.AdvanceDelivery(2f));
+            Check(s.ReturnParts() && s.Valid() && s.Remaining==0 && s.Order());
+            Check(!s.AdvanceDelivery(-1f) && !s.AdvanceDelivery(float.NaN) &&
+                !s.AdvanceDelivery(float.PositiveInfinity) && s.Remaining==3);
+            Check(!s.AdvanceDelivery(2.5f) && s.Remaining==.5f);
+            foreach(float bad in new[] {float.NaN,float.PositiveInfinity,-.1f,3f})
+            {
+                s.transitElapsed=bad;
+                Check(!s.Valid());
+            }
+            s.transitElapsed=2.5f;
+            Check(s.AdvanceDelivery(.5f) && !s.AdvanceDelivery(3) && s.Valid());
+            s.transitElapsed=.1f;
+            Check(!s.Valid());
+        }
+
+        [NUnit.Framework.Test]
         public void EquipmentAndLegacyOrders()
         {
             const string old="<ClubState><version>1</version><money>3000</money>"+
@@ -32,7 +52,7 @@ namespace Club.Tests
             using (var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(old)))
             {
                 var state=SaveSlot.Read(stream);
-                Check(state.Receive() && state.Unpack());
+                Check(state.Remaining==3 && state.AdvanceDelivery(3) && state.Unpack());
                 var spot=new Station(1,0,0);
                 var hacked=spot;
                 hacked.equipment=Equipment.DirectDrive;

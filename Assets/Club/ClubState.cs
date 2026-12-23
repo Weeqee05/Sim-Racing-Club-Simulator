@@ -41,6 +41,10 @@ namespace Club
         public int version;
         public int money;
         public Delivery delivery;
+        // Saves without this field resume at the beginning of the trip.
+        public const float TransitSeconds = 3f;
+        public float transitElapsed;
+        public float Remaining => delivery == Delivery.InTransit ? TransitSeconds - transitElapsed : 0;
         public List<Station> stations = new List<Station>();
 
         public static ClubState NewGame() => new ClubState { version = 1, money = Budget };
@@ -119,6 +123,7 @@ namespace Club
             money += PartsPaid;
             fitted = shipment = ComponentPack.None;
             worksite = default;
+            transitElapsed = 0;
             delivery = Delivery.None;
             return true;
         }
@@ -160,9 +165,17 @@ namespace Club
             return true;
         }
 
+        public bool AdvanceDelivery(float dt)
+        {
+            if (delivery != Delivery.InTransit || !(dt > 0) || float.IsInfinity(dt)) return false;
+            transitElapsed += dt;
+            return transitElapsed >= TransitSeconds && Receive();
+        }
+
         public bool Receive()
         {
             if (delivery != Delivery.InTransit) return false;
+            transitElapsed = 0;
             delivery = Delivery.Box;
             return true;
         }
@@ -195,6 +208,8 @@ namespace Club
         {
             if (version != 1 || !Enum.IsDefined(typeof(Delivery), delivery) ||
                 stations == null || stations.Count > 32 || !ValidVisits()) return false;
+            if (!(transitElapsed >= 0 && transitElapsed < TransitSeconds) ||
+                (delivery != Delivery.InTransit && transitElapsed != 0)) return false;
             if (!ValidBuild()) return false;
             int purchases = stations.Count + (delivery == Delivery.None || Modular ? 0 : 1);
             int upgrades = stations.FindAll(s => s.equipment != Equipment.Standard).Count;

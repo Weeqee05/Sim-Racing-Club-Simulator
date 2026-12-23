@@ -15,7 +15,7 @@ namespace Club
         ClubView ui;
         CharacterController body;
         Page page;
-        float pitch, yaw, arrival, speedY;
+        float pitch, yaw, speedY;
         bool english, placing;
         int turns;
         int resumeFrame;
@@ -77,7 +77,6 @@ namespace Club
         {
             state = next;
             turns = 0;
-            arrival = 3;
             placing = state.ReadyToPlace;
             Spawn();
             room.Refresh(state);
@@ -240,7 +239,6 @@ namespace Club
                     T("Заказать   $","Order   $")+price,()=>
                     {
                         if (!state.BuyPart(part)) return;
-                        arrival=3;
                         Navigate(Page.Playing);
                     },state.CanBuy(part));
             }
@@ -300,7 +298,6 @@ namespace Club
         void Buy()
         {
             if (!state.Order()) return;
-            arrival = 3;
             Navigate(Page.Playing);
         }
 
@@ -315,7 +312,7 @@ namespace Club
         {
             switch (state.delivery)
             {
-                case Delivery.InTransit: return T("Доставка на склад","Delivery to storage") + "  " + Mathf.CeilToInt(arrival);
+                case Delivery.InTransit: return T("Доставка на склад","Delivery to storage") + "  " + Mathf.CeilToInt(state.Remaining);
                 case Delivery.Box: return T("Склад за стойкой  /  Распакуйте коробку","Storage behind desk  /  Unpack the box");
                 case Delivery.Kit when state.Building: return T("Установите детали на раму в зале","Fit the parts to the frame in the hall");
                 case Delivery.Kit when state.Modular: return T("Разместите раму в зале","Place the frame in the hall");
@@ -362,7 +359,7 @@ namespace Club
         internal void Act(float dt, bool use, bool install)
         {
             if (page != Page.Playing) return;
-            if (state.delivery == Delivery.InTransit && (arrival -= dt) <= 0 && state.Receive())
+            if (state.AdvanceDelivery(dt))
                 room.Refresh(state);
             if (state.ReadyToPlace && Input.GetKeyDown(KeyCode.B))
             {
