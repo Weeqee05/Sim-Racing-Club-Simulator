@@ -49,6 +49,7 @@ namespace Club
             body.skinWidth = .035f;
             transform.SetParent(body.transform);
             transform.localPosition = Vector3.up * 1.59f;
+            room.StudioCamera(GetComponent<Camera>());
             GetComponent<Camera>().nearClipPlane = .045f;
             GetComponent<Camera>().fieldOfView = 68;
             ui = new ClubView(gameObject);
@@ -85,8 +86,8 @@ namespace Club
             room.Showcase(title);
             if (title)
             {
-                transform.SetPositionAndRotation(new Vector3(-.99f,1.571f,-2.359f),Quaternion.Euler(10,25,0));
-                GetComponent<Camera>().fieldOfView = 49;
+                transform.SetPositionAndRotation(new Vector3(-1.04f,1.34f,-.52f),Quaternion.Euler(9,38.5f,0));
+                GetComponent<Camera>().fieldOfView = 51;
             }
             page = next;
             room.HidePreview();

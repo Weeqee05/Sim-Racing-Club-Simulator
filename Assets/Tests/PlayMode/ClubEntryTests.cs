@@ -134,6 +134,8 @@ namespace Club.Tests
                     camera.fieldOfView=54;
                     Aim(camera,new Vector3(-.72f,-.39f,1.27f),new Vector3(1,.796f,.452f));
                     yield return Capture("Club");
+                    Aim(camera,new Vector3(-.48f,-.43f,-.478f),new Vector3(1.06f,.958f,.504f));
+                    yield return Capture("Apex");
                     camera.fieldOfView=originalFov;
                     var mount=pose.wheel.parent;
                     Aim(camera,mount.TransformPoint(new Vector3(.095f,-.37f,-.208f)),
@@ -276,6 +278,8 @@ namespace Club.Tests
             var camera = Camera.main;
             var root = camera.GetComponent<UIDocument>().rootVisualElement;
             Assert.That(Time.timeScale, Is.Zero);
+            var showcase=GameObject.Find("Showroom driver");
+            Assert.IsNotNull(showcase.GetComponent<SkinnedMeshRenderer>());
             yield return Capture("Title");
             Press(root,"new");
             yield return null;
@@ -287,6 +291,7 @@ namespace Club.Tests
                 out var hit, 2.4f), Is.True);
             Assert.That(hit.collider.gameObject.name, Is.EqualTo("Admin terminal"));
             Assert.That(GameObject.Find("Delivery"), Is.Null);
+            Assert.IsFalse(showcase.activeInHierarchy);
             yield return Capture("Desk");
         }
     }

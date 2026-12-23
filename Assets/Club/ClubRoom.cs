@@ -58,6 +58,7 @@ namespace Club
             previewParts=preview.GetComponentsInChildren<Renderer>();
             preview.SetActive(false);
             FinishRoom();
+            StudioReflections();
             display=new GameObject("Showroom | title only");
             display.transform.SetParent(root,false);
             for (int i=0;i<2;i++)
@@ -67,13 +68,18 @@ namespace Club
                 if (i==0) prototype=demo.transform;
                 demo.GetComponent<BoxCollider>().enabled=false;
                 demo.transform.SetParent(display.transform,false);
-                demo.transform.localPosition=new Vector3(.465f+i*1.89f,0,.483f);
+                demo.transform.localPosition=new Vector3(.7f+i*1.99f,0,.62f);
                 demo.transform.localRotation=Quaternion.Euler(0,-6,0);
             }
+            presenter=Customer(prototype.position,0).GetComponent<DriverPose>();
+            presenter.name="Showroom driver";
+            presenter.transform.SetParent(display.transform,true);
+            presenter.Board(prototype,true);
         }
 
         public void Showcase(bool show)
         {
+            if (!show) presenter.StopReplay();
             display.SetActive(show);
             foreach (var rig in stations) rig.SetActive(!show);
             visitors.enabled=!show;
@@ -94,6 +100,7 @@ namespace Club
         }
 
         Transform prototype;
+        readonly DriverPose presenter;
         readonly Renderer[] demos=new Renderer[2];
         readonly MaterialPropertyBlock screenData=new MaterialPropertyBlock();
 
@@ -102,7 +109,8 @@ namespace Club
 
         public void AnimateShowroom(float t)
         {
-            for (int i=0;i<demos.Length;i++)
+            presenter.Drive(prototype,t);
+            for (int i=1;i<demos.Length;i++)
             {
                 screenData.SetFloat("_Travel",t+i*3.1f);
                 demos[i].SetPropertyBlock(screenData);
@@ -191,6 +199,11 @@ namespace Club
             foreach (var mesh in models.Values) UnityEngine.Object.Destroy(mesh);
             foreach (var mesh in forms.Values) UnityEngine.Object.Destroy(mesh);
             foreach (var tex in maps) UnityEngine.Object.Destroy(tex);
+            if (grade)
+            {
+                foreach (var component in grade.components) UnityEngine.Object.Destroy(component);
+                UnityEngine.Object.Destroy(grade);
+            }
             if (hoop) UnityEngine.Object.Destroy(hoop);
             if (root) UnityEngine.Object.Destroy(root.gameObject);
         }

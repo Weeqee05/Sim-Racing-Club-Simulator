@@ -28,16 +28,16 @@ namespace Club
                 S(.615f,.387f,.151f,-.568f,.057f),S(.771f,.35f,.147f,-.597f,.05f),
                 S(.879f,.346f,.15f,-.629f,.045f),S(.946f,.323f,.147f,-.637f,.036f),
                 S(1.014f,.269f,.118f,-.679f,.032f));
-            Loft(t,"Neck roll",Leather,.78f,S(1.109f,.187f,.088f,-.721f),
+            Loft(t,"Neck roll",Suede,.78f,S(1.109f,.187f,.088f,-.721f),
                 S(1.158f,.294f,.141f,-.726f,.052f),S(1.24f,.32f,.158f,-.734f,.041f),
                 S(1.297f,.287f,.13f,-.75f,.034f),S(1.314f,.18f,.098f,-.765f));
             for (int i=-1;i<=1;i+=2)
             {
-                Loft(t,"Hip wing",Leather,.81f,S(.326f,.086f,.483f,-.423f),
+                Loft(t,"Hip wing",Suede,.81f,S(.326f,.086f,.483f,-.423f),
                     S(.379f,.115f,.601f,-.408f),S(.437f,.112f,.59f,-.401f),
                     S(.485f,.098f,.539f,-.404f),S(.53f,.071f,.372f,-.423f),
                     S(.566f,.045f,.17f,-.519f)).localPosition=Vector3.right*i*.242f;
-                var wing=Loft(t,"Rib wing",Leather,.85f,S(.486f,.084f,.178f,-.455f),
+                var wing=Loft(t,"Rib wing",Suede,.85f,S(.486f,.084f,.178f,-.455f),
                     S(.555f,.093f,.193f,-.446f),S(.684f,.097f,.194f,-.513f),
                     S(.82f,.089f,.178f,-.548f),S(.914f,.12f,.223f,-.565f),
                     S(.972f,.151f,.25f,-.566f),S(1.018f,.143f,.208f,-.58f),
@@ -48,6 +48,13 @@ namespace Club
                     new(i*.269f,.801f,-.528f),new(i*.296f,.935f,-.509f),new(i*.304f,.989f,-.529f),
                     new(i*.288f,1.032f,-.591f),new(i*.215f,1.109f,-.699f),
                     new(i*.179f,1.178f,-.754f),new(i*.154f,1.291f,-.774f),new(i*.104f,1.325f,-.786f));
+                Cord(t,"Bolster welt "+i,Leather,.004f,new(i*.295f,.388f,-.232f),
+                    new(i*.299f,.422f,-.328f),new(i*.298f,.435f,-.431f),
+                    new(i*.292f,.451f,-.551f),new(i*.282f,.467f,-.586f));
+                Cord(t,"Shoulder seam "+i,Leather,.005f,new(i*.274f,.624f,-.479f),
+                    new(i*.278f,.705f,-.517f),new(i*.273f,.827f,-.548f),
+                    new(i*.289f,.916f,-.565f),new(i*.304f,.977f,-.569f),
+                    new(i*.295f,1.023f,-.598f),new(i*.266f,1.075f,-.647f));
                 Detail(t,"Bracket",i*.267f,.295f,-.461f,.024f,.173f,.397f,Frame,.01f);
                 foreach(float z in new[]{-.573f,-.34f})
                     Round(t,"Seat bolt",i*.283f,.313f,z,.032f,.012f,Alloy,0,90);
@@ -61,7 +68,7 @@ namespace Club
                     new(i*.172f,.782f,-.68f),new(i*.238f,.987f,-.677f),new(i*.169f,1.092f,-.771f));
             }
             for (int i=-1;i<=1;i++)
-                Detail(t,"Logo",i*.044f,1.236f,-.872f,.027f,.074f,.009f,i==1 ? Trim : Stitch,.004f,-11,-22);
+                Detail(t,"Logo",i*.044f,1.236f,-.864f,.027f,.074f,.013f,i==1 ? Trim : Stitch,.004f,-11,-22);
         }
 
         void Wheel(Transform rig)

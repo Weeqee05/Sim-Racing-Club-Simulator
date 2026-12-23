@@ -1,4 +1,8 @@
 {
     "name": "Club.Runtime",
-    "rootNamespace": "Club"
+    "rootNamespace": "Club",
+    "references": [
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
+    ]
 }

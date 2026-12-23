@@ -10,6 +10,9 @@ The following original 1K diffuse and OpenGL normal JPG pairs in `Assets/Club/Re
 - [Denim Fabric](https://polyhaven.com/a/denim_fabric) for clothing and textile relief
 - [Wood Table 001](https://polyhaven.com/a/wood_table_001) for the ash slats and counter
 - [Rubber Tiles](https://polyhaven.com/a/rubber_tiles) for the club floor and mat relief
+- [Scuba Suede](https://polyhaven.com/a/scuba_suede) for bolsters and grip
+- [Brushed Concrete 03](https://polyhaven.com/a/brushed_concrete_03) for walls and perimeter tiles
+- [Metal Plate 02](https://polyhaven.com/a/metal_plate_02) for coated metal profiles
 
 The game loads these files locally and needs no network connection.
 

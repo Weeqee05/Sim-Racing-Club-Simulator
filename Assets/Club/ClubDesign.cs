@@ -30,7 +30,7 @@ namespace Club
             bool metal=hex==Alloy || hex==Frame;
             material.enableInstancing=true;
             material.SetFloat("_Metallic",hex==Alloy ? .79f : metal ? .58f : hex==Shell ? .36f : 0);
-            material.SetFloat("_Smoothness",metal ? .54f : hex==Shell ? .47f : hex==Leather ? .31f :
+            material.SetFloat("_Smoothness",metal ? .64f : hex==Shell ? .47f : hex==Leather ? .31f :
                 hex==Felt || hex==Cloth || hex==Jeans || hex==Suede || hex==Jacket ? .08f :
                 hex==Tile ? .35f : hex==Rubber ? .13f : .23f);
             if (hex==Brass || hex==Glaze || hex==Enamel)
@@ -38,16 +38,19 @@ namespace Club
                 material.SetFloat("_Metallic",hex==Brass?.81f:.16f);
                 material.SetFloat("_Smoothness",hex==Glaze?.84f:.59f);
             }
-            if (hex==Tile) Surface(material,"rubber_tiles","686673",new Vector2(.5f,.5f),.18f,false);
+            if (hex==Tile) Surface(material,"brushed_concrete_03","C2D0FB",new Vector2(.84f,.84f),.38f);
+            if (hex==Wall) Surface(material,"brushed_concrete_03","7D8BAB",new Vector2(2.4f,1.5f),.44f);
+            if (hex==Frame) Surface(material,"metal_plate_02","D8EBFF",new Vector2(.45f,.78f),.09f);
+            if (hex==Suede) Surface(material,"scuba_suede","9A8495",new Vector2(1.2f,.88f),.65f);
             if (hex==Oak) Surface(material,"wood_table_001","F6D5BA",new Vector2(.09f,1),.52f);
             if (hex==Leather || hex=="9E6147" || hex=="B06D51")
                 Surface(material,"leather_white",hex==Leather?"464950":hex,new Vector2(1.5f,1),.65f);
             if (hex==Jeans) Surface(material,"denim_fabric","A4AEBF",Vector2.one,.39f);
             if (hex==Shell) Surface(material,"denim_fabric","283240",new Vector2(2.7f,1.3f),.23f,false);
-            if (hex==Jacket || hex=="88393B" || hex=="526740" || hex==Cloth || hex==Suede || hex==Webbing)
+            if (hex==Jacket || hex=="88393B" || hex=="526740" || hex==Cloth || hex==Webbing)
                 Surface(material,"denim_fabric",hex,hex==Cloth?new Vector2(1,4):new Vector2(1.5f,1.4f),.68f,false);
             if (hex==Felt || hex==Rubber)
-                Surface(material,"rubber_tiles",hex==Felt?"C8CDD2":hex,new Vector2(.38f,.38f),.81f,hex==Felt);
+                Surface(material,"rubber_tiles",hex==Felt?"FAFBFF":hex,new Vector2(.38f,.38f),.81f,hex==Felt);
             if (hex == Warm || hex == Accent || hex == Ice || hex == Porcelain)
             {
                 material.EnableKeyword("_EMISSION");
@@ -383,10 +386,7 @@ namespace Club
             Cord(t,"DisplayPort",Rubber,.008f,new(0,1.166f,.545f),new(.066f,1.028f,.638f),
                 new(.078f,.806f,.692f),new(.149f,.654f,.85f),new(.263f,.603f,.93f));
             Detail(t,"Screen support",0,.722f,.604f,.072f,1.154f,.062f,Frame,.012f);
-            Detail(t,"Ultrawide",0,1.217f,.513f,.969f,.422f,.065f,Rubber,.024f);
-            Detail(t,"Display",0,1.221f,.478f,.936f,.385f,.006f,Dark)
-                .GetComponent<Renderer>().sharedMaterial=Panel(false);
-            Detail(t,"Standby",.433f,1.015f,.477f,.024f,.004f,.005f,Ice);
+            Ultrawide(t);
             Detail(t,"Tower",.315f,.449f,.739f,.19f,.501f,.369f,Leather,.02f);
             for (int i=0;i<6;i++)
                 Detail(t,"Case vent",.411f,.446f,.632f+i*.041f,.003f,.321f,.014f,Rubber);
@@ -413,16 +413,17 @@ namespace Club
             lamp.innerSpotAngle=cone*.46f;
             if (!shadow) return;
             lamp.shadows=LightShadows.Soft;
-            lamp.shadowStrength=.68f;
-            lamp.shadowNormalBias=.15f;
+            lamp.shadowStrength=.82f;
+            lamp.shadowBias=.035f;
+            lamp.shadowNormalBias=.08f;
         }
 
         void FinishRoom()
         {
             RenderSettings.ambientMode=AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor=Tint("919CB7");
-            RenderSettings.ambientEquatorColor=Tint("787786");
-            RenderSettings.ambientGroundColor=Tint("665C58");
+            RenderSettings.ambientSkyColor=Tint("828BA4");
+            RenderSettings.ambientEquatorColor=Tint("6B7084");
+            RenderSettings.ambientGroundColor=Tint("665866");
             foreach (var lamp in Object.FindObjectsByType<Light>())
                 if (lamp.type==LightType.Directional) lamp.enabled=false;
             Detail(root,"Underlay",1.5f,.002f,.25f,4.5f,.001f,3.5f,"282D35");
@@ -520,11 +521,12 @@ namespace Club
             Spot("Circuit grazer",new Vector3(3.22f,2.677f,-1.511f),new Vector3(4,1.707f,-1.511f),"FFCCA4",3,104,false);
             Spot("Reception",new Vector3(-2.9f,2.73f,-1.32f),new Vector3(-2.72f,.75f,-.45f),"FFE1BC",9,104,true);
             Spot("Storage",new Vector3(-2.75f,2.76f,1.44f),new Vector3(-2.69f,0,1.36f),"FFF1DF",7,94,false);
-            Spot("Key",new Vector3(.05f,2.755f,-1.44f),new Vector3(1.47f,.38f,.15f),"FFE3CA",17,98,true);
-            Spot("Soft side",new Vector3(-.42f,2.58f,1.524f),new Vector3(1.025f,.725f,-.971f),"9BCAF9",6,84,false);
-            Spot("Rim",new Vector3(3.53f,2.756f,1.67f),new Vector3(1.66f,.635f,-.22f),"9FCDFF",18,95,true);
-            Spot("Wall wash",new Vector3(1.77f,2.76f,1.631f),new Vector3(1.77f,1.475f,2.48f),"FFD2A1",5,123,false);
-            Spot("Screen fill",new Vector3(1.02f,1.96f,2.26f),new Vector3(1.06f,.94f,-.116f),"95D8FF",5,82,false);
+            Spot("Key",new Vector3(.05f,2.755f,-1.44f),new Vector3(1.47f,.38f,.15f),"FFD4AF",13,90,true);
+            Spot("Soft side",new Vector3(-.42f,2.58f,1.524f),new Vector3(1.025f,.725f,-.971f),"BDD9FF",6.7f,79,false);
+            Spot("Rim",new Vector3(3.53f,2.756f,1.67f),new Vector3(1.66f,.635f,-.22f),"759DFF",24,93,true);
+            Spot("Wall wash",new Vector3(1.77f,2.76f,1.631f),new Vector3(1.77f,1.475f,2.48f),"719BFF",6,125,false);
+            Spot("Screen fill",new Vector3(1.02f,1.96f,2.26f),new Vector3(1.06f,.94f,-.116f),"7EDAFF",5.3f,82,false);
+            Spot("Side cove",new Vector3(3.12f,2.73f,.35f),new Vector3(4,.91f,.49f),"577EFF",7.6f,91,false);
             Spot("Lounge",new Vector3(2.11f,2.68f,-1.59f),new Vector3(2.47f,.22f,-2.2f),"FFB982",10,106,false);
         }
 
