@@ -353,6 +353,8 @@ namespace Club.Tests
                 game.enabled=false;
                 Aim(camera,new Vector3(-.81f,.03f,-1.68f),new Vector3(1.57f,.88f,.49f));
                 game.Act(0,false,false);
+                Assert.AreEqual("$1200",root.Q<Label>("balance").text);
+                StringAssert.Contains("2/2",root.Q<Label>("occupancy").text);
                 yield return Capture("Pair");
             }
             finally
@@ -488,7 +490,9 @@ namespace Club.Tests
             Assert.AreEqual("dark_brick_wall_diff_1k",masonry.GetTexture("_BaseMap").name);
             Assert.AreEqual("dark_brick_wall_nor_gl_1k",masonry.GetTexture("_BumpMap").name);
             Assert.AreEqual(1f/1.05f,masonry.GetTextureScale("_BaseMap").x,.001f);
+            game.Act(0,false,false);
             yield return Capture("Desk");
+            StringAssert.Contains("0/0",root.Q<Label>("occupancy").text);
             game.Act(0,true,false);
             StringAssert.Contains("Купить",root.Q<Button>("order").text);
             yield return Capture("Shop");

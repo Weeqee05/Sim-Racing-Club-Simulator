@@ -47,7 +47,7 @@ namespace Club
                     new(i*.282f,.535f,-.33f),new(i*.269f,.564f,-.419f),new(i*.27f,.687f,-.477f),
                     new(i*.269f,.801f,-.528f),new(i*.296f,.935f,-.509f),new(i*.304f,.989f,-.529f),
                     new(i*.288f,1.032f,-.591f),new(i*.215f,1.109f,-.699f),
-                    new(i*.179f,1.178f,-.754f),new(i*.154f,1.291f,-.774f),new(i*.104f,1.325f,-.786f));
+                    new(i*.163f,1.148f,-.754f));
                 Cord(t,"Bolster welt "+i,Leather,.004f,new(i*.295f,.388f,-.232f),
                     new(i*.299f,.422f,-.328f),new(i*.298f,.435f,-.431f),
                     new(i*.292f,.451f,-.551f),new(i*.282f,.467f,-.586f));

@@ -267,7 +267,18 @@ namespace Club
             StarterKit(standard);
             Wheel(t);
             RigHarness(t);
-            Detail(t,"Screen support",0,.722f,.604f,.072f,1.154f,.062f,Frame,.012f);
+            // A cantilever from behind the pedal deck clears the centre pedal and foot space.
+            Detail(t,"Front crossmember",0,.13f,.895f,.567f,.081f,.06f,Frame,.004f);
+            Detail(t,"Monitor foot",0,.187f,.895f,.154f,.036f,.092f,Dark,.004f);
+            Detail(t,"Screen support",0,.709f,.895f,.072f,1.03f,.062f,Frame,.006f);
+            Detail(t,"VESA arm",0,1.217f,.747f,.063f,.062f,.296f,Frame,.006f);
+            Detail(t,"VESA head",0,1.217f,.608f,.105f,.092f,.037f,Dark,.007f);
+            Round(t,"Pivot cover",0,1.217f,.895f,.079f,.093f,Dark,0,90);
+            foreach(int side in new[]{-1,1})
+            {
+                Round(t,"Pivot screw",side*.048f,1.217f,.895f,.032f,.006f,Alloy,0,90);
+                Round(t,"Anchor nut",side*.058f,.207f,.895f,.02f,.009f,Alloy,0);
+            }
             Ultrawide(premium);
             Batch(standard,"S1");
             Batch(premium,"D1");

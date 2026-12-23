@@ -150,18 +150,18 @@ namespace Club
         void RigHarness(Transform rig)
         {
             // Separate leads to the rear USB and graphics connectors. Keep inside the footprint.
-            Cord(rig,"USB harness",Rubber,.0038f,new(.082f,.913f,.376f),new(.082f,.913f,.406f),
-                new(.091f,.899f,.437f),new(.115f,.86f,.471f),new(.121f,.788f,.503f),
-                new(.127f,.701f,.57f),new(.161f,.613f,.714f),new(.213f,.558f,.879f),
-                new(.244f,.551f,.955f),new(.276f,.552f,.967f),new(.298f,.555f,.962f),new(.304f,.555f,.94f));
+            Cord(rig,"USB harness",Rubber,.0038f,new(.082f,.913f,.376f),new(.082f,.913f,.412f),
+                new(.085f,.899f,.442f),new(.113f,.839f,.49f),new(.184f,.78f,.572f),
+                new(.228f,.684f,.714f),new(.244f,.581f,.879f),new(.258f,.551f,.955f),
+                new(.276f,.552f,.967f),new(.298f,.555f,.962f),new(.304f,.555f,.94f));
             Cord(rig,"DisplayPort",Rubber,.0046f,new(.142f,1.105f,.501f),new(.142f,1.105f,.565f),
-                new(.12f,1.081f,.617f),new(.078f,1.012f,.649f),new(.032f,.943f,.648f),
-                new(.023f,.715f,.643f),new(.021f,.549f,.647f),new(.043f,.453f,.705f),
-                new(.138f,.369f,.863f),new(.209f,.351f,.948f),new(.269f,.362f,.968f),
+                new(.12f,1.081f,.617f),new(.078f,1.012f,.781f),new(.041f,.943f,.853f),
+                new(.023f,.715f,.859f),new(.021f,.549f,.861f),new(.043f,.453f,.882f),
+                new(.138f,.369f,.917f),new(.209f,.351f,.948f),new(.269f,.362f,.968f),
                 new(.294f,.367f,.963f),new(.304f,.369f,.94f));
             Detail(rig,"Video plug",.142f,1.105f,.512f,.026f,.014f,.051f,Rubber,.005f);
             foreach(float y in new[]{.752f,.901f})
-                Detail(rig,"Cable clip",.019f,y,.642f,.042f,.017f,.026f,Dark,.004f);
+                Detail(rig,"Cable clip",.019f,y,.856f,.042f,.017f,.026f,Dark,.004f);
             foreach(int side in new[]{-1,1})
             {
                 float x=side*.305f;

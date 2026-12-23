@@ -236,7 +236,7 @@ namespace Club
                         var visit = state.visits[0];
                         string status = visit.stage == VisitStage.Walking ? T("Идёт к месту", "Walking to rig") :
                             Mathf.CeilToInt(visit.remaining) + T(" с", " s");
-                        return T("Занято ", "Busy ") + state.visits.Count + "/" + state.stations.Count +
+                        return T("Место ", "Rig ") + (visit.station+1) +
                             "   ·   $" + state.Rate(visit.station) + T(" за сеанс", " per session") + "   ·   " + status;
                     }
                     return state.stations.Count > 0 ? T("Ждём посетителя", "Waiting for a guest") :
@@ -276,7 +276,8 @@ namespace Club
                 room.HidePreview();
             }
             string hint = placing ? Placement(install) : Interact(use);
-            ui.Status("$" + state.money + T("   /   Мест  ","   /   Stations  ") + state.stations.Count, Objective(), hint);
+            ui.Status("$" + state.money, T("Занято  ","Occupied  ") + state.visits.Count + "/" +
+                state.stations.Count, Objective(), hint);
         }
 
         string Interact(bool use)
@@ -288,7 +289,7 @@ namespace Club
                 return "E    " + target.Prompt(english);
             }
             if (state.delivery == Delivery.Kit) return T("B    Разместить", "B    Place");
-            return T("WASD    Ходьба      E    Действие      Esc    Пауза","WASD    Walk      E    Use      Esc    Pause");
+            return T("WASD    Ходьба   ·   E  Действие   ·   Esc  Пауза","WASD    Walk   ·   E  Use   ·   Esc  Pause");
         }
 
         string Placement(bool install)
