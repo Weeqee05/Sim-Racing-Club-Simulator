@@ -8,7 +8,7 @@ namespace Club
 {
     public sealed class ClubGame : MonoBehaviour
     {
-        enum Page { Title, Playing, Paused, Shop, Parts, ReturnParts, Confirm }
+        enum Page { Title, Playing, Paused, Shop, Report, Parts, ReturnParts, Confirm }
         [SerializeField] Shader lit = null;
         ClubState state;
         ClubRoom room;
@@ -121,14 +121,20 @@ namespace Club
                 });
                 return;
             }
+            if (next == Page.Report)
+            {
+                Report(funds);
+                ui.Action("back",T("Назад","Back"),()=>Navigate(Page.Shop));
+                return;
+            }
             if (next == Page.Parts || (next == Page.Shop && state.Modular))
             {
                 Parts(funds);
                 if (state.Modular)
                     ui.Action("return",T("Отменить сборку и вернуть $","Cancel assembly and reclaim $")+state.PartsPaid,
                         ()=>Navigate(Page.ReturnParts));
-                ui.Action("back",state.Modular ? T("Закрыть","Close") : T("Назад","Back"),
-                    () => Navigate(state.Modular ? Page.Playing : Page.Shop));
+                if (state.Modular) ShopFooter();
+                else ui.Action("back",T("Назад","Back"),()=>Navigate(Page.Shop));
                 return;
             }
             if (next == Page.Shop)
@@ -136,7 +142,7 @@ namespace Club
                 Catalogue(funds);
                 ui.Action("parts",T("Собрать по частям","Build from parts"), () => Navigate(Page.Parts),
                     state.delivery==Delivery.None);
-                ui.Action("back",T("Закрыть","Close"), () => Navigate(Page.Playing));
+                ShopFooter();
                 return;
             }
             if (next == Page.Confirm)
@@ -167,6 +173,28 @@ namespace Club
             if (next == Page.Paused)
                 ui.Action("title",T("В меню с сохранением","Save and return"), () => { if (TrySave()) Navigate(Page.Title); });
             else if (!Application.isEditor) ui.Action("quit",T("Выход","Quit"), () => Application.Quit());
+        }
+
+        void ShopFooter() => ui.ShopFooter(T("Отчёт клуба","Club report"),T("Закрыть","Close"),
+            ()=>Navigate(Page.Report),()=>Navigate(Page.Playing));
+
+        void Report(string funds)
+        {
+            string next=state.PreferredRate==ClubState.DirectFee ? "D1" : "S1";
+            ui.Catalogue(T("Отчёт клуба","Club report"),funds,
+                T("Занято мест   ","Occupied   ")+state.visits.Count+" / "+state.stations.Count+
+                T("     ·     Следующий гость предпочитает ","     ·     Next guest prefers ")+next);
+            ui.LedgerRow("opening",T("Стартовый капитал","Starting funds"),"","$"+ClubState.Budget);
+            ui.LedgerRow("s1-takings","S1    /    "+T("Сеансы","Sessions"),
+                (state.paidVisits-state.premiumVisits)+" × $"+ClubState.Fee,"$"+state.StandardRevenue);
+            ui.LedgerRow("d1-takings","D1    /    "+T("Сеансы","Sessions"),
+                state.premiumVisits+" × $"+ClubState.DirectFee,"$"+state.PremiumRevenue);
+            ui.LedgerRow("total",T("Выручка","Session revenue"),T("Всего сеансов   ","Total sessions   ")+
+                state.paidVisits,"$"+state.Revenue,true);
+            ui.LedgerRow("outlay",T("Оборудование","Equipment"),
+                T("С учётом заказов и возвратов","Includes orders and refunds"),
+                (state.EquipmentPaid>0?"−$":"$")+state.EquipmentPaid);
+            ui.LedgerRow("available",T("На счёте","Available funds"),"",funds,true);
         }
 
         void Catalogue(string funds)
@@ -339,7 +367,7 @@ namespace Club
             if (page==Page.Title) room.AnimateShowroom(Time.unscaledTime);
             if (Input.GetKeyDown(KeyCode.Escape))
             {
-                if (page==Page.Parts || page==Page.ReturnParts) Navigate(Page.Shop);
+                if (page==Page.Parts || page==Page.ReturnParts || page==Page.Report) Navigate(Page.Shop);
                 else if (page == Page.Paused || page == Page.Shop) Navigate(Page.Playing);
                 else if (page == Page.Playing) Navigate(Page.Paused);
                 else if (page == Page.Confirm) Navigate(Page.Title);

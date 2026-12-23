@@ -204,6 +204,19 @@ namespace Club
             return true;
         }
 
+        public long StandardRevenue => (long)(paidVisits-premiumVisits)*Fee;
+        public long PremiumRevenue => (long)premiumVisits*DirectFee;
+        public long Revenue => StandardRevenue + PremiumRevenue;
+        public int EquipmentPaid
+        {
+            get
+            {
+                int kits = stations.Count + (delivery == Delivery.None || Modular ? 0 : 1);
+                int upgrades = stations.FindAll(s => s.equipment != Equipment.Standard).Count;
+                return kits*Price + upgrades*UpgradePrice + PartsPaid;
+            }
+        }
+
         public bool Valid()
         {
             if (version != 1 || !Enum.IsDefined(typeof(Delivery), delivery) ||
@@ -211,12 +224,9 @@ namespace Club
             if (!(transitElapsed >= 0 && transitElapsed < TransitSeconds) ||
                 (delivery != Delivery.InTransit && transitElapsed != 0)) return false;
             if (!ValidBuild()) return false;
-            int purchases = stations.Count + (delivery == Delivery.None || Modular ? 0 : 1);
-            int upgrades = stations.FindAll(s => s.equipment != Equipment.Standard).Count;
             if (premiumVisits < 0 || premiumVisits > paidVisits ||
                 (premiumVisits > 0 && !stations.Exists(s => s.equipment == Equipment.DirectDrive))) return false;
-            long revenue = (long)paidVisits * Fee + (long)premiumVisits * (DirectFee - Fee);
-            if (money < 0 || money != Budget + revenue - purchases * Price - upgrades * UpgradePrice - PartsPaid) return false;
+            if (money < 0 || money != Budget + Revenue - EquipmentPaid) return false;
             for (int i = 0; i < stations.Count; i++)
             {
                 var equipment = stations[i].equipment;

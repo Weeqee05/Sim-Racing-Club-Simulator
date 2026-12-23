@@ -204,6 +204,42 @@ namespace Club
             AddButton(option,id,caption,callback,available);
         }
 
+        public void LedgerRow(string id,string title,string detail,string amount,bool highlight=false)
+        {
+            var row=new VisualElement();
+            row.style.flexDirection=FlexDirection.Row;
+            row.style.alignItems=Align.Center;
+            row.style.paddingLeft=row.style.paddingRight=16;
+            row.style.height=51;
+            row.style.marginBottom=3;
+            row.style.backgroundColor=(Color)new Color32(33,44,56,255);
+            menu.Add(row);
+            var name=Text(title,18);
+            name.style.width=263;
+            var info=Text(detail,16);
+            info.style.flexGrow=1;
+            info.style.color=Secondary;
+            var value=Text(amount,19);
+            value.name=id;
+            value.style.unityFontStyleAndWeight=FontStyle.Bold;
+            if (highlight) value.style.color=Mint;
+            name.style.marginBottom=info.style.marginBottom=value.style.marginBottom=0;
+            row.Add(name);
+            row.Add(info);
+            row.Add(value);
+        }
+
+        public void ShopFooter(string report,string close,Action show,Action back)
+        {
+            var row=new VisualElement();
+            row.style.flexDirection=FlexDirection.Row;
+            row.style.justifyContent=Justify.SpaceBetween;
+            menu.Add(row);
+            AddButton(row,"report",report,show,true);
+            AddButton(row,"back",close,back,true);
+            row[0].style.width=row[1].style.width=348;
+        }
+
         public void Action(string id, string text, Action callback, bool available = true) =>
             AddButton(menu,id,text,callback,available);
 

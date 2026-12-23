@@ -367,6 +367,12 @@ namespace Club.Tests
                     if (step==0) Press(root,"parts");
                     Assert.AreEqual(step==0,root.Q<Button>("basic").enabledInHierarchy);
                     yield return Capture("Parts"+step);
+                    if (step>0)
+                    {
+                        Press(root,"report");
+                        Assert.AreEqual("−$"+game.Current.PartsPaid,root.Q<Label>("outlay").text);
+                        Press(root,"back");
+                    }
                     Press(root,"pro");
                     Assert.AreEqual(Delivery.InTransit,game.Current.delivery);
                     game.Act(1.2f,false,false);
@@ -490,6 +496,18 @@ namespace Club.Tests
                 Aim(Camera.main,new Vector3(-.81f,.03f,-1.68f),new Vector3(1.57f,.88f,.49f));
                 game.Act(0,false,false);
                 yield return Capture("Mixed");
+                Aim(Camera.main,new Vector3(-2.7f,.03f,-2.05f),new Vector3(-2.7f,1.29f,-.65f));
+                game.Act(0,true,false);
+                Press(root,"report");
+                Assert.AreEqual("$900",root.Q<Label>("s1-takings").text);
+                Assert.AreEqual("$175",root.Q<Label>("d1-takings").text);
+                Assert.AreEqual("$1075",root.Q<Label>("total").text);
+                Assert.AreEqual("−$5800",root.Q<Label>("outlay").text);
+                Assert.AreEqual("$275",root.Q<Label>("available").text);
+                yield return Capture("Report");
+                Press(root,"back");
+                Press(root,"back");
+                Assert.AreEqual(275,live.money);
             }
             finally { System.IO.File.Delete(game.slot); }
         }
@@ -690,9 +708,9 @@ namespace Club.Tests
             var showcase=GameObject.Find("Showroom driver");
             Assert.IsNotNull(showcase.GetComponent<SkinnedMeshRenderer>());
             yield return Capture("Title");
+            camera.GetComponent<ClubGame>().slot=System.IO.Path.Combine(Application.temporaryCachePath,
+                "club-title-"+System.Guid.NewGuid().ToString("N")+".xml");
             Press(root,"new");
-            yield return null;
-            if (root.Q<Button>("confirm") != null) Press(root,"confirm");
             yield return null;
             Assert.That(Time.timeScale, Is.EqualTo(1f));
             Assert.That(camera.GetComponentInParent<CharacterController>(), Is.Not.Null);
@@ -748,6 +766,11 @@ namespace Club.Tests
             game.Act(0,true,false);
             StringAssert.Contains("Buy",root.Q<Button>("order").text);
             yield return Capture("ShopEN");
+            Assert.AreEqual("Club report",root.Q<Button>("report").text);
+            Press(root,"report");
+            Assert.AreEqual("$0",root.Q<Label>("total").text);
+            Assert.AreEqual("$5000",root.Q<Label>("available").text);
+            Press(root,"back");
             Press(root,"back");
             Assert.AreEqual(Delivery.None,game.Current.delivery);
             game.Pause();
