@@ -409,6 +409,7 @@ namespace Club
             {
                 ClubRoom.Fit.Outside => T("Сдвиньте внутрь разметки","Move inside the marked area"),
                 ClubRoom.Fit.Occupied => T("Пересечение с другим местом","Overlaps another rig"),
+                ClubRoom.Fit.Passage => T("Пропустите гостя","Wait for the guest to pass"),
                 ClubRoom.Fit.Blocked => T("Отойдите от места установки","Step away from the footprint"),
                 _ => state.Modular ? T("ЛКМ    Поставить раму","LMB    Place frame") :
                     T("ЛКМ    Установить","LMB    Install")

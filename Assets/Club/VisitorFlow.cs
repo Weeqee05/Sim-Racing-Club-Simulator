@@ -145,6 +145,27 @@ namespace Club
             }
         }
 
+        // An active route was planned before the manager unpacked the next station.
+        // Reserve its remaining 25 cm steps, including the reverse trip after a session.
+        internal bool UsesFootprint(Station spot)
+        {
+            bool Within(Vector3 p) => Mathf.Abs(p.x-spot.x*.25f) < spot.HalfWidth*.25f+.23f &&
+                                      Mathf.Abs(p.z-spot.z*.25f) < spot.HalfDepth*.25f+.23f;
+            bool Crosses(Vector3 p,Queue<Vector3> path)
+            {
+                if (Within(p)) return true;
+                foreach (var step in path)
+                    if (Within(step)) return true;
+                return false;
+            }
+
+            foreach (var pair in routes)
+                if (Crosses(customers[pair.Key].position,pair.Value)) return true;
+            foreach (var exit in leaving)
+                if (Crosses(exit.actor.transform.position,exit.path)) return true;
+            return false;
+        }
+
         static bool Walk(Transform actor, Vector3 goal, float dt)
         {
             Vector3 delta = goal - actor.position;

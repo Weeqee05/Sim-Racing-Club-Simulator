@@ -249,7 +249,7 @@ namespace Club
             return line;
         }
 
-        internal enum Fit { Clear, Outside, Occupied, Blocked }
+        internal enum Fit { Clear, Outside, Occupied, Blocked, Passage }
 
         internal Fit Show(ClubState state, Station spot)
         {
@@ -260,6 +260,7 @@ namespace Club
             var fit=!spot.InsideHall ? Fit.Outside : !state.CanPlace(spot) ? Fit.Occupied :
                 Physics.CheckBox(position+Vector3.up*.78f,new Vector3(.51f,.75f,1.01f),
                     rotation,Physics.AllLayers,QueryTriggerInteraction.Ignore) ? Fit.Blocked : Fit.Clear;
+            if (fit==Fit.Clear && visitors.UsesFootprint(spot)) fit=Fit.Passage;
             bool valid=fit==Fit.Clear;
             var color=Paint(valid ? "51DFBE" : "FF5947");
             if (guide.sharedMaterial!=color) guide.sharedMaterial=color;

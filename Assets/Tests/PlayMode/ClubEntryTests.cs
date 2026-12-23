@@ -495,6 +495,53 @@ namespace Club.Tests
         }
 
         [UnityTest]
+        public IEnumerator KeepWalkToAndFromStationClear()
+        {
+            yield return SceneManager.LoadSceneAsync("Club");
+            yield return null;
+            var camera=Camera.main;
+            var game=camera.GetComponent<ClubGame>();
+            var root=game.GetComponent<UIDocument>().rootVisualElement;
+            game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
+                "club-walk-"+System.Guid.NewGuid().ToString("N")+".xml");
+            try
+            {
+                var state=ClubState.NewGame();
+                Assert.IsTrue(state.Order() && state.Receive() && state.Unpack());
+                Assert.IsTrue(state.Place(new Station(9,4,0)) && state.TryCheckIn(0));
+                Assert.IsTrue(state.Order() && state.Receive() && state.Unpack());
+                SaveSlot.Store(game.slot,state);
+                game.Pause();
+                Press(root,"load");
+                var flow=Object.FindAnyObjectByType<VisitorFlow>();
+                game.enabled=flow.enabled=false;
+                var footprint=new Station(7,-4,1);
+                Assert.IsTrue(game.Current.CanPlace(footprint));
+                Assert.IsTrue(flow.UsesFootprint(footprint));
+                Aim(camera,new Vector3(-.3f,.03f,-1),new Vector3(1.75f,0,-1));
+                game.RotatePlacement();
+                game.Act(0,false,true);
+                Assert.AreEqual(Delivery.Kit,game.Current.delivery);
+                Assert.IsNull(GameObject.Find("Preview"));
+                for (int n=0;n<160;n++) flow.Tick(.05f);
+                Assert.AreEqual(VisitStage.Driving,game.Current.visits[0].stage);
+                Assert.IsFalse(flow.UsesFootprint(footprint));
+                game.Act(0,false,false);
+                Assert.IsNotNull(GameObject.Find("Preview"));
+                flow.Tick(ClubState.SessionLength);
+                Assert.IsTrue(flow.UsesFootprint(footprint));
+                game.Act(0,false,true);
+                Assert.AreEqual(Delivery.Kit,game.Current.delivery);
+                for (int n=0;n<200 && flow.UsesFootprint(footprint);n++) flow.Tick(.05f);
+                game.Act(0,false,true);
+                Assert.AreEqual(2,game.Current.stations.Count);
+                Assert.AreEqual(1100,game.Current.money);
+                Assert.IsTrue(game.Current.Valid());
+            }
+            finally { System.IO.File.Delete(game.slot); }
+        }
+
+        [UnityTest]
         public IEnumerator SecondStationWhileServing()
         {
             yield return SceneManager.LoadSceneAsync("Club");
