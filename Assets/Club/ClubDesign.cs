@@ -327,6 +327,7 @@ namespace Club
                 {
                     var monitor=new Material(replay) {name=key};
                     monitor.SetTexture("_Sky",tex);
+                    monitor.SetTexture("_Dawn",Resources.Load<Texture2D>("Surfaces/kiara_1_dawn_2k"));
                     palette.Add(key,monitor);
                     return monitor;
                 }

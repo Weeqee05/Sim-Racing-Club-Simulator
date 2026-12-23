@@ -233,6 +233,7 @@ namespace Club.Tests
                 Assert.That(baked.bounds.size.y,Is.InRange(.9f,1.85f));
                 Object.Destroy(baked);
                 Assert.Less(rig.GetComponentsInChildren<MeshRenderer>().Length,48);
+                Assert.IsNotNull(ClubRoom.Monitor(rig).sharedMaterial.GetTexture("_Dawn"));
                 var panel=ClubRoom.Monitor(rig).GetComponent<MeshFilter>().sharedMesh.bounds;
                 Assert.That(panel.size.x,Is.InRange(.93f,1f));
                 Assert.That(panel.size.z,Is.InRange(.105f,.13f),"Ultrawide curvature");

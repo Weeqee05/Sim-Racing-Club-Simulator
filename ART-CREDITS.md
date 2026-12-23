@@ -14,6 +14,10 @@ The following original 1K diffuse and OpenGL normal JPG pairs in `Assets/Club/Re
 - [Brushed Concrete 03](https://polyhaven.com/a/brushed_concrete_03) for walls and perimeter tiles
 - [Metal Plate 02](https://polyhaven.com/a/metal_plate_02) for coated metal profiles
 
+The in-world racing display uses [Kiara 1 Dawn](https://polyhaven.com/a/kiara_1_dawn),
+the original 2K HDR panorama from Poly Haven under CC0 1.0. Road geometry, car graphics
+and dashboard come from the club shader and scripts.
+
 The game loads these files locally and needs no network connection.
 
 ## Visitor
