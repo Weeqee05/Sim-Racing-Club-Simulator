@@ -5,6 +5,26 @@ namespace Club.Tests
     {
         static void Check(bool ok) { if (!ok) throw new System.Exception("Session invariant"); }
         [NUnit.Framework.Test]
+        public void RequestWaitsForCompleteUnlockedToken()
+        {
+            string path = Path.GetTempFileName();
+            try
+            {
+                File.WriteAllText(path, "bad");
+                Check(!ClubTestRunner.TryReadRequest(path, out _));
+                ClubTestRunner.Publish(path);
+                using (File.Open(path, FileMode.Open, FileAccess.Write, FileShare.None))
+                    Check(!ClubTestRunner.TryReadRequest(path, out _));
+                Check(ClubTestRunner.TryReadRequest(path, out var first));
+                ClubTestRunner.Publish(path);
+                Check(ClubTestRunner.TryReadRequest(path, out var second) && second != first);
+                File.SetLastWriteTimeUtc(path, System.DateTime.UtcNow.AddMinutes(-11));
+                Check(!ClubTestRunner.TryReadRequest(path, out _));
+            }
+            finally { File.Delete(path); }
+        }
+
+        [NUnit.Framework.Test]
         public void EquipmentAndLegacyOrders()
         {
             const string old="<ClubState><version>1</version><money>3000</money>"+

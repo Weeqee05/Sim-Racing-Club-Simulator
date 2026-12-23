@@ -22,7 +22,38 @@ namespace Club.Tests
         }
 
         [MenuItem("Tools/Club/Run all tests")]
-        static void Run() => File.WriteAllText(Request, Guid.NewGuid().ToString("N"));
+        static void Run() => Publish(Request);
+
+        internal static void Publish(string path)
+        {
+            string id = Guid.NewGuid().ToString("N");
+            string temp = path + "." + id + ".tmp";
+            try
+            {
+                File.WriteAllText(temp, id);
+                if (File.Exists(path)) File.Replace(temp, path, null);
+                else File.Move(temp, path);
+            }
+            finally { if (File.Exists(temp)) File.Delete(temp); }
+        }
+
+        internal static bool TryReadRequest(string path, out string id)
+        {
+            id = null;
+            try
+            {
+                if (!File.Exists(path) || (DateTime.UtcNow - File.GetLastWriteTimeUtc(path)).TotalMinutes > 10)
+                    return false;
+                using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+                using var reader = new StreamReader(input);
+                string token = reader.ReadToEnd().Trim();
+                if (!Guid.TryParseExact(token, "N", out var request)) return false;
+                id = request.ToString("N");
+                return true;
+            }
+            // A Windows writer may still hold the marker. Retry on the next tick.
+            catch (IOException) { return false; }
+        }
 
         static void Check()
         {
@@ -34,9 +65,7 @@ namespace Club.Tests
             if (stage != "" && stage != "next") return;
             if (stage == "")
             {
-                if (!File.Exists(Request) || (DateTime.UtcNow - File.GetLastWriteTimeUtc(Request)).TotalMinutes > 10) return;
-                string id = File.ReadAllText(Request).Trim();
-                if (id.Length == 0 || SessionState.GetString(Last, "") == id) return;
+                if (!TryReadRequest(Request, out string id) || SessionState.GetString(Last, "") == id) return;
                 for (int i = 0; i < SceneManager.sceneCount; i++)
                     if (SceneManager.GetSceneAt(i).isDirty) return;
                 SessionState.SetString(Last, id);
