@@ -14,8 +14,14 @@ namespace Club
             var pipeline=camera.GetUniversalAdditionalCameraData();
             camera.allowHDR=true;
             pipeline.renderPostProcessing=true;
-            pipeline.antialiasing=AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+            camera.allowDynamicResolution=false;
+            camera.allowMSAA=true;
+            pipeline.antialiasing=UniversalRenderPipeline.asset.msaaSampleCount>1
+                ? AntialiasingMode.None : AntialiasingMode.SubpixelMorphologicalAntiAliasing;
             pipeline.antialiasingQuality=AntialiasingQuality.High;
+#if UNITY_EDITOR
+            Debug.Log($"Club optics {camera.pixelWidth}x{camera.pixelHeight} URP scale {UniversalRenderPipeline.asset.renderScale} MSAA {UniversalRenderPipeline.asset.msaaSampleCount} post AA {pipeline.antialiasing} dynamic {camera.allowDynamicResolution}");
+#endif
             var volume=root.gameObject.AddComponent<Volume>();
             volume.isGlobal=true;
             volume.priority=10;
@@ -29,7 +35,7 @@ namespace Club
             var diffusion=grade.Add<Bloom>();
             diffusion.threshold.Override(1.12f);
             diffusion.scatter.Override(.54f);
-            diffusion.intensity.Override(.11f);
+            diffusion.intensity.Override(.045f);
             var lens=grade.Add<Vignette>();
             lens.intensity.Override(.165f);
             lens.smoothness.Override(.49f);

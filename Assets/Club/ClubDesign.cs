@@ -30,12 +30,12 @@ namespace Club
             bool metal=hex==Alloy || hex==Frame;
             material.enableInstancing=true;
             material.SetFloat("_Metallic",hex==Alloy ? .79f : metal ? .58f : hex==Shell ? .36f : 0);
-            material.SetFloat("_Smoothness",metal ? .64f : hex==Shell ? .47f : hex==Leather ? .31f :
+            material.SetFloat("_Smoothness",metal ? .48f : hex==Shell ? .39f : hex==Leather ? .31f :
                 hex==Felt || hex==Cloth || hex==Jeans || hex==Suede || hex==Jacket ? .08f :
                 hex==Tile ? .35f : hex==Rubber ? .13f : .23f);
             if (hex==Brass || hex==Glaze || hex==Enamel)
             {
-                material.SetFloat("_Metallic",hex==Brass?.81f:.16f);
+                material.SetFloat("_Metallic",hex==Brass?.74f:.16f);
                 material.SetFloat("_Smoothness",hex==Glaze?.84f:.59f);
             }
             if (hex==Tile) Surface(material,"brushed_concrete_03","C2D0FB",new Vector2(.84f,.84f),.38f);
@@ -43,9 +43,9 @@ namespace Club
             if (hex==Frame) Surface(material,"metal_plate_02","627180",new Vector2(.18f,.28f),.09f,false);
             if (hex==Anodized)
             {
-                Surface(material,"metal_plate_02","D0E3FF",new Vector2(1.4f,1.4f),.13f);
+                Surface(material,"metal_plate_02","D0E3FF",new Vector2(1.4f,1.4f),.055f);
                 material.SetFloat("_Metallic",.67f);
-                material.SetFloat("_Smoothness",.53f);
+                material.SetFloat("_Smoothness",.41f);
             }
             if (hex==Suede) Surface(material,"scuba_suede","9A8495",new Vector2(1.2f,.88f),.65f);
             if (hex==Oak) Surface(material,"wood_table_001","F6D5BA",new Vector2(.09f,1),.52f);
@@ -57,10 +57,16 @@ namespace Club
                 Surface(material,"denim_fabric",hex,hex==Cloth?new Vector2(1,4):new Vector2(1.5f,1.4f),.68f,false);
             if (hex==Felt || hex==Rubber)
                 Surface(material,"rubber_tiles",hex==Felt?"FAFBFF":hex,new Vector2(.38f,.38f),.81f,hex==Felt);
+            if (hex==Opal)
+            {
+                material.EnableKeyword("_EMISSION");
+                material.SetColor("_EmissionColor",color.linear*.89f);
+                material.SetFloat("_Smoothness",.29f);
+            }
             if (hex == Warm || hex == Accent || hex == Ice || hex == Porcelain)
             {
                 material.EnableKeyword("_EMISSION");
-                material.SetColor("_EmissionColor",color.linear * (hex==Warm ? 2.6f : 1.35f));
+                material.SetColor("_EmissionColor",color.linear * (hex==Warm ? 1.57f : .93f));
             }
             palette.Add(hex,material);
             return material;
@@ -502,7 +508,7 @@ namespace Club
             for (int i=0;i<3;i++)
             {
                 Detail(root,"Stripe",3.935f,1.5f,-.035f+i*.404f,.058f,3.55f,.236f,i==2 ? Trim : Cloth,0,-23);
-                Detail(root,"Badge",.44f+i*.139f,2.064f,2.386f,.091f,.365f,.034f,i==2 ? Accent : Porcelain,.007f,0,-21);
+                Detail(root,"Badge",.535f+i*.107f,2.0575f,2.411f,.067f,.313f,.056f,i==2 ? Accent : Opal,.007f,0,-12);
             }
             Studio();
             Wordmark();
@@ -515,10 +521,10 @@ namespace Club
             Spot("Storage",new Vector3(-2.75f,2.76f,1.44f),new Vector3(-2.69f,0,1.36f),"FFF1DF",7,94,false);
             Spot("Key",new Vector3(.05f,2.755f,-1.44f),new Vector3(1.47f,.38f,.15f),"FFD4AF",13,90,true);
             Spot("Soft side",new Vector3(-.42f,2.58f,1.524f),new Vector3(1.025f,.725f,-.971f),"BDD9FF",6.7f,79,false);
-            Spot("Rim",new Vector3(3.53f,2.756f,1.67f),new Vector3(1.66f,.635f,-.22f),"759DFF",24,93,true);
-            Spot("Wall wash",new Vector3(1.77f,2.76f,1.631f),new Vector3(1.77f,1.475f,2.48f),"719BFF",6,125,false);
+            Spot("Rim",new Vector3(3.53f,2.756f,1.67f),new Vector3(1.66f,.635f,-.22f),"8FB2F6",20,91,true);
+            Spot("Wall wash",new Vector3(1.77f,2.76f,1.631f),new Vector3(1.77f,1.475f,2.48f),"9AAFDE",4.7f,122,false);
             Spot("Screen fill",new Vector3(1.02f,1.96f,2.26f),new Vector3(1.06f,.94f,-.116f),"7EDAFF",5.3f,82,false);
-            Spot("Side cove",new Vector3(3.12f,2.53f,.35f),new Vector3(4,.91f,.49f),"577EFF",7.6f,91,false);
+            Spot("Side cove",new Vector3(3.12f,2.53f,.35f),new Vector3(4,.91f,.49f),"859CDA",6.5f,96,false);
             Spot("Lounge",new Vector3(2.11f,2.68f,-1.59f),new Vector3(2.47f,.22f,-2.2f),"FFB982",10,106,false);
         }
 
@@ -570,26 +576,6 @@ namespace Club
             }
             for (int i=0;i<6;i++)
                 Detail(root,"Finish line",3.884f,1.384f+i*.014f,-1.94f+(i%2)*.015f,.006f,.014f,.016f,Porcelain);
-        }
-
-        void Wordmark()
-        {
-            // A small modular sign in extruded, backlit strokes.
-            string[] shapes={"F8F1F","F444F","9FF99","00000","F888F","8888F","9999F","E9E9E"};
-            float unit=.062f;
-            for (int i=0;i<shapes.Length;i++)
-            for (int y=0;y<5;y++)
-            {
-                int row=System.Convert.ToInt32(shapes[i].Substring(y,1),16);
-                for (int x=0;x<4;x++)
-                {
-                    if ((row & (8>>x))==0) continue;
-                    int first=x;
-                    while (x<3 && (row & (4>>x))!=0) x++;
-                    Detail(root,"Letter",.897f+unit*(i*5+(first+x)*.5f-y*.19f),
-                        2.19f-y*unit,2.386f,unit*(x-first+1),unit,.041f,Porcelain,.003f);
-                }
-            }
         }
     }
 }
