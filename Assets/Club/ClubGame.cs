@@ -386,9 +386,14 @@ namespace Club
             return T("WASD    Ходьба   ·   E  Действие   ·   Esc  Пауза","WASD    Walk   ·   E  Use   ·   Esc  Pause");
         }
 
+        internal void RotatePlacement()
+        {
+            if (page==Page.Playing && placing) turns=(turns+1)%4;
+        }
+
         string Placement(bool install)
         {
-            if (Input.GetKeyDown(KeyCode.R)) turns = (turns+1)%4;
+            if (Input.GetKeyDown(KeyCode.R)) RotatePlacement();
             if (!Physics.Raycast(transform.position, transform.forward, out var hit, 4.5f)
                 || hit.normal.y < .98f || hit.point.y > .03f)
             {
@@ -396,15 +401,22 @@ namespace Club
                 return T("Наведитесь на пол зала      B    Убрать","Aim at the hall floor      B    Stow");
             }
             var spot = new Station(Mathf.RoundToInt(hit.point.x*4),Mathf.RoundToInt(hit.point.z*4),turns);
-            bool valid = room.Show(state,spot);
-            if (valid && install && state.Place(spot))
+            var fit = room.Show(state,spot);
+            if (fit == ClubRoom.Fit.Clear && install && state.Place(spot))
             {
                 room.Refresh(state);
                 placing = false;
                 return T("Установлено","Installed");
             }
-            return (valid ? T("ЛКМ    Установить","LMB    Install") : T("Место недоступно","Blocked"))
-                + T("      R    Поворот      B    Убрать","      R    Rotate      B    Stow");
+            string hint=fit switch
+            {
+                ClubRoom.Fit.Outside => T("Сдвиньте внутрь разметки","Move inside the marked area"),
+                ClubRoom.Fit.Occupied => T("Пересечение с другим местом","Overlaps another rig"),
+                ClubRoom.Fit.Blocked => T("Отойдите от места установки","Step away from the footprint"),
+                _ => state.Modular ? T("ЛКМ    Поставить раму","LMB    Place frame") :
+                    T("ЛКМ    Установить","LMB    Install")
+            };
+            return hint + T("      R    Поворот      B    Убрать","      R    Rotate      B    Stow");
         }
 
         void OnApplicationFocus(bool focus)

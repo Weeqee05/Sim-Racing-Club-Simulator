@@ -17,6 +17,8 @@ namespace Club
         readonly VisitorFlow visitors;
         readonly Shader shader;
         readonly GameObject parcel, preview;
+        readonly Transform footprint;
+        readonly Renderer guide;
         readonly IInteraction assembly;
         GameObject worksite;
         ComponentPack visibleStage;
@@ -56,7 +58,9 @@ namespace Club
             actions.Add(parcel.GetComponent<Collider>(), delivery);
             parcel.SetActive(false);
             preview = Rig(true);
-            previewParts=preview.GetComponentsInChildren<Renderer>(true);
+            footprint=Group(root,"Footprint",Vector3.zero);
+            guide=BuildGuide();
+            footprint.gameObject.SetActive(false);
             preview.SetActive(false);
             FinishRoom();
             StudioReflections();
@@ -214,24 +218,67 @@ namespace Club
             Physics.SyncTransforms();
         }
 
-        public bool Show(ClubState state, Station spot)
+        Renderer BuildGuide()
         {
-            Equip(preview.transform,state.shipment==ComponentPack.Profile);
-            Locate(preview, spot);
-            preview.SetActive(true);
-            bool valid = state.CanPlace(spot) && !Physics.CheckBox(
-                preview.transform.position + Vector3.up*.78f, new Vector3(.51f,.75f,1.01f),
-                preview.transform.rotation, Physics.AllLayers, QueryTriggerInteraction.Ignore);
-            if (previewColor != valid)
+            // One batched floor marking, independent of the rig materials and collisions.
+            const string tint="51DFBE";
+            for(int side=-1;side<=1;side+=2)
             {
-                previewColor=valid;
-                var paint=Paint(valid ? "34DC9F" : "FC574E");
-                foreach (var r in previewParts) r.sharedMaterial=paint;
+                Detail(footprint,"Side",side*.497f,.023f,0,.018f,.004f,2,tint);
+                Detail(footprint,"End",0,.023f,side*.99f,.99f,.004f,.021f,tint);
+                foreach(int end in new[]{-1,1})
+                {
+                    Detail(footprint,"Corner",.492f*side,.024f,.899f*end,.034f,.005f,.206f,tint);
+                    Detail(footprint,"Toe",.415f*side,.024f,.983f*end,.165f,.005f,.034f,tint);
+                }
+                // Chevrons outside the mat point toward the display.
+                for(int i=0;i<2;i++)
+                    Detail(footprint,"Direction",side*.09f,.014f,1.102f+.093f*i,.199f,.005f,.033f,
+                        tint,0,0,0,side*25);
             }
-            return valid;
+            Batch(footprint,"Layout");
+            var line=footprint.GetComponentInChildren<MeshRenderer>();
+            line.shadowCastingMode=ShadowCastingMode.Off;
+            line.receiveShadows=false;
+            foreach(string color in new[]{tint,"FF5947"})
+            {
+                var ink=Paint(color);
+                ink.EnableKeyword("_EMISSION");
+                ink.SetColor("_EmissionColor",Tint(color).linear*1.05f);
+            }
+            return line;
         }
 
-        public void HidePreview() => preview.SetActive(false);
+        internal enum Fit { Clear, Outside, Occupied, Blocked }
+
+        internal Fit Show(ClubState state, Station spot)
+        {
+            var position=new Vector3(spot.x*.25f,0,spot.z*.25f);
+            var rotation=Quaternion.Euler(0,90*spot.turns,0);
+            footprint.SetPositionAndRotation(position,rotation);
+            footprint.gameObject.SetActive(true);
+            var fit=!spot.InsideHall ? Fit.Outside : !state.CanPlace(spot) ? Fit.Occupied :
+                Physics.CheckBox(position+Vector3.up*.78f,new Vector3(.51f,.75f,1.01f),
+                    rotation,Physics.AllLayers,QueryTriggerInteraction.Ignore) ? Fit.Blocked : Fit.Clear;
+            bool valid=fit==Fit.Clear;
+            var color=Paint(valid ? "51DFBE" : "FF5947");
+            if (guide.sharedMaterial!=color) guide.sharedMaterial=color;
+            // Keep the actual tier and finish visible. A rejected rig should not engulf the player.
+            if (valid)
+            {
+                Equip(preview.transform,state.shipment==ComponentPack.Profile);
+                preview.transform.SetPositionAndRotation(position,rotation);
+            }
+            preview.SetActive(valid);
+            return fit;
+        }
+
+        public void HidePreview()
+        {
+            preview.SetActive(false);
+            footprint.gameObject.SetActive(false);
+        }
+
         public void Dispose()
         {
             DisposePanel(waybill,waybillSettings);

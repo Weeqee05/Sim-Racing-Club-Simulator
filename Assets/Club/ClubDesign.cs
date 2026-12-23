@@ -13,8 +13,7 @@ namespace Club
         readonly Dictionary<Vector4,Mesh> forms = new Dictionary<Vector4,Mesh>();
         readonly GameObject display;
         Mesh hoop;
-        Renderer[] previewParts;
-        bool? previewColor;
+
 
         static Color Tint(string hex)
         {

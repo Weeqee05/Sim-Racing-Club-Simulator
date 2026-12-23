@@ -382,8 +382,26 @@ namespace Club.Tests
                     Assert.AreEqual(Delivery.Kit,game.Current.delivery);
                     if (step==0)
                     {
-                        Aim(camera,new Vector3(-1,.03f,-1),new Vector3(1,0,.5f));
+                        Aim(camera,new Vector3(-1,.03f,-1),new Vector3(-.5f,0,-.5f));
                         game.Act(0,false,true);
+                        Assert.IsNull(GameObject.Find("Preview"));
+                        Assert.AreEqual(Delivery.Kit,game.Current.delivery);
+                        Assert.IsNotNull(GameObject.Find("Footprint"));
+                        yield return Capture("Outside");
+                        Aim(camera,new Vector3(1,.03f,-.35f),new Vector3(1,0,.5f));
+                        game.Act(0,false,true);
+                        Assert.AreEqual(Delivery.Kit,game.Current.delivery);
+                        Assert.IsNull(GameObject.Find("Preview"));
+                        Aim(camera,new Vector3(-1,.03f,-1),new Vector3(1,0,.5f));
+                        game.RotatePlacement();
+                        game.Act(0,false,false);
+                        var ghost=GameObject.Find("Preview").transform;
+                        Assert.IsTrue(ghost.Find("D1").gameObject.activeSelf);
+                        Assert.Greater(Vector3.Dot(ghost.forward,Vector3.right),.99f);
+                        yield return Capture("Preview");
+                        for(int n=0;n<3;n++) game.RotatePlacement();
+                        game.Act(0,false,true);
+                        Assert.IsNull(GameObject.Find("Footprint"));
                     }
                     else
                     {
