@@ -365,7 +365,14 @@ namespace Club.Tests
                     Press(root,"pro");
                     Assert.AreEqual(Delivery.InTransit,game.Current.delivery);
                     game.Act(3.1f,false,false);
-                    Aim(camera,new Vector3(-1.15f,.03f,1),GameObject.Find("Delivery").transform.position);
+                    var parcel=GameObject.Find("Delivery");
+                    Aim(camera,new Vector3(-1.15f,.03f,1),parcel.transform.position);
+                    var slip=GameObject.Find("Packing slip").GetComponent<UIDocument>().rootVisualElement;
+                    Assert.AreEqual(new[]{"Рама и кресло","Руль и педали","ПК и монитор"}[step],
+                        slip.Q<Label>("packing-list").text);
+                    Assert.AreEqual(.153f,parcel.GetComponent<BoxCollider>().bounds.min.y,.002f);
+                    game.Act(0,false,false);
+                    yield return Capture("Parcel"+step);
                     game.Act(0,true,false);
                     Assert.AreEqual(Delivery.Kit,game.Current.delivery);
                     if (step==0)

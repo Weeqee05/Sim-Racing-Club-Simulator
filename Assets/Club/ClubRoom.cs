@@ -38,7 +38,11 @@ namespace Club
             Box(root, "Storage", -2.7f,1.5f,.12f, 2.6f,3,.14f, Wall);
             Box(root, "Storage return", -1.47f,1.5f,2.02f, .14f,3,.96f, Wall);
             Box(root, "Delivery pad", -2.72f,.055f,1.33f, 1.22f,.11f,1.18f, Frame);
-            Box(root, "Bay accent", -2.72f,.13f,1.33f, 1.22f,.04f,1.18f, Accent);
+            Box(root, "Bay deck", -2.72f,.13f,1.33f, 1.22f,.04f,1.18f, Rubber);
+            foreach (float z in new[]{.766f,1.894f})
+                Detail(root,"Edge marking",-2.72f,.151f,z,1.208f,.002f,.029f,Trim);
+            foreach (float x in new[]{-3.305f,-2.135f})
+                Detail(root,"Edge marking",x,.151f,1.33f,.028f,.002f,1.102f,Trim);
             Box(root, "Reception", -2.78f,.4f,-.65f, 2.04f,.8f,.68f, Dark);
             Box(root, "Worktop", -2.78f,.84f,-.65f, 2.12f,.08f,.74f, Dark)
                 .GetComponent<Renderer>().enabled=false;
@@ -48,14 +52,7 @@ namespace Club
             pc.GetComponent<Renderer>().enabled=false;
             BuildTerminal();
             actions.Add(pc.GetComponent<Collider>(), computer);
-            parcel = Box(root, "Delivery", -2.72f,.58f,1.33f, 1.04f,.86f,.98f, "C08B50");
-            Box(parcel.transform,"Tape", 0,.01f,0, .13f,1,1.01f, "ECD6A7", false);
-            Detail(parcel.transform,"Freight label",.502f,.103f,-.115f,.009f,.338f,.382f,Enamel);
-            for (int j=0;j<17;j++)
-                Detail(parcel.transform,"Barcode",.509f,.052f,-.249f+j*.017f,.005f,.145f,j%4==0?.015f:.008f,Dark);
-            Detail(parcel.transform,"Express",.509f,.207f,-.115f,.007f,.047f,.323f,Trim);
-            foreach(float z in new[]{-.397f,.397f})
-                Detail(parcel.transform,"Band",.003f,0,z,1.006f,1.009f,.037f,Rubber);
+            parcel = ShippingCarton();
             actions.Add(parcel.GetComponent<Collider>(), delivery);
             parcel.SetActive(false);
             preview = Rig(true);
@@ -197,6 +194,7 @@ namespace Club
             HidePreview();
             RefreshWorksite(state);
             parcel.SetActive(state.delivery == Delivery.Box);
+            if (parcel.activeSelf) SetShipment(state.shipment);
             UpdateOffer(state);
             // Placement only appends stations. Preserve the wheel and its driver on delivery updates.
             if (state!=renderedState)
@@ -236,6 +234,7 @@ namespace Club
         public void HidePreview() => preview.SetActive(false);
         public void Dispose()
         {
+            DisposePanel(waybill,waybillSettings);
             DisposePanel(legends,keySettings);
             DisposePanel(terminal,deskSettings);
             DisposePanel(instruments,replaySettings);
