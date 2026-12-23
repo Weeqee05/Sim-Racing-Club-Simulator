@@ -86,7 +86,7 @@ namespace Club
         void Navigate(Page next)
         {
             bool title = next == Page.Title || next == Page.Confirm;
-            room.LocalizeDesk(english);
+            room.LocalizeDesk(english,state);
             room.Showcase(title);
             if (title)
             {

@@ -11,6 +11,7 @@ namespace Club
         readonly PanelSettings settings;
         readonly VisualElement root;
         static readonly Color Ink = new Color32(17,19,25,242);
+        static readonly Color Panel = new Color32(19,26,34,255);
         static readonly Color Hot = new Color32(255,103,59,255);
 
         public ClubView(GameObject host)
@@ -44,7 +45,7 @@ namespace Club
             dot.style.borderBottomLeftRadius = dot.style.borderBottomRightRadius = 3;
             hud.Add(dot);
             menu = new VisualElement();
-            menu.style.backgroundColor = Ink;
+            menu.style.backgroundColor = Panel;
             menu.style.width = 424;
             menu.style.borderBottomRightRadius = menu.style.borderBottomLeftRadius = 12;
             menu.style.paddingTop = menu.style.paddingBottom = 24;
@@ -98,7 +99,7 @@ namespace Club
             menu.style.display = play ? DisplayStyle.None : DisplayStyle.Flex;
             menu.Clear();
             menu.style.width=424;
-            menu.style.backgroundColor=Ink;
+            menu.style.backgroundColor=Panel;
             if (play) return;
             bool cover=title=="Sim Racing Club Simulator";
             menu.style.alignSelf=cover ? Align.FlexStart : Align.Center;
@@ -122,7 +123,6 @@ namespace Club
         {
             Screen(title,summary);
             menu.style.width=774;
-            menu.style.backgroundColor=(Color)new Color32(19,26,34,255);
             var money=Text(funds,30);
             money.style.unityFontStyleAndWeight=FontStyle.Bold;
             money.style.position=Position.Absolute;

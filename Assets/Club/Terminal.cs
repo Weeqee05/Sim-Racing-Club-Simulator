@@ -7,7 +7,8 @@ namespace Club
     {
         UIDocument terminal, instruments;
         PanelSettings deskSettings, replaySettings;
-        Label category, contents, prompt;
+        Label category, model, contents, cost, prompt;
+        bool deskEnglish;
 
         UIDocument DisplayPanel(string name,int width,int height)
         {
@@ -105,9 +106,11 @@ namespace Club
             category=Text("",41,650,21,568,"CCD9E5");
             category.style.unityTextAlign=TextAnchor.MiddleRight;
             Block(58,192,88,9,"FF764A");
-            Text("S1",113,50,201,502,"F6FAFF",true);
-            contents=Text("",49,54,326,561,"C6D8E6");
-            Text("$"+ClubState.Price,72,52,413,515,"FFFFFF");
+            model=Text("S1",113,50,201,502,"F6FAFF",true);
+            contents=Text("",47,54,326,561,"C6D8E6");
+            contents.name="desk-state";
+            cost=Text("",66,52,413,515,"FFFFFF",true);
+            cost.name="desk-price";
             Block(57,548,490,105,"FF794F");
             prompt=Text("",42,60,561,478,"10171F",true);
             prompt.name="desk-action";
@@ -182,11 +185,30 @@ namespace Club
             Line(hot,12,new Vector2(92,76),new Vector2(111,142),new Vector2(177,278),new Vector2(256,278),new Vector2(303,250));
         }
 
-        internal void LocalizeDesk(bool english)
+        internal void LocalizeDesk(bool english,ClubState state)
         {
+            deskEnglish=english;
             category.text=english ? "Equipment catalogue" : "Каталог оборудования";
-            contents.text=english ? "Complete kit" : "Полный комплект";
             prompt.text=english ? "E    Open catalogue" : "E    Открыть каталог";
+            UpdateOffer(state);
+        }
+
+        // Update on order transitions, including a delivery that arrives while the player walks.
+        void UpdateOffer(ClubState state)
+        {
+            string T(string ru,string en) => deskEnglish ? en : ru;
+            bool ordered=state.delivery!=Delivery.None;
+            bool upgrade=!ordered && state.NextUpgrade>=0;
+            model.text=upgrade ? "D1" : "S1";
+            contents.text=state.delivery switch
+            {
+                Delivery.InTransit => T("В пути","On the way"),
+                Delivery.Box => T("На складе","In storage"),
+                Delivery.Kit => T("Распаковано","Unpacked"),
+                _ => upgrade ? T("Прямой привод","Direct drive") : T("Полный комплект","Complete kit")
+            };
+            cost.text=ordered ? T("Оплачено","Paid") : "$"+(upgrade ? ClubState.UpgradePrice : ClubState.Price);
+            cost.style.color=Tint(ordered ? "8EDFC4" : "FFFFFF");
         }
 
         static void DisposePanel(UIDocument document,PanelSettings settings)

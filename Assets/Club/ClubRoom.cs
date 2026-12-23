@@ -162,6 +162,7 @@ namespace Club
         {
             HidePreview();
             parcel.SetActive(state.delivery == Delivery.Box);
+            UpdateOffer(state);
             // Placement only appends stations. Preserve the wheel and its driver on delivery updates.
             if (state!=renderedState)
             {

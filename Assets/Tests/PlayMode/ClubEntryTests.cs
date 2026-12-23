@@ -73,8 +73,14 @@ namespace Club.Tests
                 Press(root, "order");
                 Assert.AreEqual(3000,game.Current.money);
                 Assert.AreEqual(Delivery.InTransit,game.Current.delivery);
+                var terminal=GameObject.Find("Reception screen").GetComponent<UIDocument>().rootVisualElement;
+                Assert.AreEqual("В пути",terminal.Q<Label>("desk-state").text);
+                Assert.AreEqual("Оплачено",terminal.Q<Label>("desk-price").text);
                 game.Act(3.1f,false,false);
                 Assert.AreEqual(Delivery.Box,game.Current.delivery);
+                Assert.AreEqual("На складе",terminal.Q<Label>("desk-state").text);
+                game.Act(0,false,false);
+                yield return Capture("Delivered");
                 Aim(camera,new Vector3(-1.15f,.03f,1),GameObject.Find("Delivery").transform.position);
                 if (System.IO.File.Exists("Logs/ClubShots.request"))
                 {
@@ -85,9 +91,11 @@ namespace Club.Tests
                 }
                 game.Act(0,true,false);
                 Assert.AreEqual(Delivery.Kit,game.Current.delivery);
+                Assert.AreEqual("Распаковано",terminal.Q<Label>("desk-state").text);
                 Aim(camera,new Vector3(-1,.03f,-1),new Vector3(1,0,.5f));
                 game.Act(0,false,true);
                 Assert.AreEqual(1,game.Current.stations.Count);
+                Assert.AreEqual("$1800",terminal.Q<Label>("desk-price").text);
                 var flow = Object.FindAnyObjectByType<VisitorFlow>();
                 if (System.IO.File.Exists("Logs/ClubShots.request"))
                 {
@@ -310,6 +318,8 @@ namespace Club.Tests
                 yield return Capture("ChoiceEN");
                 Press(root,"order");
                 Assert.AreEqual(1100,game.Current.money);
+                var deskUI=GameObject.Find("Reception screen").GetComponent<UIDocument>().rootVisualElement;
+                Assert.AreEqual("Paid",deskUI.Q<Label>("desk-price").text);
                 game.Act(3.1f,false,false);
                 Aim(camera,new Vector3(-1.15f,.03f,1),GameObject.Find("Delivery").transform.position);
                 game.Act(0,true,false);
@@ -474,6 +484,7 @@ namespace Club.Tests
             Press(root,"back");
             Assert.AreEqual(ClubState.Budget,game.Current.money);
             game.Pause();
+            yield return Capture("Pause");
             Press(root,"language");
             Press(root,"resume");
             StringAssert.Contains("Open",action.text);
