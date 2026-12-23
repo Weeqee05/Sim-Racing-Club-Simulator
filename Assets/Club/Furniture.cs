@@ -49,6 +49,43 @@ namespace Club
             item.gameObject.AddComponent<MeshRenderer>().sharedMaterial=material;
         }
 
+        Texture2D daylight;
+
+        void EntryDoor()
+        {
+            const string pane="627385";
+            // A satin privacy pane diffuses the exterior. Sky above, shaded street below.
+            var glass=Paint(pane);
+            daylight=new Texture2D(4,64,TextureFormat.RGBA32,true,true)
+                {name="Transmitted daylight",wrapMode=TextureWrapMode.Clamp};
+            for(int row=0;row<64;row++)
+            {
+                float h=row/63f;
+                var tint=Color.Lerp(Tint("897A6B").linear,Tint("B3CDE3").linear,
+                    Mathf.SmoothStep(0,1,Mathf.InverseLerp(.34f,.83f,h)));
+                for(int x=0;x<4;x++) daylight.SetPixel(x,row,tint*(.46f+.83f*h));
+            }
+            daylight.Apply(true,true);
+            glass.EnableKeyword("_EMISSION");
+            glass.SetTexture("_EmissionMap",daylight);
+            glass.SetColor("_EmissionColor",Color.white);
+            glass.SetFloat("_Smoothness",.55f);
+            Detail(root,"Door lining",-1.1f,1.11f,-2.476f,1.159f,2.22f,.047f,Dark,.006f);
+            Detail(root,"Door leaf",-1.1f,1.09f,-2.444f,1.055f,2.16f,.029f,Frame,.007f);
+            Detail(root,"Glazing gasket",-1.1f,1.228f,-2.424f,.933f,1.739f,.014f,Rubber,.005f);
+            Detail(root,"Frosted glass",-1.1f,1.228f,-2.416f,.913f,1.72f,.009f,pane);
+            Detail(root,"Mid rail",-1.1f,.921f,-2.405f,.936f,.066f,.035f,Frame,.004f);
+            Detail(root,"Kick plate",-1.1f,.173f,-2.425f,1.014f,.276f,.011f,Alloy,.004f);
+            Detail(root,"Threshold",-1.1f,.009f,-2.43f,1.144f,.018f,.122f,Alloy,.004f);
+            foreach(float y in new[]{.776f,1.406f})
+                Round(root,"Standoff",-1.591f,y,-2.381f,.024f,.116f,Alloy);
+            Round(root,"Door pull",-1.591f,1.091f,-2.332f,.031f,.704f,Alloy,0);
+            foreach(float y in new[]{.266f,1.088f,1.941f})
+                Round(root,"Hinge",-.565f,y,-2.421f,.026f,.124f,Alloy,0);
+            Detail(root,"Closer",-.768f,2.121f,-2.401f,.264f,.062f,.067f,Dark,.009f);
+            Detail(root,"Slide channel",-.923f,2.191f,-2.406f,.537f,.026f,.027f,Frame,.004f);
+        }
+
         void Lounge()
         {
             // Recess the chairs behind the original collision line, preserving the visitor route at -1.75 m.
@@ -70,8 +107,8 @@ namespace Club
             {
                 var origin=new Vector3(2+.702f*i,.002f,-2.352f);
                 var size=new Vector3(.785f,.85f,.765f);
-                Furniture("modern_arm_chair_01_legs",origin,size,"E4C9AD",.3f);
-                Furniture("modern_arm_chair_01_pillow",origin,size,"FFEBDE",.35f);
+                Furniture("modern_arm_chair_01_legs",origin,size,"F8DDC0",.3f);
+                Furniture("modern_arm_chair_01_pillow",origin,size,"FFF3E9",.42f);
                 var seat=Group(root,"Lounge seat",new Vector3(origin.x,.32f,-2.404f));
                 seat.gameObject.AddComponent<BoxCollider>().size=new Vector3(.65f,.64f,.746f);
             }

@@ -212,6 +212,7 @@ namespace Club
                 foreach (var component in grade.components) UnityEngine.Object.Destroy(component);
                 UnityEngine.Object.Destroy(grade);
             }
+            if (daylight) UnityEngine.Object.Destroy(daylight);
             if (hoop) UnityEngine.Object.Destroy(hoop);
             if (root) UnityEngine.Object.Destroy(root.gameObject);
         }
