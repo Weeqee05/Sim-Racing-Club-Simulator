@@ -130,6 +130,11 @@ namespace Club.Tests
                     pose.Drive(pose.wheel.parent,1.25f);
                     Aim(camera,new Vector3(.144f,-.308f,.96f),new Vector3(1,1.015f,.268f));
                     yield return Capture("Driver");
+                    float originalFov=camera.fieldOfView;
+                    camera.fieldOfView=54;
+                    Aim(camera,new Vector3(-.72f,-.39f,1.27f),new Vector3(1,.796f,.452f));
+                    yield return Capture("Club");
+                    camera.fieldOfView=originalFov;
                     var mount=pose.wheel.parent;
                     Aim(camera,mount.TransformPoint(new Vector3(.095f,-.37f,-.208f)),
                         mount.TransformPoint(new Vector3(0,1.21f,.478f)));
@@ -200,6 +205,28 @@ namespace Club.Tests
                 var pose=GameObject.Find("Visitor").GetComponent<DriverPose>();
                 var flow=Object.FindAnyObjectByType<VisitorFlow>();
                 var rig=pose.wheel.parent;
+                var skin=pose.GetComponent<SkinnedMeshRenderer>();
+                Assert.AreEqual(46,skin.bones.Length);
+                Assert.AreEqual(6,skin.sharedMesh.subMeshCount);
+                Assert.Greater(skin.sharedMesh.vertexCount,16000);
+                foreach(var material in skin.sharedMaterials)
+                    Assert.IsNotNull(material.GetTexture("_BaseMap"),material.name);
+                var mesh=skin.sharedMesh;
+                var vertices=mesh.vertices;
+                var normals=mesh.normals;
+                var faces=mesh.GetTriangles(0);
+                int outward=0;
+                for(int j=0;j<faces.Length;j+=3)
+                {
+                    int a=faces[j],b=faces[j+1],c=faces[j+2];
+                    var face=Vector3.Cross(vertices[b]-vertices[a],vertices[c]-vertices[a]);
+                    if(Vector3.Dot(face,normals[a]+normals[b]+normals[c])>0) outward++;
+                }
+                Assert.Greater(outward,.95f*faces.Length/3,"Inverted skin winding");
+                var baked=new Mesh();
+                skin.BakeMesh(baked);
+                Assert.That(baked.bounds.size.y,Is.InRange(.9f,1.85f));
+                Object.Destroy(baked);
                 Assert.Less(rig.GetComponentsInChildren<MeshRenderer>().Length,48);
                 var monitor=ClubRoom.Monitor(rig);
                 Assert.AreEqual("Club/Pass at dusk",monitor.sharedMaterial.shader.name);

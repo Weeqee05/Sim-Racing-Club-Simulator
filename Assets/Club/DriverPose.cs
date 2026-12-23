@@ -7,7 +7,45 @@ namespace Club
     {
         internal sealed class Side
         {
-            internal Transform upper,lower,hand,thigh,shin,shoe;
+            internal Transform upper,lower,hand,thigh,shin,shoe,knuckles;
+            internal readonly Finger[] fingers=new Finger[15];
+        }
+
+        internal readonly struct Finger
+        {
+            internal readonly Transform joint;
+            internal readonly Vector3 origin,axis;
+            internal readonly Quaternion basis;
+
+            internal Finger(Transform joint,Vector3 origin,Vector3 axis,Quaternion basis)
+            {
+                this.joint=joint;
+                this.origin=origin;
+                this.axis=axis;
+                this.basis=basis;
+            }
+        }
+
+        static void Curl(Side arm,int sign,float grip)
+        {
+            // Fit each phalanx to the rim and keep the thumb on the driver's side of the spoke.
+            arm.knuckles.SetLocalPositionAndRotation(
+                new Vector3(sign*.027f,0,.012f)*grip,Quaternion.Euler(0,0,sign*26*grip));
+            for(int digit=0;digit<5;digit++)
+            {
+                var p=arm.fingers[digit*3].origin;
+                for(int j=0;j<3;j++)
+                {
+                    var bone=arm.fingers[digit*3+j];
+                    float bend=j==0?51:j==1?112:168;
+                    var direction=Quaternion.Euler(0,-sign*bend,0)*Vector3.forward;
+                    if(digit==0)
+                        direction=new Vector3(-sign*(j==0?.45f:1),j==0?.95f:.24f,j==1?.26f:.52f);
+                    var q=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(bone.axis,direction),grip);
+                    bone.joint.SetLocalPositionAndRotation(p,q*bone.basis);
+                    p+=q*bone.axis;
+                }
+            }
         }
         internal readonly Side[] limbs=new Side[2];
         internal Transform spine,head;
@@ -55,18 +93,19 @@ namespace Club
             part.localScale=new Vector3(1,(to-from).magnitude/length,1);
         }
 
-        void Solve(int i,Vector3 palm,Quaternion glove,Vector3 ankle,Quaternion trainer)
+        void Solve(int i,Vector3 palm,Quaternion glove,Vector3 ankle,Quaternion trainer,float grip=0)
         {
             int sign=i*2-1;
             var limb=limbs[i];
-            var shoulder=spine.localPosition+spine.localRotation*new Vector3(.193f*sign,.425f,0);
-            var wrist=palm+glove*new Vector3(sign*.01f,0,-.052f);
+            var shoulder=spine.localPosition+spine.localRotation*new Vector3(.188f*sign,.466f,.025f);
+            Curl(limb,sign,grip);
+            var wrist=palm+glove*(limb.knuckles.localPosition+new Vector3(0,0,-.113f));
             var elbow=Bend(shoulder,wrist,.297f,.264f,new Vector3(.44f*sign,-1,-.45f));
             Bone(limb.upper,elbow,shoulder,.299f);
             Bone(limb.lower,wrist,elbow,.265f);
             limb.hand.SetLocalPositionAndRotation(palm,glove);
-            var hip=spine.localPosition+new Vector3(.09f*sign,0,0);
-            var knee=Bend(hip,ankle,.451f,.43f,new Vector3(.11f*sign,.5f,1));
+            var hip=spine.localPosition+new Vector3(.1098f*sign,0,0);
+            var knee=Bend(hip,ankle,.451f+.036f*grip,.43f+.035f*grip,new Vector3(.11f*sign,.5f,1));
             Bone(limb.thigh,knee,hip,.45f);
             Bone(limb.shin,ankle,knee,.425f);
             limb.shoe.SetLocalPositionAndRotation(ankle,trainer);
@@ -137,7 +176,7 @@ namespace Club
                 var ankle=Vector3.Lerp(new Vector3(.1f*sign,.085f,0),Pedal(i)-trainer*Toe,sit);
                 var hand=Vector3.Lerp(new Vector3(sign*.243f,.81f,.081f),
                     wheel.localPosition+wheel.localRotation*new Vector3(sign*.161f,0,0),sit);
-                Solve(i,hand,Quaternion.Slerp(Quaternion.Euler(80,0,0),wheel.localRotation,sit),ankle,trainer);
+                Solve(i,hand,Quaternion.Slerp(Quaternion.Euler(80,0,0),wheel.localRotation,sit),ankle,trainer,sit);
             }
         }
     }
