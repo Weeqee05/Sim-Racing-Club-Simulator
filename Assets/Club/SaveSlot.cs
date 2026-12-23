@@ -30,10 +30,13 @@ namespace Club
 
         public static void Store(string path, ClubState state)
         {
-            var staging = path + ".tmp";
-            using (var file = File.Create(staging))
+            // Validate and serialize before touching the slot or its previous generation.
+            using var payload = new MemoryStream();
+            Write(payload, state);
+            var staging = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            using (var file = new FileStream(staging, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
-                Write(file, state);
+                payload.WriteTo(file);
                 file.Flush(true);
             }
             if (File.Exists(path)) File.Replace(staging, path, path + ".bak");

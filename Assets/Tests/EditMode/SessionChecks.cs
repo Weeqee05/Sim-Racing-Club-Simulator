@@ -123,6 +123,47 @@ namespace Club.Tests
         }
 
         [NUnit.Framework.Test]
+        public void LegacyUpgradeAndOrderKeepTheirOwnTimersAndBackup()
+        {
+            // Version 1 prior to modular construction. Eight standard sessions paid,
+            // with one still running when the owner bought the upgrade and another S1.
+            const string old="<ClubState><version>1</version><money>0</money>"+
+                "<delivery>InTransit</delivery><stations><Station><x>1</x><z>0</z><turns>0</turns>"+
+                "<equipment>Pending</equipment></Station></stations><paidVisits>8</paidVisits>"+
+                "<premiumVisits>0</premiumVisits><visits><Visit><station>0</station>"+
+                "<stage>Driving</stage><remaining>6.5</remaining></Visit></visits></ClubState>";
+            string path=Path.GetTempFileName();
+            try
+            {
+                File.WriteAllText(path,old);
+                var s=SaveSlot.Load(path);
+                Check(s.money==0 && s.IsBusy(0) && !s.TryCheckIn(0) && s.Revenue==800);
+                Check(!s.Modular && s.EquipmentPaid==5800 && s.Remaining==3);
+                s.Advance(2);
+                Check(!s.AdvanceDelivery(2));
+                SaveSlot.Store(path,s);
+                Check(File.ReadAllText(path+".bak")==old);
+                var previous=SaveSlot.Load(path+".bak");
+                Check(previous.visits[0].remaining==6.5f && previous.Remaining==3);
+                s.money++;
+                NUnit.Framework.Assert.Throws<InvalidDataException>(()=>SaveSlot.Store(path,s));
+                Check(File.ReadAllText(path+".bak")==old);
+                s=SaveSlot.Load(path);
+                Check(s.money==0 && s.visits[0].remaining==4.5f && s.Remaining==1);
+                Check(s.AdvanceDelivery(1) && s.Rate(0)==100 && s.Unpack());
+                Check(s.Place(new Station(9,0,0)) && s.Valid());
+                s.Advance(4.5f);
+                Check(!s.IsBusy(0) && s.Rate(0)==175 && s.TryCheckIn(0));
+                Check(s.premiumVisits==1 && s.money==175 && s.Valid());
+            }
+            finally
+            {
+                File.Delete(path);
+                File.Delete(path+".bak");
+            }
+        }
+
+        [NUnit.Framework.Test]
         public void PaymentIsUniqueAndTimed()
         {
             var state=ClubState.NewGame();
