@@ -8,6 +8,9 @@ namespace Club
     // Zero preserves legacy XML stations and all in-flight S1 orders.
     public enum Equipment { Standard, Pending, DirectDrive }
 
+    // Zero is the original, preassembled order. Only one station can be under construction.
+    public enum ComponentPack { None, Steel, Profile, Belt, Direct, Flat, Wide }
+
     // Integer quarter-metres ensure identical collision bounds after a save/load.
     public struct Station
     {
@@ -41,13 +44,87 @@ namespace Club
         public List<Station> stations = new List<Station>();
 
         public static ClubState NewGame() => new ClubState { version = 1, money = Budget };
-        public bool CanOrder => delivery == Delivery.None && money >= Price;
+        public ComponentPack shipment, fitted;
+        public Station worksite;
+        public bool Building => fitted != ComponentPack.None;
+        public bool Modular => Building || shipment != ComponentPack.None;
+        public bool CanOrder => !Modular && delivery == Delivery.None && money >= Price;
+        public bool ReadyToPlace => delivery == Delivery.Kit && !Building;
+
+        public static int Cost(ComponentPack pack) => pack switch
+        {
+            ComponentPack.Steel => 600, ComponentPack.Profile => 1000,
+            ComponentPack.Belt => 500, ComponentPack.Direct => 1200,
+            ComponentPack.Flat => 900, ComponentPack.Wide => 1600,
+            _ => 0
+        };
+
+        public ComponentPack Required => fitted switch
+        {
+            ComponentPack.Steel => ComponentPack.Belt,
+            ComponentPack.Profile => ComponentPack.Direct,
+            ComponentPack.Belt => ComponentPack.Flat,
+            ComponentPack.Direct => ComponentPack.Wide,
+            _ => ComponentPack.None
+        };
+
+        bool Compatible(ComponentPack pack) => Building
+            ? pack != ComponentPack.None && pack == Required
+            : pack == ComponentPack.Steel || pack == ComponentPack.Profile;
+
+        public bool CanBuy(ComponentPack pack)
+        {
+            if (delivery != Delivery.None || !Compatible(pack)) return false;
+            // Prevent a dead end when there is no operating rig to earn the remaining cost.
+            if (stations.Count == 0 && !Building)
+                return money >= (pack == ComponentPack.Steel ? Price : Price + UpgradePrice);
+            return money >= Cost(pack);
+        }
+
+        public bool BuyPart(ComponentPack pack)
+        {
+            if (!CanBuy(pack)) return false;
+            money -= Cost(pack);
+            shipment = pack;
+            delivery = Delivery.InTransit;
+            return true;
+        }
+
+        public bool FitPart()
+        {
+            if (!Building || delivery != Delivery.Kit || !Compatible(shipment)) return false;
+            if (shipment == ComponentPack.Flat || shipment == ComponentPack.Wide)
+            {
+                worksite.equipment = shipment == ComponentPack.Wide ? Equipment.DirectDrive : Equipment.Standard;
+                stations.Add(worksite);
+                worksite = default;
+                fitted = ComponentPack.None;
+            }
+            else fitted = shipment;
+            shipment = ComponentPack.None;
+            delivery = Delivery.None;
+            return true;
+        }
+
+        bool ValidBuild(out int invested)
+        {
+            invested = Cost(shipment) + Cost(fitted);
+            if (!Modular) return true;
+            if ((delivery == Delivery.None) != (shipment == ComponentPack.None) ||
+                (shipment != ComponentPack.None && !Compatible(shipment))) return false;
+            if (!Building) return true;
+            if (Required == ComponentPack.None || !worksite.InsideHall ||
+                worksite.equipment != Equipment.Standard || stations.Exists(worksite.Overlaps)) return false;
+            if (fitted == ComponentPack.Belt) invested += Cost(ComponentPack.Steel);
+            if (fitted == ComponentPack.Direct) invested += Cost(ComponentPack.Profile);
+            return true;
+        }
 
         public int NextUpgrade => stations.FindIndex(s => s.equipment == Equipment.Standard);
 
         public bool Upgrade(int index)
         {
-            if (index < 0 || index >= stations.Count || money < UpgradePrice ||
+            if (Modular || index < 0 || index >= stations.Count || money < UpgradePrice ||
                 stations[index].equipment != Equipment.Standard) return false;
             money -= UpgradePrice;
             SetEquipment(index, IsBusy(index) ? Equipment.Pending : Equipment.DirectDrive);
@@ -83,13 +160,19 @@ namespace Club
             return true;
         }
 
-        public bool CanPlace(Station spot) => delivery == Delivery.Kit &&
+        public bool CanPlace(Station spot) => ReadyToPlace &&
             spot.equipment == Equipment.Standard && spot.InsideHall && !stations.Exists(spot.Overlaps);
 
         public bool Place(Station spot)
         {
             if (!CanPlace(spot)) return false;
-            stations.Add(spot);
+            if (shipment == ComponentPack.None) stations.Add(spot);
+            else
+            {
+                worksite = spot;
+                fitted = shipment;
+                shipment = ComponentPack.None;
+            }
             delivery = Delivery.None;
             return true;
         }
@@ -98,12 +181,13 @@ namespace Club
         {
             if (version != 1 || !Enum.IsDefined(typeof(Delivery), delivery) ||
                 stations == null || stations.Count > 32 || !ValidVisits()) return false;
-            int purchases = stations.Count + (delivery == Delivery.None ? 0 : 1);
+            if (!ValidBuild(out int invested)) return false;
+            int purchases = stations.Count + (delivery == Delivery.None || Modular ? 0 : 1);
             int upgrades = stations.FindAll(s => s.equipment != Equipment.Standard).Count;
             if (premiumVisits < 0 || premiumVisits > paidVisits ||
                 (premiumVisits > 0 && !stations.Exists(s => s.equipment == Equipment.DirectDrive))) return false;
             long revenue = (long)paidVisits * Fee + (long)premiumVisits * (DirectFee - Fee);
-            if (money < 0 || money != Budget + revenue - purchases * Price - upgrades * UpgradePrice) return false;
+            if (money < 0 || money != Budget + revenue - purchases * Price - upgrades * UpgradePrice - invested) return false;
             for (int i = 0; i < stations.Count; i++)
             {
                 var equipment = stations[i].equipment;

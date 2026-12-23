@@ -214,7 +214,7 @@ namespace Club
             b.style.marginTop = 7;
             b.style.fontSize = 19;
             b.style.color = Color.white;
-            bool primary=id=="new" || id=="order" || id=="upgrade" || id=="resume" || id=="confirm";
+            bool primary=id=="basic" || id=="pro" || id=="new" || id=="order" || id=="upgrade" || id=="resume" || id=="confirm";
             Color normal=primary && available ? Hot : (Color)new Color32(42,46,56,255);
             if (primary && available)
             {

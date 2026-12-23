@@ -8,7 +8,7 @@ namespace Club
 {
     public sealed class ClubGame : MonoBehaviour
     {
-        enum Page { Title, Playing, Paused, Shop, Confirm }
+        enum Page { Title, Playing, Paused, Shop, Parts, Confirm }
         [SerializeField] Shader lit = null;
         ClubState state;
         ClubRoom room;
@@ -40,7 +40,8 @@ namespace Club
             state = ClubState.NewGame();
             room = new ClubRoom(lit,
                 new Target("Каталог", "Catalogue", () => Navigate(Page.Shop)),
-                new Target("Распаковать", "Unpack", Unpack));
+                new Target("Распаковать", "Unpack", Unpack),
+                new Target("Установить детали", "Fit parts", FitParts));
             body = new GameObject("Manager").AddComponent<CharacterController>();
             // The view ray must never land on the controller while it is moving.
             // Placement overlap still checks Physics.AllLayers, including this body.
@@ -77,7 +78,7 @@ namespace Club
             state = next;
             turns = 0;
             arrival = 3;
-            placing = state.delivery == Delivery.Kit;
+            placing = state.ReadyToPlace;
             Spawn();
             room.Refresh(state);
             Navigate(Page.Playing);
@@ -105,9 +106,18 @@ namespace Club
             resumeFrame = Time.frameCount + 1;
             if (running) { ui.Screen(null,null); return; }
             string funds = "$" + state.money;
+            if (next == Page.Parts || (next == Page.Shop && state.Modular))
+            {
+                Parts(funds);
+                ui.Action("back",state.Modular ? T("Закрыть","Close") : T("Назад","Back"),
+                    () => Navigate(state.Modular ? Page.Playing : Page.Shop));
+                return;
+            }
             if (next == Page.Shop)
             {
                 Catalogue(funds);
+                ui.Action("parts",T("Собрать по частям","Build from parts"), () => Navigate(Page.Parts),
+                    state.delivery==Delivery.None);
                 ui.Action("back",T("Закрыть","Close"), () => Navigate(Page.Playing));
                 return;
             }
@@ -184,6 +194,62 @@ namespace Club
                 },installed && state.money>=ClubState.UpgradePrice);
         }
 
+        void Parts(string funds)
+        {
+            bool controls=state.fitted==ComponentPack.Steel || state.fitted==ComponentPack.Profile;
+            int step=!state.Building ? 1 : controls ? 2 : 3;
+            string title=step==1 ? T("Рама и кресло","Frame and seat") :
+                controls ? T("Руль и педали","Wheel and pedals") : T("ПК и монитор","PC and monitor");
+            string instruction=state.delivery!=Delivery.None ? Objective() :
+                step==1 ? T("Заберите раму на складе и разместите в зале.","Unpack the frame in storage and place it in the hall.") :
+                T("Распакуйте заказ на складе и нажмите E у рамы.","Unpack in storage, then press E at the frame.");
+            var row=ui.Catalogue(title,funds,step+" / 3     "+instruction);
+            void Option(bool premium,ComponentPack part,string caption,string spec)
+            {
+                int price=ClubState.Cost(part);
+                bool fits=!state.Building || state.Required==part;
+                string label=!fits ? T("Не подходит к раме","Incompatible frame") :
+                    state.delivery!=Delivery.None ? T("Заказ оформлен","Order placed") :
+                    state.money<price ? T("Не хватает $","Short by $")+(price-state.money) :
+                    T("После покупки   $","Balance after purchase   $")+(state.money-price);
+                int total=ClubState.Price+(premium?ClubState.UpgradePrice:0);
+                ui.Offer(row,premium?"D1":"S1",caption,spec,
+                    T("Все три этапа   $","All three stages   $")+total,label,premium?"pro":"basic",
+                    T("Заказать   $","Order   $")+price,()=>
+                    {
+                        if (!state.BuyPart(part)) return;
+                        arrival=3;
+                        Navigate(Page.Playing);
+                    },state.CanBuy(part));
+            }
+            if (step==1)
+            {
+                Option(false,ComponentPack.Steel,T("Стальная рама","Steel frame"),
+                    T("Под ременной привод и плоский экран. Сеанс $100.","Belt drive and flat display. Earn $100 per session."));
+                Option(true,ComponentPack.Profile,T("Профильная рама","Profile frame"),
+                    T("Под прямой привод и широкий экран. Сеанс $175.","Direct drive and ultrawide display. Earn $175 per session."));
+            }
+            else if (controls)
+            {
+                Option(false,ComponentPack.Belt,T("Ременной привод","Belt drive"),
+                    T("Руль с ременной базой, зажимы S1 и три педали.","Belt-driven wheelbase, S1 clamps and three pedals."));
+                Option(true,ComponentPack.Direct,T("Прямой привод","Direct drive"),
+                    T("Моторная база и педали с усиленным креплением D1.","Direct-drive base and pedals with reinforced D1 mounts."));
+            }
+            else
+            {
+                Option(false,ComponentPack.Flat,T("Плоский экран","Flat display"),
+                    T("Монитор 31,5″, стойка, системный блок и кабели S1.","31.5″ monitor, stand, PC and S1 wiring."));
+                Option(true,ComponentPack.Wide,T("Широкий экран","Ultrawide display"),
+                    T("Изогнутый монитор, усиленная стойка и ПК с кабелями D1.","Curved screen, reinforced stand, PC and D1 wiring."));
+            }
+        }
+
+        void FitParts()
+        {
+            if (state.FitPart()) room.Refresh(state);
+        }
+
         void Save() => TrySave();
         bool TrySave()
         {
@@ -220,7 +286,7 @@ namespace Club
         {
             if (!state.Unpack()) return;
             room.Refresh(state);
-            placing = true;
+            placing = state.ReadyToPlace;
         }
 
         string Objective()
@@ -229,8 +295,13 @@ namespace Club
             {
                 case Delivery.InTransit: return T("Доставка на склад","Delivery to storage") + "  " + Mathf.CeilToInt(arrival);
                 case Delivery.Box: return T("Склад за стойкой  /  Распакуйте коробку","Storage behind desk  /  Unpack the box");
+                case Delivery.Kit when state.Building: return T("Установите детали на раму в зале","Fit the parts to the frame in the hall");
+                case Delivery.Kit when state.Modular: return T("Разместите раму в зале","Place the frame in the hall");
                 case Delivery.Kit: return T("Установите кокпит в зале", "Place the cockpit in the hall");
                 default:
+                    if (state.Building) return state.Required==ComponentPack.Belt || state.Required==ComponentPack.Direct ?
+                        T("Закажите руль и педали на компьютере","Order the wheel and pedals at the desk") :
+                        T("Закажите ПК и монитор на компьютере","Order the PC and monitor at the desk");
                     if (state.visits.Count > 0)
                     {
                         var visit = state.visits[0];
@@ -249,7 +320,8 @@ namespace Club
             if (page==Page.Title) room.AnimateShowroom(Time.unscaledTime);
             if (Input.GetKeyDown(KeyCode.Escape))
             {
-                if (page == Page.Paused || page == Page.Shop) Navigate(Page.Playing);
+                if (page==Page.Parts) Navigate(Page.Shop);
+                else if (page == Page.Paused || page == Page.Shop) Navigate(Page.Playing);
                 else if (page == Page.Playing) Navigate(Page.Paused);
                 else if (page == Page.Confirm) Navigate(Page.Title);
                 return;
@@ -270,7 +342,7 @@ namespace Club
             if (page != Page.Playing) return;
             if (state.delivery == Delivery.InTransit && (arrival -= dt) <= 0 && state.Receive())
                 room.Refresh(state);
-            if (state.delivery == Delivery.Kit && Input.GetKeyDown(KeyCode.B))
+            if (state.ReadyToPlace && Input.GetKeyDown(KeyCode.B))
             {
                 placing = !placing;
                 room.HidePreview();
@@ -288,7 +360,7 @@ namespace Club
                 if (use) target.Use();
                 return "E    " + target.Prompt(english);
             }
-            if (state.delivery == Delivery.Kit) return T("B    Разместить", "B    Place");
+            if (state.ReadyToPlace) return T("B    Разместить", "B    Place");
             return T("WASD    Ходьба   ·   E  Действие   ·   Esc  Пауза","WASD    Walk   ·   E  Use   ·   Esc  Pause");
         }
 

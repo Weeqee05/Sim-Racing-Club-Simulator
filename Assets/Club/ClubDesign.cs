@@ -224,7 +224,7 @@ namespace Club
             return monitor;
         }
 
-        void BuildRig(Transform t)
+        void BuildRig(Transform t, ComponentPack fitted=ComponentPack.None)
         {
             var premium=Group(t,"D1",Vector3.zero);
             var standard=Group(t,"S1",Vector3.zero);
@@ -260,6 +260,23 @@ namespace Club
                 foreach(float z in new[]{.48f,.8f})
                     Round(t,"Tray bolt",side*.218f,.252f+(z-.651f)*.213f,z,.014f,.007f,Dark,-12);
             }
+            Detail(t,"Steering deck",0,.81f,.236f,.631f,.055f,.201f,Frame,.013f);
+            if (fitted!=ComponentPack.Steel && fitted!=ComponentPack.Profile)
+                FitControls(t,standard,premium,fitted==ComponentPack.None);
+            if (fitted!=ComponentPack.None)
+            {
+                string stage="Assembly "+fitted;
+                Batch(standard,stage+" S1");
+                Batch(premium,stage+" D1");
+                Batch(t,stage);
+                Equip(t,fitted==ComponentPack.Profile || fitted==ComponentPack.Direct);
+                return;
+            }
+            CompleteRig(t,standard,premium);
+        }
+
+        void FitControls(Transform t,Transform standard,Transform premium,bool complete)
+        {
             for (int i=-1;i<=1;i++)
             {
                 Detail(t,"Pedal arm",i*.15f,.339f,.68f,.045f,.209f,.04f,Frame,.01f,-22);
@@ -269,10 +286,13 @@ namespace Club
                 for (int j=-1;j<=1;j++)
                     Detail(t,"Tread",i*.15f,.423f+.033f*j,.661f-.011f*j,.075f,.012f,.009f,Rubber,0,-19);
             }
-            Detail(t,"Steering deck",0,.81f,.236f,.631f,.055f,.201f,Frame,.013f);
             Motor(premium);
-            StarterKit(standard);
+            StarterKit(standard,complete);
             Wheel(t);
+        }
+
+        void CompleteRig(Transform t,Transform standard,Transform premium)
+        {
             RigHarness(t);
             // A cantilever from behind the pedal deck clears the centre pedal and foot space.
             Detail(t,"Front crossmember",0,.13f,.895f,.567f,.081f,.06f,Frame,.004f);

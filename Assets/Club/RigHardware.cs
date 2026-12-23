@@ -176,7 +176,7 @@ namespace Club
             }
         }
 
-        void StarterKit(Transform rig)
+        void StarterKit(Transform rig,bool complete)
         {
             // Twin pulley housing. Centreline and shaft match the wheel shared by both kits.
             Detail(rig,"Belt casing",0,.903f,.225f,.284f,.131f,.259f,Leather,.043f);
@@ -198,10 +198,11 @@ namespace Club
                 }
                 foreach(float z in new[]{.158f,.316f})
                     Round(rig,"Case screw",s*.108f,.968f,z,.008f,.003f,Rubber,0);
-                Detail(rig,"Panel stop",s*.315f,1.017f,.476f,.048f,.004f,.002f,Frame);
+                if (complete) Detail(rig,"Panel stop",s*.315f,1.017f,.476f,.048f,.004f,.002f,Frame);
             }
             Detail(rig,"Power",.078f,.926f,.069f,.022f,.005f,.007f,Ice,.002f);
 
+            if (!complete) return;
             // 31.5 inch flat screen. The replay shader expects reversed U and V.
             Detail(rig,"Housing",0,1.219f,.498f,.724f,.423f,.039f,Dark,.012f);
             Detail(rig,"VESA",0,1.219f,.547f,.199f,.174f,.067f,Shell,.016f);

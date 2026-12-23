@@ -50,6 +50,44 @@ namespace Club.Tests
             Check(two.TryCheckIn(0) && two.TryCheckIn(1) && two.money==1200 && two.Valid());
         }
 
+        [NUnit.Framework.TestCase(false)]
+        [NUnit.Framework.TestCase(true)]
+        public void PartsMustMatchAndSurviveReload(bool premium)
+        {
+            var s=ClubState.NewGame();
+            var frame=premium ? ComponentPack.Profile : ComponentPack.Steel;
+            var drive=premium ? ComponentPack.Direct : ComponentPack.Belt;
+            var screen=premium ? ComponentPack.Wide : ComponentPack.Flat;
+            void Reload()
+            {
+                using var stream=new MemoryStream();
+                SaveSlot.Write(stream,s);
+                stream.Position=0;
+                s=SaveSlot.Read(stream);
+            }
+            Check(!s.BuyPart(drive) && s.BuyPart(frame) && !s.Order());
+            Reload();
+            Check(s.Receive() && s.Unpack() && s.Place(new Station(5,2,1)));
+            Reload();
+            Check(s.worksite.turns==1 && !s.TryCheckIn(0) && !s.CanOrder);
+            Check(!s.BuyPart(premium ? ComponentPack.Belt : ComponentPack.Direct));
+            Check(s.BuyPart(drive) && s.Receive() && !s.FitPart());
+            Reload();
+            Check(s.Unpack() && !s.Place(new Station(6,0,0)) && s.FitPart());
+            Reload();
+            Check(!s.FitPart() && !s.BuyPart(premium ? ComponentPack.Flat : ComponentPack.Wide));
+            Check(s.BuyPart(screen) && s.Receive() && s.Unpack());
+            Reload();
+            Check(s.FitPart() && !s.FitPart() && s.stations.Count==1 && !s.Modular);
+            Check(s.money==(premium?1200:3000) && s.Rate(0)==(premium?175:100));
+            Check(s.TryCheckIn(0) && s.Valid());
+            Reload();
+            Check(!s.TryCheckIn(0) && s.BuyPart(ComponentPack.Steel) && s.Receive() && s.Unpack());
+            Check(!s.Place(new Station(5,2,1)));
+            s.shipment=ComponentPack.Wide;
+            Check(!s.Valid());
+        }
+
         [NUnit.Framework.Test]
         public void PaymentIsUniqueAndTimed()
         {

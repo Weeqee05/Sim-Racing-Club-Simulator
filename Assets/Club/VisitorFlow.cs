@@ -189,6 +189,9 @@ namespace Club
                 {
                     var q = p + step;
                     if (q.x < -4 || q.x > 15 || q.y < -7 || q.y > 9 || prev.ContainsKey(q)) continue;
+                    var site = state.worksite;
+                    if (state.Building && Mathf.Abs(q.x-site.x) <= site.HalfWidth &&
+                        Mathf.Abs(q.y-site.z) <= site.HalfDepth) continue;
                     if (state.stations.Exists(s => Mathf.Abs(q.x-s.x) <= s.HalfWidth &&
                         Mathf.Abs(q.y-s.z) <= s.HalfDepth)) continue;
                     prev[q]=p;

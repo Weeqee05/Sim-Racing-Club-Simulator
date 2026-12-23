@@ -17,12 +17,16 @@ namespace Club
         readonly VisitorFlow visitors;
         readonly Shader shader;
         readonly GameObject parcel, preview;
+        readonly IInteraction assembly;
+        GameObject worksite;
+        ComponentPack visibleStage;
         readonly List<GameObject> stations = new List<GameObject>();
         public readonly Dictionary<Collider, IInteraction> actions = new Dictionary<Collider, IInteraction>();
         const string Dark = "181B22", Frame = "49515C", Wall = "292A32", Accent = "FF5929";
 
-        public ClubRoom(Shader lit, IInteraction computer, IInteraction delivery)
+        public ClubRoom(Shader lit, IInteraction computer, IInteraction delivery, IInteraction assembly)
         {
+            this.assembly=assembly;
             shader = lit;
             root = new GameObject("Club | 8 x 5 m").transform;
             visitors = root.gameObject.AddComponent<VisitorFlow>();
@@ -77,6 +81,7 @@ namespace Club
         {
             if (!show) presenter.StopReplay();
             display.SetActive(show);
+            if (worksite) worksite.SetActive(!show);
             foreach (var rig in stations) rig.SetActive(!show);
             visitors.enabled=!show;
             visitors.SetVisible(!show);
@@ -159,9 +164,38 @@ namespace Club
 
         ClubState renderedState;
 
+        void RefreshWorksite(ClubState state)
+        {
+            if (visibleStage!=state.fitted)
+            {
+                if (worksite)
+                {
+                    actions.Remove(worksite.GetComponent<Collider>());
+                    worksite.SetActive(false);
+                    UnityEngine.Object.Destroy(worksite);
+                    worksite=null;
+                }
+                visibleStage=state.fitted;
+                if (state.Building)
+                {
+                    worksite=Group(root,"Worksite",Vector3.zero).gameObject;
+                    BuildRig(worksite.transform,visibleStage);
+                    var shape=worksite.AddComponent<BoxCollider>();
+                    shape.center=new Vector3(0,.63f,0);
+                    shape.size=new Vector3(1,1.26f,2);
+                }
+            }
+            if (!worksite) return;
+            Locate(worksite,state.worksite);
+            var collider=worksite.GetComponent<Collider>();
+            if (state.delivery==Delivery.Kit) actions[collider]=assembly;
+            else actions.Remove(collider);
+        }
+
         public void Refresh(ClubState state)
         {
             HidePreview();
+            RefreshWorksite(state);
             parcel.SetActive(state.delivery == Delivery.Box);
             UpdateOffer(state);
             // Placement only appends stations. Preserve the wheel and its driver on delivery updates.
@@ -184,6 +218,7 @@ namespace Club
 
         public bool Show(ClubState state, Station spot)
         {
+            Equip(preview.transform,state.shipment==ComponentPack.Profile);
             Locate(preview, spot);
             preview.SetActive(true);
             bool valid = state.CanPlace(spot) && !Physics.CheckBox(

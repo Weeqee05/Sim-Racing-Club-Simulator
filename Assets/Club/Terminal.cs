@@ -198,6 +198,22 @@ namespace Club
         {
             string T(string ru,string en) => deskEnglish ? en : ru;
             bool ordered=state.delivery!=Delivery.None;
+            if (state.Modular)
+            {
+                var part=ordered?state.shipment:state.Required;
+                model.text=(part==ComponentPack.Profile || part==ComponentPack.Direct || part==ComponentPack.Wide) ? "D1" : "S1";
+                contents.text=state.delivery switch
+                {
+                    Delivery.InTransit => T("В пути","On the way"),
+                    Delivery.Box => T("На складе","In storage"),
+                    Delivery.Kit => T("Распаковано","Unpacked"),
+                    _ => part==ComponentPack.Belt || part==ComponentPack.Direct ?
+                        T("Руль и педали","Wheel and pedals") : T("ПК и монитор","PC and screen")
+                };
+                cost.text=ordered ? T("Оплачено","Paid") : "$"+ClubState.Cost(part);
+                cost.style.color=Tint(ordered ? "8EDFC4" : "FFFFFF");
+                return;
+            }
             bool upgrade=!ordered && state.NextUpgrade>=0;
             model.text=upgrade ? "D1" : "S1";
             contents.text=state.delivery switch

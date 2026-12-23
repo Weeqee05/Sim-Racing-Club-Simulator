@@ -301,6 +301,78 @@ namespace Club.Tests
         }
 
         [UnityTest]
+        public IEnumerator AssemblePremiumFromThreeDeliveries()
+        {
+            yield return SceneManager.LoadSceneAsync("Club");
+            yield return null;
+            var camera=Camera.main;
+            var game=camera.GetComponent<ClubGame>();
+            var root=game.GetComponent<UIDocument>().rootVisualElement;
+            game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
+                "club-parts-"+System.Guid.NewGuid().ToString("N")+".xml");
+            try
+            {
+                Press(root,"new");
+                game.enabled=false;
+                var flow=Object.FindAnyObjectByType<VisitorFlow>();
+                flow.enabled=false;
+                for(int step=0;step<3;step++)
+                {
+                    Aim(camera,new Vector3(-2.7f,.03f,-2.05f),new Vector3(-2.7f,1.29f,-.65f));
+                    game.Act(0,true,false);
+                    if (step==0) Press(root,"parts");
+                    Assert.AreEqual(step==0,root.Q<Button>("basic").enabledInHierarchy);
+                    yield return Capture("Parts"+step);
+                    Press(root,"pro");
+                    Assert.AreEqual(Delivery.InTransit,game.Current.delivery);
+                    game.Act(3.1f,false,false);
+                    Aim(camera,new Vector3(-1.15f,.03f,1),GameObject.Find("Delivery").transform.position);
+                    game.Act(0,true,false);
+                    Assert.AreEqual(Delivery.Kit,game.Current.delivery);
+                    if (step==0)
+                    {
+                        Aim(camera,new Vector3(-1,.03f,-1),new Vector3(1,0,.5f));
+                        game.Act(0,false,true);
+                    }
+                    else
+                    {
+                        Aim(camera,new Vector3(-.17f,.03f,.038f),new Vector3(1,.814f,.5f));
+                        game.Act(0,true,false);
+                    }
+                    Assert.AreEqual(Delivery.None,game.Current.delivery);
+                    game.Pause();
+                    Press(root,"save");
+                    Press(root,"load");
+                    flow.enabled=false;
+                    Assert.AreEqual(step==2?1:0,game.Current.stations.Count);
+                    if (step<2)
+                    {
+                        flow.Tick(10);
+                        Assert.AreEqual(0,game.Current.paidVisits);
+                        var site=GameObject.Find("Worksite");
+                        Assert.IsNotNull(site);
+                        Assert.AreEqual(step==1,site.transform.Find("Steering")!=null);
+                        Assert.IsNull(site.transform.Find("PC cradle"));
+                    }
+                    Aim(camera,new Vector3(-.42f,.03f,-1.32f),new Vector3(1,.72f,.5f));
+                    game.Act(0,false,false);
+                    yield return Capture("Build"+step);
+                }
+                Assert.IsNull(GameObject.Find("Worksite"));
+                Assert.AreEqual(1200,game.Current.money);
+                Assert.AreEqual(Equipment.DirectDrive,game.Current.stations[0].equipment);
+                for(int n=0;n<120;n++) flow.Tick(.05f);
+                Assert.AreEqual(1375,game.Current.money);
+                Assert.IsTrue(game.Current.Valid());
+            }
+            finally
+            {
+                System.IO.File.Delete(game.slot);
+                System.IO.File.Delete(game.slot+".bak");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator GuestsChooseReachableTierAndPayOnce()
         {
             yield return SceneManager.LoadSceneAsync("Club");
