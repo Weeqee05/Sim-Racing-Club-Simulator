@@ -143,36 +143,45 @@ namespace Club
 
         void Catalogue(string funds)
         {
-            ui.Screen(T("Каталог","Catalogue") + "    /    " + funds,
-                T("S1   •   Ременной руль, педали, кресло, ПК и монитор 31,5″. Доставка на склад.",
-                  "S1   •   Belt drive, pedals, seat, PC and 31.5″ screen. Delivered to storage."));
-            ui.Action("order", state.CanOrder ? T("Купить S1","Buy S1") + "   $" + ClubState.Price :
-                (state.delivery != Delivery.None ? T("Завершите установку","Finish installation") :
-                    T("Недостаточно средств","Insufficient funds")), Buy, state.CanOrder);
-            int index = state.NextUpgrade;
-            if (index >= 0)
-            {
-                string when = state.IsBusy(index) ? T("После сеанса","After this session") : T("Сразу","Immediately");
-                ui.Detail(T("D1   •   Прямой привод и изогнутый экран.","D1   •   Direct drive and curved display.") +
-                    "\n" + when + "   ·   $" + ClubState.Fee + " → $" + ClubState.DirectFee + T(" за сеанс"," per session"));
-                bool affordable = state.money >= ClubState.UpgradePrice;
-                ui.Action("upgrade", T("Улучшить место ","Upgrade rig ") + (index+1) + "   $" + ClubState.UpgradePrice,
-                    () =>
-                    {
-                        if (!state.Upgrade(index)) return;
-                        room.SyncEquipment(index);
-                        Navigate(Page.Shop);
-                    }, affordable);
-            }
             int direct=0, pending=0;
             foreach (var station in state.stations)
             {
                 if (station.equipment == Equipment.DirectDrive) direct++;
                 if (station.equipment == Equipment.Pending) pending++;
             }
-            if (direct+pending>0)
-                ui.Detail("D1   × " + direct + "   ·   $" + ClubState.DirectFee +
-                    (pending > 0 ? T("   ·   Ожидают ","   ·   Pending ") + pending : ""));
+            string summary = T("Установлено мест  ","Installed rigs  ") + state.stations.Count +
+                "   ·   S1 × " + (state.stations.Count-direct) + "   ·   D1 × " + direct;
+            if (pending>0) summary+=T("   ·   Оплачено улучшений  ","   ·   Upgrades pending  ") + pending;
+            var options=ui.Catalogue(T("Оборудование","Equipment"),funds,summary);
+            string Balance(int price) => state.money >= price ?
+                T("После покупки   $","Balance after purchase   $") + (state.money-price) :
+                T("Не хватает   $","Short by   $") + (price-state.money);
+            string rate=T(" за сеанс"," per session");
+            bool ordered=state.delivery != Delivery.None;
+            ui.Offer(options,"S1",T("Новое место","New station"),
+                T("Ременной привод, педали, кресло, ПК и монитор 31,5″. Заберите комплект на складе.",
+                  "Belt drive, pedals, seat, PC and 31.5″ screen. Pick up the kit in storage."),
+                "$"+ClubState.Fee+rate,ordered ? Objective() : Balance(ClubState.Price),
+                "order",ordered ? T("Заказ оформлен","Already ordered") :
+                    T("Купить S1","Buy S1")+"   ·   $"+ClubState.Price,Buy,state.CanOrder);
+
+            int index=state.NextUpgrade;
+            bool installed=index>=0;
+            string status=installed ? Balance(ClubState.UpgradePrice) :
+                pending>0 ? T("Замена после сеанса","Fitting after session") :
+                direct>0 ? T("Все места улучшены","All stations upgraded") : T("Сначала установите S1","Install an S1 first");
+            string timing=installed && state.IsBusy(index) ?
+                T("Замена после сеанса.","Fitted after this session.") : T("Замена на месте.","Fitted in place.");
+            ui.Offer(options,"D1",T("Улучшение","Upgrade"),
+                T("Прямой привод, профильная рама и изогнутый экран. ","Direct drive, profile frame and curved screen. ")+timing,
+                "$"+ClubState.DirectFee+rate,status,installed ? "upgrade" : "locked",
+                (installed ? T("Улучшить место ","Upgrade rig ")+(index+1) : "D1")+"   ·   $"+ClubState.UpgradePrice,
+                () =>
+                {
+                    if (!state.Upgrade(index)) return;
+                    room.SyncEquipment(index);
+                    Navigate(Page.Shop);
+                },installed && state.money>=ClubState.UpgradePrice);
         }
 
         void Save() => TrySave();

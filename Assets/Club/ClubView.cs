@@ -97,11 +97,13 @@ namespace Club
             hud.style.display = play ? DisplayStyle.Flex : DisplayStyle.None;
             menu.style.display = play ? DisplayStyle.None : DisplayStyle.Flex;
             menu.Clear();
+            menu.style.width=424;
+            menu.style.backgroundColor=Ink;
             if (play) return;
             bool cover=title=="Sim Racing Club Simulator";
             menu.style.alignSelf=cover ? Align.FlexStart : Align.Center;
             menu.style.marginLeft=cover ? Length.Percent(5) : 0;
-            var badge=Text(cover ? "///     CLUB SERIES      •      0.2" : "///     SIM CLUB      /      01",14);
+            var badge=Text(cover ? "///     CLUB SERIES      •      0.2" : "///     SIM CLUB",14);
             badge.style.color=Hot;
             badge.style.unityFontStyleAndWeight=FontStyle.Bold;
             badge.style.letterSpacing=2;
@@ -116,22 +118,61 @@ namespace Club
             menu.Add(description);
         }
 
-        public void Detail(string value)
+        public VisualElement Catalogue(string title,string funds,string summary)
         {
-            var text=Text(value,16);
-            text.style.marginTop=15;
-            text.style.color=(Color)new Color32(211,221,230,255);
-            menu.Add(text);
+            Screen(title,summary);
+            menu.style.width=774;
+            menu.style.backgroundColor=(Color)new Color32(19,26,34,255);
+            var money=Text(funds,30);
+            money.style.unityFontStyleAndWeight=FontStyle.Bold;
+            money.style.position=Position.Absolute;
+            money.style.top=46;
+            money.style.right=32;
+            menu.Add(money);
+            var options=new VisualElement();
+            options.style.flexDirection=FlexDirection.Row;
+            options.style.justifyContent=Justify.SpaceBetween;
+            options.style.marginBottom=12;
+            menu.Add(options);
+            return options;
         }
 
-        public void Action(string id, string text, Action callback, bool available = true)
+        public void Offer(VisualElement row,string model,string title,string detail,string rate,
+            string balance,string id,string caption,Action callback,bool available)
+        {
+            var option=new VisualElement();
+            option.style.width=348;
+            option.style.paddingLeft=option.style.paddingRight=18;
+            option.style.paddingTop=option.style.paddingBottom=15;
+            option.style.backgroundColor=(Color)new Color32(33,44,56,255);
+            row.Add(option);
+            var label=Text(model+"   "+title,23);
+            label.style.unityFontStyleAndWeight=FontStyle.Bold;
+            option.Add(label);
+            var spec=Text(detail,16);
+            spec.style.minHeight=68;
+            spec.style.color=(Color)new Color32(201,216,230,255);
+            option.Add(spec);
+            var income=Text(rate,20);
+            income.style.color=(Color)new Color32(142,223,196,255);
+            option.Add(income);
+            var remaining=Text(balance,16);
+            remaining.style.marginBottom=12;
+            option.Add(remaining);
+            AddButton(option,id,caption,callback,available);
+        }
+
+        public void Action(string id, string text, Action callback, bool available = true) =>
+            AddButton(menu,id,text,callback,available);
+
+        static void AddButton(VisualElement parent,string id,string text,Action callback,bool available)
         {
             var b = new Button(callback) { text = text, name = id };
             b.style.height = 48;
             b.style.marginTop = 7;
             b.style.fontSize = 19;
             b.style.color = Color.white;
-            bool primary=id=="new" || id=="order" || id=="resume" || id=="confirm";
+            bool primary=id=="new" || id=="order" || id=="upgrade" || id=="resume" || id=="confirm";
             Color normal=primary && available ? Hot : (Color)new Color32(42,46,56,255);
             if (primary && available)
             {
@@ -145,7 +186,13 @@ namespace Club
             b.RegisterCallback<PointerEnterEvent>(_ => b.style.backgroundColor = primary ? (Color)new Color32(255,148,98,255) : (Color)new Color32(68,75,92,255));
             b.RegisterCallback<PointerLeaveEvent>(_ => b.style.backgroundColor = normal);
             b.SetEnabled(available);
-            menu.Add(b);
+            if (!available)
+            {
+                b.style.color=(Color)new Color32(185,195,208,255);
+                b.style.backgroundColor=(Color)new Color32(42,51,61,255);
+                b.style.opacity=1;
+            }
+            parent.Add(b);
         }
 
         public void Status(string balance, string task, string hint)

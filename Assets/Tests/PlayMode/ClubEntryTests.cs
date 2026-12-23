@@ -284,6 +284,62 @@ namespace Club.Tests
         }
 
         [UnityTest]
+        public IEnumerator SecondStationWhileServing()
+        {
+            yield return SceneManager.LoadSceneAsync("Club");
+            yield return null;
+            var camera=Camera.main;
+            var game=camera.GetComponent<ClubGame>();
+            var root=game.GetComponent<UIDocument>().rootVisualElement;
+            game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
+                "club-pair-"+System.Guid.NewGuid().ToString("N")+".xml");
+            try
+            {
+                var state=ClubState.NewGame();
+                Assert.IsTrue(state.Order() && state.Receive() && state.Unpack());
+                Assert.IsTrue(state.Place(new Station(3,2,0)) && state.TryCheckIn(0) && state.Seat(0));
+                SaveSlot.Store(game.slot,state);
+                game.Pause();
+                Press(root,"language");
+                Press(root,"load");
+                game.Act(0,true,false);
+                StringAssert.Contains("Upgrade",root.Q<Button>("upgrade").text);
+                yield return Capture("ChoiceEN");
+                Press(root,"order");
+                Assert.AreEqual(1100,game.Current.money);
+                game.Act(3.1f,false,false);
+                Aim(camera,new Vector3(-1.15f,.03f,1),GameObject.Find("Delivery").transform.position);
+                game.Act(0,true,false);
+                Aim(camera,new Vector3(2.5f,.03f,-1.45f),new Vector3(2.5f,0,.5f));
+                game.Act(0,false,true);
+                Assert.AreEqual(2,game.Current.stations.Count);
+                var flow=Object.FindAnyObjectByType<VisitorFlow>();
+                flow.enabled=false;
+                for(int i=0;i<185;i++) flow.Tick(.05f);
+                Assert.AreEqual(2,game.Current.visits.Count);
+                Assert.AreEqual(2,game.Current.paidVisits);
+                Assert.AreEqual(1200,game.Current.money);
+                Assert.IsTrue(game.Current.IsBusy(0) && game.Current.IsBusy(1));
+                Assert.IsTrue(game.Current.visits.TrueForAll(v=>v.stage==VisitStage.Driving));
+                game.Pause();
+                Press(root,"save");
+                Press(root,"load");
+                flow.enabled=false;
+                Assert.AreEqual(2,game.Current.visits.Count);
+                Assert.AreEqual(1200,game.Current.money);
+                game.enabled=false;
+                Aim(camera,new Vector3(-.81f,.03f,-1.68f),new Vector3(1.57f,.88f,.49f));
+                game.Act(0,false,false);
+                yield return Capture("Pair");
+            }
+            finally
+            {
+                System.IO.File.Delete(game.slot);
+                System.IO.File.Delete(game.slot+".bak");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator UpgradeFromCatalogueBetweenSessions()
         {
             yield return SceneManager.LoadSceneAsync("Club");
@@ -313,6 +369,7 @@ namespace Club.Tests
                 Assert.AreEqual(1300,game.Current.money);
                 Assert.AreEqual(Equipment.Pending,game.Current.stations[0].equipment);
                 Assert.AreEqual(100,game.Current.Rate(0));
+                yield return Capture("Pending");
                 Press(root,"back");
                 game.Pause();
                 Press(root,"save");
