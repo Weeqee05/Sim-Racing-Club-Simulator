@@ -61,16 +61,12 @@ namespace Club
             StudioReflections();
             display=new GameObject("Showroom | title only");
             display.transform.SetParent(root,false);
-            for (int i=0;i<2;i++)
-            {
-                var demo=Rig(false);
-                demos[i]=Monitor(demo.transform);
-                if (i==0) prototype=demo.transform;
-                demo.GetComponent<BoxCollider>().enabled=false;
-                demo.transform.SetParent(display.transform,false);
-                demo.transform.localPosition=new Vector3(.7f+i*1.99f,0,.62f);
-                demo.transform.localRotation=Quaternion.Euler(0,-6,0);
-            }
+            var demo=Rig(false);
+            prototype=demo.transform;
+            demo.GetComponent<BoxCollider>().enabled=false;
+            prototype.SetParent(display.transform,false);
+            prototype.localPosition=new Vector3(.7f,0,.62f);
+            prototype.localRotation=Quaternion.Euler(0,-6,0);
             presenter=Customer(prototype.position,0).GetComponent<DriverPose>();
             presenter.name="Showroom driver";
             presenter.transform.SetParent(display.transform,true);
@@ -101,8 +97,6 @@ namespace Club
 
         Transform prototype;
         readonly DriverPose presenter;
-        readonly Renderer[] demos=new Renderer[2];
-        readonly MaterialPropertyBlock screenData=new MaterialPropertyBlock();
 
         internal static Renderer Monitor(Transform mount) =>
             mount.Find("Chassis Dusk").GetComponent<Renderer>();
@@ -110,11 +104,6 @@ namespace Club
         public void AnimateShowroom(float t)
         {
             presenter.Drive(prototype,t);
-            for (int i=1;i<demos.Length;i++)
-            {
-                screenData.SetFloat("_Travel",t+i*3.1f);
-                demos[i].SetPropertyBlock(screenData);
-            }
         }
 
         GameObject Rig(bool ghost)

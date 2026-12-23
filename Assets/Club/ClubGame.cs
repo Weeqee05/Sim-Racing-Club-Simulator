@@ -86,7 +86,7 @@ namespace Club
             room.Showcase(title);
             if (title)
             {
-                transform.SetPositionAndRotation(new Vector3(-1.04f,1.34f,-.52f),Quaternion.Euler(9,38.5f,0));
+                transform.SetPositionAndRotation(new Vector3(-1.18f,1.37f,-.56f),Quaternion.Euler(10,40,0));
                 GetComponent<Camera>().fieldOfView = 51;
             }
             page = next;

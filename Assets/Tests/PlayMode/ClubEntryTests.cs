@@ -134,7 +134,7 @@ namespace Club.Tests
                     camera.fieldOfView=54;
                     Aim(camera,new Vector3(-.72f,-.39f,1.27f),new Vector3(1,.796f,.452f));
                     yield return Capture("Club");
-                    Aim(camera,new Vector3(-.48f,-.43f,-.478f),new Vector3(1.06f,.958f,.504f));
+                    Aim(camera,new Vector3(-.83f,-.37f,-.636f),new Vector3(1.08f,.869f,.478f));
                     yield return Capture("Apex");
                     camera.fieldOfView=originalFov;
                     var mount=pose.wheel.parent;
@@ -230,6 +230,10 @@ namespace Club.Tests
                 Assert.That(baked.bounds.size.y,Is.InRange(.9f,1.85f));
                 Object.Destroy(baked);
                 Assert.Less(rig.GetComponentsInChildren<MeshRenderer>().Length,48);
+                var panel=ClubRoom.Monitor(rig).GetComponent<MeshFilter>().sharedMesh.bounds;
+                Assert.That(panel.size.x,Is.InRange(.93f,1f));
+                Assert.That(panel.size.z,Is.InRange(.105f,.13f),"Ultrawide curvature");
+                Assert.IsNotNull(rig.Find("Chassis 667283"));
                 var monitor=ClubRoom.Monitor(rig);
                 Assert.AreEqual("Club/Pass at dusk",monitor.sharedMaterial.shader.name);
                 var frame=new MaterialPropertyBlock();

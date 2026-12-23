@@ -40,7 +40,13 @@ namespace Club
             }
             if (hex==Tile) Surface(material,"brushed_concrete_03","C2D0FB",new Vector2(.84f,.84f),.38f);
             if (hex==Wall) Surface(material,"brushed_concrete_03","7D8BAB",new Vector2(2.4f,1.5f),.44f);
-            if (hex==Frame) Surface(material,"metal_plate_02","D8EBFF",new Vector2(.45f,.78f),.09f);
+            if (hex==Frame) Surface(material,"metal_plate_02","627180",new Vector2(.18f,.28f),.09f,false);
+            if (hex==Anodized)
+            {
+                Surface(material,"metal_plate_02","D0E3FF",new Vector2(1.4f,1.4f),.13f);
+                material.SetFloat("_Metallic",.67f);
+                material.SetFloat("_Smoothness",.53f);
+            }
             if (hex==Suede) Surface(material,"scuba_suede","9A8495",new Vector2(1.2f,.88f),.65f);
             if (hex==Oak) Surface(material,"wood_table_001","F6D5BA",new Vector2(.09f,1),.52f);
             if (hex==Leather || hex=="9E6147" || hex=="B06D51")
@@ -340,23 +346,15 @@ namespace Club
             for (int side=-1;side<=1;side+=2)
             {
                 float x=.305f*side;
-                Detail(t,"Extrusion",x,.115f,0,.079f,.12f,1.81f,Frame,.008f);
-                for (int i=-1;i<=1;i++)
-                    Detail(t,"T slot",x+side*.04f,.115f+i*.036f,0,.004f,.011f,1.79f,Rubber);
+                Rails(t,x,side);
                 foreach (float z in new[]{-.78f,.78f})
                     Round(t,"Foot",x,.04f,z,.095f,.04f,Rubber,0);
-                Detail(t,"Deck post",x,.505f,.28f,.068f,.77f,.094f,Frame,.009f,-9);
                 Detail(t,"Side bracket",x+side*.044f,.23f,.32f,.02f,.25f,.15f,Alloy,.008f);
-                foreach (float z in new[]{.28f,.36f})
-                    Round(t,"Bolt",x+side*.056f,.15f,z,.033f,.01f,Rubber,0,90);
                 Detail(t,"Seat slider",side*.194f,.225f,-.47f,.05f,.072f,.58f,Alloy,.01f);
                 Detail(t,"Rail cap",x,.115f,-.913f,.081f,.122f,.022f,Rubber,.006f);
                 Detail(t,"Rail badge",x,.115f,-.925f,.048f,.012f,.003f,Trim);
-                Detail(t,"Deck stripe",x+side*.035f,.525f,.277f,.003f,.47f,.018f,Rubber,0,-9);
                 foreach (float z in new[]{-.78f,-.26f,.75f})
                     Round(t,"Locking nut",x,.181f,z,.029f,.017f,Alloy,0);
-                Detail(t,"Profile cap",x,.897f,.22f,.073f,.021f,.103f,Rubber,.008f,-9);
-                Detail(t,"Deck insert",x,.518f,.228f,.016f,.699f,.013f,Rubber,0,-9);
             }
             foreach (float z in new[]{-.78f,-.26f,.75f})
                 Detail(t,"Brace",0,.131f,z,.54f,.08f,.08f,Frame,.008f);
@@ -372,16 +370,9 @@ namespace Club
                     Detail(t,"Tread",i*.15f,.423f+.033f*j,.661f-.011f*j,.075f,.012f,.009f,Rubber,0,-19);
             }
             Detail(t,"Steering deck",0,.81f,.236f,.631f,.055f,.201f,Frame,.013f);
-            Detail(t,"Motor",0,.904f,.215f,.226f,.15f,.303f,Shell,.031f);
-            Round(t,"Drive shaft",0,.912f,.061f,.135f,.036f,Rubber);
-            Round(t,"Clamp",0,.912f,.027f,.106f,.018f,Trim);
-            for (int k=0;k<11;k++)
-                Detail(t,"Rev light",(k-5)*.013f,.988f,.076f,.009f,.006f,.009f,k<5?Ice:k<8?Warm:Accent);
-            for (int i=0;i<6;i++)
-                Detail(t,"Cooling fin",0,.915f,.109f+.036f*i,.236f,.159f,.016f,Frame,.006f);
-            Round(t,"Quick release",0,.912f,.013f,.09f,.15f,Alloy);
+            Motor(t);
             Wheel(t);
-            Cord(t,"USB harness",Rubber,.009f,new(.097f,.912f,.373f),new(.193f,.863f,.426f),
+            Cord(t,"USB harness",Rubber,.009f,new(.082f,.913f,.381f),new(.193f,.863f,.426f),
                 new(.217f,.709f,.48f),new(.224f,.684f,.634f),new(.271f,.661f,.918f));
             Cord(t,"DisplayPort",Rubber,.008f,new(0,1.166f,.545f),new(.066f,1.028f,.638f),
                 new(.078f,.806f,.692f),new(.149f,.654f,.85f),new(.263f,.603f,.93f));
@@ -526,7 +517,7 @@ namespace Club
             Spot("Rim",new Vector3(3.53f,2.756f,1.67f),new Vector3(1.66f,.635f,-.22f),"759DFF",24,93,true);
             Spot("Wall wash",new Vector3(1.77f,2.76f,1.631f),new Vector3(1.77f,1.475f,2.48f),"719BFF",6,125,false);
             Spot("Screen fill",new Vector3(1.02f,1.96f,2.26f),new Vector3(1.06f,.94f,-.116f),"7EDAFF",5.3f,82,false);
-            Spot("Side cove",new Vector3(3.12f,2.73f,.35f),new Vector3(4,.91f,.49f),"577EFF",7.6f,91,false);
+            Spot("Side cove",new Vector3(3.12f,2.53f,.35f),new Vector3(4,.91f,.49f),"577EFF",7.6f,91,false);
             Spot("Lounge",new Vector3(2.11f,2.68f,-1.59f),new Vector3(2.47f,.22f,-2.2f),"FFB982",10,106,false);
         }
 
