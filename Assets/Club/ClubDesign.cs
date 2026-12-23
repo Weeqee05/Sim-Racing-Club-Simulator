@@ -192,9 +192,9 @@ namespace Club
         }
 
         // Original graphics for the ultrawide displays and the reception terminal.
-        Material Panel(bool desk)
+        Material RacePanel()
         {
-            string key=desk ? "Terminal" : "Dusk";
+            const string key="Dusk";
             if (palette.TryGetValue(key,out var ready)) return ready;
             var tex=new Texture2D(512,256,TextureFormat.RGBA32,true);
             var pixels=new Color32[512*256];
@@ -237,106 +237,67 @@ namespace Club
                     x+=unit*5;
                 }
             }
-            if (desk)
+            // Sunset above a mountain pass. Project track markings and rails by inverse depth.
+            for(int i=0;i<512;i++)
             {
-                Rect(0,0,512,256,ink);
-                Rect(0,212,512,44,slate);
-                for(int i=0;i<3;i++)
-                for(int j=0;j<21;j++) Rect(19+i*11+j/3,223+j,7,1,i==2?glow:white);
-                Label(68,225,"SIM CLUB",4,white);
-                Rect(407,230,7,7,cyan);
-                Label(428,229,"ONLINE",2,cyan);
-                Rect(18,24,141,169,slate*.65f);
-                Rect(18,155,141,38,sky);
-                Rect(18,155,5,38,glow);
-                Label(37,167,"CATALOG",3,white);
-                Label(37,127,"ORDERS",2,cyan);
-                Label(37,92,"RIGS",2,cyan);
-                Label(37,57,"STORAGE",2,cyan);
-                Rect(174,24,318,169,slate);
-                for (int y=25;y<193;y++)
-                for (int x=175;x<492;x++)
+                float x=i/512f;
+                float ridge=.52f+.21f*Mathf.PerlinNoise(x*8,17)+.055f*Mathf.PerlinNoise(x*38,31);
+                float ridge2=.48f+.15f*Mathf.PerlinNoise(x*13,23)+.043f*Mathf.PerlinNoise(x*52,6);
+                float pine=.461f+Mathf.Abs(x-.5f)*(.24f+.14f*Mathf.PerlinNoise(x*17,34)
+                    +.16f*Mathf.Abs(Mathf.Sin(i*1.74f)));
+                float dx=(x-.667f)*2.32f;
+                for(int j=0;j<256;j++)
                 {
-                    float dx=x-253,dy=y-110;
-                    float r=Mathf.Sqrt(dx*dx+dy*dy);
-                    if (r<70) Pixel(x,y,ink);
-                    if ((r>47 && r<55) || (r<50 && (Mathf.Abs(dy+Mathf.Abs(dx)*.21f)<4
-                        || (dy<0 && Mathf.Abs(dx)<5)))) Pixel(x,y,dy>44 && Mathf.Abs(dx)<4 ? glow : white);
-                    if (r<18) Pixel(x,y,slate);
-                    if (r<8) Pixel(x,y,glow);
-                }
-                Label(339,154,"SERIES 01",2,cyan);
-                Label(339,108,"GT KIT",5,white);
-                Rect(339,53,127,32,glow);
-                Label(361,63,"OPEN /",3,ink);
-            }
-            else
-            {
-                // Sunset above a mountain pass. Project track markings and rails by inverse depth.
-                for(int i=0;i<512;i++)
-                {
-                    float x=i/512f;
-                    float ridge=.52f+.21f*Mathf.PerlinNoise(x*8,17)+.055f*Mathf.PerlinNoise(x*38,31);
-                    float ridge2=.48f+.15f*Mathf.PerlinNoise(x*13,23)+.043f*Mathf.PerlinNoise(x*52,6);
-                    float pine=.461f+Mathf.Abs(x-.5f)*(.24f+.14f*Mathf.PerlinNoise(x*17,34)
-                        +.16f*Mathf.Abs(Mathf.Sin(i*1.74f)));
-                    float dx=(x-.667f)*2.32f;
-                    for(int j=0;j<256;j++)
+                    float y=j/256f;
+                    float d=.452f-y;
+                    float noise=Mathf.Repeat(i*.7167f+j*.329f+i*j*.0034f,1);
+                    float sun=dx*dx+(y-.696f)*(y-.696f);
+                    float bloom=.015f/(.016f+sun);
+                    var col=Color.Lerp(glow,sky,(y-.545f)*2.2f);
+                    if(y>.62f && Mathf.PerlinNoise(x*7,y*55)>.64f) col=Color.Lerp(col,haze,.28f);
+                    if (sun<.0043f) col=white;
+                    if (y<ridge) col=Color.Lerp(rock,haze,.22f);
+                    if (y<ridge2) col=Color.Lerp(slate,rock,.4f);
+                    if (y<pine) col=ink*(1+noise*.35f);
+                    if (d>0)
                     {
-                        float y=j/256f;
-                        float d=.452f-y;
-                        float noise=Mathf.Repeat(i*.7167f+j*.329f+i*j*.0034f,1);
-                        float sun=dx*dx+(y-.696f)*(y-.696f);
-                        float bloom=.015f/(.016f+sun);
-                        var col=Color.Lerp(glow,sky,(y-.545f)*2.2f);
-                        if(y>.62f && Mathf.PerlinNoise(x*7,y*55)>.64f) col=Color.Lerp(col,haze,.28f);
-                        if (sun<.0043f) col=white;
-                        if (y<ridge) col=Color.Lerp(rock,haze,.22f);
-                        if (y<ridge2) col=Color.Lerp(slate,rock,.4f);
-                        if (y<pine) col=ink*(1+noise*.35f);
-                        if (d>0)
-                        {
-                            float bend=.21f*Mathf.Exp(-d*15)*Mathf.Sin(2.8f+d*41);
-                            float lane=Mathf.Abs(x-.5f-bend)/d;
-                            float stripe=Mathf.Repeat(2.6f/(d+.001f),1);
-                            col=lane<.94f ? asphalt*(.92f+noise*.15f) : moss*(.77f+.3f*noise);
-                            if (lane>.49f && lane<.67f) col*=.87f;
-                            if (lane>.88f && lane<.904f) col=white;
-                            if (lane>.94f && lane<1.092f) col=stripe<.5f ? glow : white;
-                            if (lane>1.42f) col=stripe<.45f ? rock : slate;
-                            if (lane>1.52f) col=ink;
-                            if (lane>1.57f) col=rock;
-                            if (lane>1.61f) col=ink;
-                            if (lane>1.88f) col=slate;
-                            col=Color.Lerp(col,haze,.33f*Mathf.Exp(-d*22));
-                        }
-                        Pixel(i,j,Color.Lerp(col,haze,bloom*.52f));
+                        float bend=.21f*Mathf.Exp(-d*15)*Mathf.Sin(2.8f+d*41);
+                        float lane=Mathf.Abs(x-.5f-bend)/d;
+                        float stripe=Mathf.Repeat(2.6f/(d+.001f),1);
+                        col=lane<.94f ? asphalt*(.92f+noise*.15f) : moss*(.77f+.3f*noise);
+                        if (lane>.49f && lane<.67f) col*=.87f;
+                        if (lane>.88f && lane<.904f) col=white;
+                        if (lane>.94f && lane<1.092f) col=stripe<.5f ? glow : white;
+                        if (lane>1.42f) col=stripe<.45f ? rock : slate;
+                        if (lane>1.52f) col=ink;
+                        if (lane>1.57f) col=rock;
+                        if (lane>1.61f) col=ink;
+                        if (lane>1.88f) col=slate;
+                        col=Color.Lerp(col,haze,.33f*Mathf.Exp(-d*22));
                     }
+                    Pixel(i,j,Color.Lerp(col,haze,bloom*.52f));
                 }
-                Rect(12,217,98,26,ink);
-                Label(22,225,"LAP 2/3",2,white);
-                Rect(12,215,51,2,glow);
-                Rect(358,10,143,42,ink);
-                Rect(366,16,30,29,glow);
-                Label(373,20,"4",4,ink);
-                Label(405,20,"146",4,white);
-                Label(467,20,"KM",2,cyan);
-                for (int i=0;i<16;i++) Rect(358+i*9,53,7,5,i<9?cyan:i<12?glow:slate);
             }
+            Rect(12,217,98,26,ink);
+            Label(22,225,"LAP 2/3",2,white);
+            Rect(12,215,51,2,glow);
+            Rect(358,10,143,42,ink);
+            Rect(366,16,30,29,glow);
+            Label(373,20,"4",4,ink);
+            Label(405,20,"146",4,white);
+            Label(467,20,"KM",2,cyan);
+            for (int i=0;i<16;i++) Rect(358+i*9,53,7,5,i<9?cyan:i<12?glow:slate);
             tex.SetPixels32(pixels);
             tex.Apply(true,true);
             maps.Add(tex);
-            if (!desk)
+            var replay=Resources.Load<Shader>("ClubPass");
+            if (replay && replay.isSupported)
             {
-                var replay=Resources.Load<Shader>("ClubPass");
-                if (replay && replay.isSupported)
-                {
-                    var monitor=new Material(replay) {name=key};
-                    monitor.SetTexture("_Sky",tex);
-                    monitor.SetTexture("_Dawn",Resources.Load<Texture2D>("Surfaces/kiara_1_dawn_2k"));
-                    palette.Add(key,monitor);
-                    return monitor;
-                }
+                var monitor=new Material(replay) {name=key};
+                monitor.SetTexture("_Sky",tex);
+                monitor.SetTexture("_Dawn",Resources.Load<Texture2D>("Surfaces/kiara_1_dawn_2k"));
+                palette.Add(key,monitor);
+                return monitor;
             }
             var panel=new Material(shader) { name=key, color=Color.black };
             panel.SetFloat("_Smoothness",.3f);

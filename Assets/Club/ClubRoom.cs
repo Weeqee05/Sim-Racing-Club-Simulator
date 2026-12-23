@@ -40,8 +40,7 @@ namespace Club
             Box(root, "Stand", -2.7f,1,-.62f, .08f,.28f,.08f, Frame);
             Box(root, "Keyboard", -2.7f,.9f,-.89f, .44f,.035f,.17f, Frame);
             var pc = Box(root, "Admin terminal", -2.7f,1.29f,-.65f, .82f,.49f,.07f, Dark);
-            Detail(root,"Display",-2.7f,1.29f,-.691f,.76f,.425f,.012f,Dark)
-                .GetComponent<Renderer>().sharedMaterial=Panel(true);
+            BuildTerminal();
             actions.Add(pc.GetComponent<Collider>(), computer);
             parcel = Box(root, "Delivery", -2.72f,.58f,1.33f, 1.04f,.86f,.98f, "C08B50");
             Box(parcel.transform,"Tape", 0,.01f,0, .13f,1,1.01f, "ECD6A7", false);
@@ -183,6 +182,7 @@ namespace Club
         public void HidePreview() => preview.SetActive(false);
         public void Dispose()
         {
+            DisposeTerminal();
             foreach (var mat in palette.Values) UnityEngine.Object.Destroy(mat);
             foreach (var mesh in models.Values) UnityEngine.Object.Destroy(mesh);
             foreach (var mesh in forms.Values) UnityEngine.Object.Destroy(mesh);

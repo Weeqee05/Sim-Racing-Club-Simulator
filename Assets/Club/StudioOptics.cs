@@ -137,7 +137,7 @@ namespace Club
         void Ultrawide(Transform rig)
         {
             Part(rig,"Bezel",DisplayMesh(false),Rubber);
-            Part(rig,"Panel",DisplayMesh(true),Dark).GetComponent<Renderer>().sharedMaterial=Panel(false);
+            Part(rig,"Panel",DisplayMesh(true),Dark).GetComponent<Renderer>().sharedMaterial=RacePanel();
             Detail(rig,"VESA",0,1.217f,.543f,.205f,.199f,.066f,Shell,.019f);
             Detail(rig,"Adjustment",0,1.217f,.589f,.132f,.135f,.045f,Frame,.009f);
             for(int side=-1;side<=1;side+=2)

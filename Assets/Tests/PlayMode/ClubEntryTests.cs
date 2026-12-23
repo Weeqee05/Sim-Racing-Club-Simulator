@@ -315,7 +315,82 @@ namespace Club.Tests
                 Assert.IsNotNull(finish.GetTexture("_BaseMap"),part);
                 Assert.IsNotNull(finish.GetTexture("_BumpMap"),part);
             }
+            var game=camera.GetComponent<ClubGame>();
+            var doc=GameObject.Find("Reception screen").GetComponent<UIDocument>();
+            var texture=doc.panelSettings.targetTexture;
+            Assert.IsTrue(texture.IsCreated());
+            Assert.AreEqual(new Vector2Int(1280,720),new Vector2Int(texture.width,texture.height));
+            Assert.IsTrue(texture.useMipMap);
+            var glass=GameObject.Find("Hall Terminal");
+            Assert.AreSame(texture,glass.GetComponent<Renderer>().sharedMaterial.GetTexture("_EmissionMap"));
+            Assert.AreEqual(4,glass.GetComponent<MeshFilter>().sharedMesh.vertexCount);
+            var action=doc.rootVisualElement.Q<Label>("desk-action");
+            StringAssert.Contains("Открыть",action.text);
             yield return Capture("Desk");
+            game.Act(0,true,false);
+            StringAssert.Contains("Купить",root.Q<Button>("order").text);
+            yield return Capture("Shop");
+            Press(root,"back");
+            Assert.AreEqual(ClubState.Budget,game.Current.money);
+            game.Pause();
+            Press(root,"language");
+            Press(root,"resume");
+            StringAssert.Contains("Open",action.text);
+            yield return Capture("DeskEN");
+            game.Act(0,true,false);
+            StringAssert.Contains("Buy",root.Q<Button>("order").text);
+            yield return Capture("ShopEN");
+            Press(root,"back");
+            Assert.AreEqual(Delivery.None,game.Current.delivery);
+            game.Pause();
+            Press(root,"language");
+            Press(root,"resume");
+            StringAssert.Contains("Открыть",action.text);
+            if (System.IO.File.Exists("Logs/ClubShots.request"))
+            {
+                game.enabled=false;
+                var motor=camera.GetComponentInParent<CharacterController>();
+                Assert.AreEqual(1,Object.FindObjectsByType<CharacterController>().Length);
+                Aim(camera,new Vector3(-1.17f,.02f,-2.03f),hit.collider.transform.position);
+                game.Act(0,false,false);
+                yield return Capture("Entrance");
+                float darkest=1, brightest=0;
+                // Sample a flat patch of the action strip as it crosses subpixels.
+                // Isolate flicker from the expected perspective change of glyphs.
+                var sample=new Texture2D(5,5,TextureFormat.RGB24,false);
+                try
+                {
+                    for (int i=0;i<90;i++)
+                    {
+                        motor.Move(Vector3.left*.024f);
+                        camera.transform.LookAt(hit.collider.transform.position);
+                        Physics.Raycast(camera.transform.position,camera.transform.forward,out var focus,2.4f);
+                        Assert.AreSame(hit.collider,focus.collider,
+                            $"step {i} from {camera.transform.position} to {hit.collider.transform.position}, hit {focus.point}");
+                        game.Act(0,false,false);
+                        yield return null;
+                        if (i%3==0 && !Application.isBatchMode)
+                        {
+                            yield return new WaitForEndOfFrame();
+                            var p=camera.WorldToScreenPoint(new Vector3(-2.7f+.38f*(95/640f-1),1.29f-.38f*(600-360)/640f,-.687f));
+                            sample.ReadPixels(new Rect(Mathf.Round(p.x)-2,Mathf.Round(p.y)-2,5,5),0,0,false);
+                            float mean=0;
+                            foreach(var pixel in sample.GetPixels32()) mean+=pixel.r/(255f*25);
+                            darkest=Mathf.Min(darkest,mean);
+                            brightest=Mathf.Max(brightest,mean);
+                        }
+                        if (i==24 || i==65 || i==89)
+                            yield return Capture("Walk"+i);
+                    }
+                }
+                finally { Object.Destroy(sample); }
+                if (!Application.isBatchMode)
+                {
+                    Debug.Log($"Club walk 90 frames, action strip red channel {darkest:F3} to {brightest:F3}");
+                    Assert.Greater(darkest,.55f);
+                }
+                game.enabled=true;
+            }
         }
     }
 }

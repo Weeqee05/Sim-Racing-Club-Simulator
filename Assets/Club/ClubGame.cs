@@ -42,6 +42,9 @@ namespace Club
                 new Target("Каталог", "Catalogue", () => Navigate(Page.Shop)),
                 new Target("Распаковать", "Unpack", Unpack));
             body = new GameObject("Manager").AddComponent<CharacterController>();
+            // The view ray must never land on the controller while it is moving.
+            // Placement overlap still checks Physics.AllLayers, including this body.
+            body.gameObject.layer = LayerMask.NameToLayer("Ignore Raycast");
             body.radius = .28f;
             body.height = 1.78f;
             body.center = Vector3.up * .9f;
@@ -83,6 +86,7 @@ namespace Club
         void Navigate(Page next)
         {
             bool title = next == Page.Title || next == Page.Confirm;
+            room.LocalizeDesk(english);
             room.Showcase(title);
             if (title)
             {
