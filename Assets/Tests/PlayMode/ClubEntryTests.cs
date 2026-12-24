@@ -250,6 +250,11 @@ namespace Club.Tests
                 Assert.That(baked.bounds.size.y,Is.InRange(.9f,1.85f));
                 Object.Destroy(baked);
                 Assert.Less(rig.GetComponentsInChildren<MeshRenderer>().Length,48);
+                var contact=rig.Find("Station contacts").GetComponent<MeshRenderer>();
+                Assert.AreEqual("Club/Contact",contact.sharedMaterial.shader.name);
+                Assert.IsTrue(contact.sharedMaterial.shader.isSupported);
+                Assert.IsFalse(contact.TryGetComponent<Collider>(out _));
+                Assert.IsNotNull(GameObject.Find("Room contacts"));
                 Assert.IsNotNull(ClubRoom.Monitor(rig).sharedMaterial.GetTexture("_Dawn"));
                 var traffic=ClubRoom.Monitor(rig).sharedMaterial.GetTexture("_Traffic") as Texture2D;
                 Assert.IsNotNull(traffic);

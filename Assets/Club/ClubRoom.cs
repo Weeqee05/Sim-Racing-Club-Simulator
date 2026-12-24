@@ -63,6 +63,7 @@ namespace Club
             footprint.gameObject.SetActive(false);
             preview.SetActive(false);
             FinishRoom();
+            FloorContacts();
             StudioReflections();
             display=new GameObject("Showroom | title only");
             display.transform.SetParent(root,false);
@@ -151,6 +152,7 @@ namespace Club
             else
             {
                 BuildRig(t);
+                RigContacts(t);
                 prototype=t;
             }
             Equip(t,direct);
@@ -181,6 +183,7 @@ namespace Club
                 {
                     worksite=Group(root,"Worksite",Vector3.zero).gameObject;
                     BuildRig(worksite.transform,visibleStage);
+                    RigContacts(worksite.transform);
                     var shape=worksite.AddComponent<BoxCollider>();
                     shape.center=new Vector3(0,.63f,0);
                     shape.size=new Vector3(1,1.26f,2);

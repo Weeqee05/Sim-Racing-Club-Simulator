@@ -22,17 +22,34 @@ namespace Club
             Loft(t,"Contoured cushion",Suede,.63f,S(.352f,.375f,.451f,-.402f),
                 S(.383f,.443f,.519f,-.397f),S(.424f,.446f,.504f,-.394f),
                 S(.443f,.407f,.432f,-.384f),S(.449f,.33f,.29f,-.377f));
-            for (int j=0;j<4;j++)
-                Detail(t,"Quilt",0,.448f,-.421f+j*.068f,.345f,.028f,.067f,Suede,.013f,3);
+            for (int j=0;j<5;j++)
+                Detail(t,"Seat pleat",0,.448f,-.493f+j*.067f,.345f,.031f,.066f,SeatWeave,.014f,3);
             Loft(t,"Lumbar pad",SeatWeave,.69f,S(.423f,.364f,.121f,-.548f),S(.526f,.422f,.182f,-.554f,.068f),
                 S(.615f,.387f,.151f,-.568f,.057f),S(.771f,.35f,.147f,-.597f,.05f),
                 S(.879f,.346f,.15f,-.629f,.045f),S(.946f,.323f,.147f,-.637f,.036f),
                 S(1.014f,.269f,.118f,-.679f,.032f));
+            // Raised centre panels follow the lumbar rake. Recessed breaks let the foam flex.
+            for(int j=0;j<5;j++)
+            {
+                float y=.607f+.073f*j;
+                Detail(t,"Lumbar pleat",0,y,-.491f-.185f*(y-.607f),
+                    .21f-.009f*j,.072f,.034f,SeatWeave,.016f,-10);
+            }
             Loft(t,"Neck roll",Suede,.78f,S(1.109f,.187f,.088f,-.721f),
                 S(1.158f,.294f,.141f,-.726f,.052f),S(1.24f,.32f,.158f,-.734f,.041f),
                 S(1.297f,.287f,.13f,-.75f,.034f),S(1.314f,.18f,.098f,-.765f));
+            // Inlaid woven headrest, embroidered club mark, charcoal seam and return.
+            Loft(t,"Headrest insert",SeatWeave,.7f,S(1.14f,.112f,.034f,-.664f),
+                S(1.16f,.187f,.045f,-.664f),S(1.231f,.201f,.049f,-.671f),
+                S(1.273f,.16f,.042f,-.693f),S(1.284f,.089f,.027f,-.702f));
+            for(int stripe=-1;stripe<=1;stripe++)
+                Detail(t,"Embroidery",.024f*stripe,1.207f,-.642f,.016f,.043f,.004f,
+                    stripe==-1 ? Webbing : Stitch,.001f,-7,18);
             for (int i=-1;i<=1;i+=2)
             {
+                Cord(t,"Neck seam "+i,Leather,.0026f,new(i*.037f,1.145f,-.648f),
+                    new(i*.089f,1.166f,-.653f),new(i*.100f,1.226f,-.66f),
+                    new(i*.078f,1.269f,-.684f),new(i*.042f,1.282f,-.693f));
                 Loft(t,"Hip wing",Suede,.81f,S(.326f,.086f,.483f,-.423f),
                     S(.379f,.115f,.601f,-.408f),S(.437f,.112f,.59f,-.401f),
                     S(.485f,.098f,.539f,-.404f),S(.53f,.071f,.372f,-.423f),
@@ -58,7 +75,18 @@ namespace Club
                 Detail(t,"Bracket",i*.267f,.295f,-.461f,.024f,.173f,.397f,Frame,.01f);
                 foreach(float z in new[]{-.573f,-.34f})
                     Round(t,"Seat bolt",i*.283f,.313f,z,.032f,.012f,Alloy,0,90);
-                Detail(t,"Webbing",i*.116f,.733f,-.503f,.052f,.552f,.014f,Webbing,.006f,-14);
+                // Wrap the upper strap over the shoulder guide and down to its lap adjuster.
+                Detail(t,"Front eyelet",i*.111f,1.051f,-.669f,.104f,.065f,.032f,Frame,.015f,-14);
+                Detail(t,"Belt aperture",i*.111f,1.051f,-.65f,.087f,.043f,.014f,Rubber,.006f,-14);
+                Detail(t,"Shoulder loop",i*.111f,1.009f,-.592f,.052f,.16f,.013f,Webbing,.006f,-44);
+                Detail(t,"Webbing",i*.116f,.73f,-.49f,.052f,.49f,.014f,Webbing,.006f,-12);
+                Detail(t,"Shoulder pad",i*.116f,.839f,-.5f,.07f,.168f,.023f,Leather,.01f,-12);
+                Detail(t,"Strap trim",i*.116f,.837f,-.486f,.046f,.011f,.004f,Webbing,.001f,-12);
+                Detail(t,"Adjuster",i*.116f,.626f,-.459f,.066f,.056f,.015f,Frame,.006f,-12);
+                Detail(t,"Adjuster bar",i*.116f,.625f,-.45f,.052f,.011f,.006f,Alloy,.002f,-12);
+                Detail(t,"Lap strap",i*.116f,.498f,-.397f,.052f,.135f,.014f,Webbing,.006f,-73);
+                Detail(t,"Tongue",i*.116f,.48f,-.313f,.045f,.011f,.051f,Alloy,.005f);
+                Detail(t,"Tongue slot",i*.116f,.486f,-.305f,.025f,.003f,.012f,Rubber,.001f);
                 Detail(t,"Harness port",i*.111f,1.051f,-.797f,.106f,.065f,.047f,Frame,.019f,-14);
                 Detail(t,"Harness insert",i*.111f,1.051f,-.82f,.084f,.042f,.022f,Rubber,.01f,-14);
                 Detail(t,"Belt",i*.111f,.78f,-.765f,.051f,.546f,.016f,Webbing,.006f,-13);

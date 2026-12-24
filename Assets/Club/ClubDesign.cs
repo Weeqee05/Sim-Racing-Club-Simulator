@@ -48,10 +48,16 @@ namespace Club
             }
             if (hex==SeatWeave)
             {
-                Surface(material,"denim_fabric","B2B1AC",new Vector2(1.6f,1.2f),.47f);
+                Surface(material,"denim_fabric","E8B09A",new Vector2(2.7f,1.45f),.32f);
                 material.SetFloat("_Smoothness",.09f);
             }
-            if (hex==Suede) Surface(material,"scuba_suede","9A8495",new Vector2(1.2f,.88f),.65f);
+            if (hex==Suede)
+            {
+                // Keep the suede nap, but use an undyed grain map so the dark bolsters
+                // reflect the room lights instead of the turquoise source dye.
+                Surface(material,"scuba_suede","515862",new Vector2(2.7f,1.52f),.56f,false);
+                material.SetTexture("_BaseMap",Resources.Load<Texture2D>("Surfaces/leather_white_diff_1k"));
+            }
             // FitSurface supplies metric coordinates. Scans span 1.05, 1.5 and 2 metres.
             if (hex==Brick) Surface(material,"dark_brick_wall","999899",Vector2.one/1.05f,.48f);
             if (hex==Oak) Surface(material,"wood_table_001","D8DFDB",Vector2.one/1.5f,.24f);
@@ -450,10 +456,10 @@ namespace Club
             Spot("Reception",new Vector3(-2.9f,2.73f,-1.32f),new Vector3(-2.72f,.75f,-.45f),"FFEAD5",6.2f,109,true);
             Spot("Storage",new Vector3(-2.75f,2.76f,1.44f),new Vector3(-2.69f,0,1.36f),"FFF1DF",7,94,false);
             Spot("Key",new Vector3(.05f,2.755f,-1.44f),new Vector3(1.47f,.38f,.15f),"FFE0BF",12.2f,102,true);
-            Spot("Soft side",new Vector3(-.42f,2.58f,1.524f),new Vector3(1.025f,.725f,-.971f),"BDD9FF",6.7f,79,false);
+            Spot("Soft side",new Vector3(-.42f,2.58f,1.524f),new Vector3(1.025f,.725f,-.971f),"DCE5F8",7.5f,92,false);
             Spot("Rim",new Vector3(3.53f,2.756f,1.67f),new Vector3(1.66f,.635f,-.22f),"D3E0F4",11.9f,99,true);
             Spot("Wall wash",new Vector3(1.77f,2.76f,1.631f),new Vector3(1.77f,1.475f,2.48f),"D8E1ED",4.1f,122,false);
-            Spot("Screen fill",new Vector3(1.02f,1.96f,2.26f),new Vector3(1.06f,.94f,-.116f),"A4D3F6",2.2f,76,false);
+            Spot("Screen fill",new Vector3(1.02f,1.96f,2.26f),new Vector3(1.06f,.94f,-.116f),"D1E6FA",3.1f,91,false);
             Spot("Side cove",new Vector3(3.12f,2.53f,.35f),new Vector3(4,.91f,.49f),"B7C8E2",6.1f,104,false);
             Spot("Lounge",new Vector3(2.11f,2.68f,-1.59f),new Vector3(2.47f,.22f,-2.2f),"FFE1C5",9,101,true);
         }

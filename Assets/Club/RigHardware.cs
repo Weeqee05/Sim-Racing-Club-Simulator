@@ -190,6 +190,24 @@ namespace Club
                 Detail(rig,"Louvre",i*.019f,.969f,.248f,.008f,.003f,.092f,Rubber,.001f);
             foreach(int s in new[]{-1,1})
             {
+                // Motor vents, service cover and deck clamps on the starter wheelbase.
+                Round(rig,"Motor surround",s*.141f,.904f,.222f,.097f,.01f,Rubber,0,90);
+                Round(rig,"Motor plate",s*.146f,.904f,.222f,.084f,.005f,Frame,0,90);
+                for(int j=-3;j<=3;j++)
+                {
+                    float length=2*Mathf.Sqrt(.036f*.036f-j*j*.0001f);
+                    Detail(rig,"Motor vent",s*.149f,.904f+j*.01f,.222f,.003f,.005f,length,Rubber,.001f);
+                }
+                Detail(rig,"Deck shoe",s*.158f,.84f,.237f,.057f,.009f,.163f,Dark,.003f);
+                Detail(rig,"Shoe lip",s*.132f,.852f,.237f,.009f,.031f,.163f,Dark,.003f);
+                foreach(float z in new[]{.181f,.293f})
+                {
+                    Round(rig,"Clamp washer",s*.166f,.846f,z,.023f,.004f,Alloy,0);
+                    Round(rig,"Cap screw",s*.166f,.851f,z,.014f,.008f,Frame,0);
+                    Round(rig,"Hex recess",s*.166f,.855f,z,.007f,.002f,Rubber,0);
+                    Round(rig,"Post anchor",s*.255f,.84f,z,.022f,.009f,Alloy,0);
+                    Round(rig,"Drive",s*.255f,.845f,z,.008f,.002f,Rubber,0);
+                }
                 foreach(float y in new[]{.136f,.302f})
                 foreach(float z in new[]{.28f,.36f})
                 {
