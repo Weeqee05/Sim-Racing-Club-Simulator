@@ -128,6 +128,7 @@ namespace Club
             goal=Write(head,"",13,"accent",bold);
             goal.style.letterSpacing=1;
             objective=Write(mission,"",17,"",bold);
+            objective.name="session-lines";
             objective.style.marginTop=2;
             help=Box(hud,"row glass","keys");
             Box(hud,"","reticle");
@@ -434,7 +435,8 @@ namespace Club
             cash.text=balance;
             occupancy.text=capacity;
             objective.text=task;
-            goal.text=task.StartsWith(T("Место ","Rig "),StringComparison.Ordinal)?T("СЕАНС","SESSION"):T("ЗАДАЧА","OBJECTIVE");
+            goal.text=task.StartsWith(T("Место ","Rig "),StringComparison.Ordinal) ?
+                (task.Contains("\n")?T("СЕАНСЫ","SESSIONS"):T("СЕАНС","SESSION")) : T("ЗАДАЧА","OBJECTIVE");
             if (lastHint==hint)return;
             lastHint=hint;
             help.Clear();

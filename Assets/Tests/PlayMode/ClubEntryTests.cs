@@ -685,6 +685,10 @@ namespace Club.Tests
                 game.enabled=false;
                 Aim(Camera.main,new Vector3(-.81f,.03f,-1.68f),new Vector3(1.57f,.88f,.49f));
                 game.Act(0,false,false);
+                var lines=root.Q<Label>("session-lines").text.Split('\n');
+                Assert.AreEqual(2,lines.Length);
+                StringAssert.Contains("D1   ·   $175",lines[0]);
+                StringAssert.Contains("S1   ·   $100",lines[1]);
                 yield return Capture("Mixed");
                 Aim(Camera.main,new Vector3(-2.7f,.03f,-2.05f),new Vector3(-2.7f,1.29f,-.65f));
                 game.Act(0,true,false);

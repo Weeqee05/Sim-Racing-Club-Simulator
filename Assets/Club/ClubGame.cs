@@ -410,11 +410,28 @@ namespace Club
                         T("Закажите ПК и монитор на компьютере","Order the PC and monitor at the desk");
                     if (state.visits.Count > 0)
                     {
-                        var visit = state.visits[0];
-                        string status = visit.stage == VisitStage.Walking ? T("Идёт к месту", "Walking to rig") :
-                            Mathf.CeilToInt(visit.remaining) + T(" с", " s");
-                        return T("Место ", "Rig ") + (visit.station+1) + (state.Rate(visit.station)==ClubState.DirectFee ? "   D1" : "   S1") +
-                            "   ·   $" + state.Rate(visit.station) + T(" за сеанс", " per session") + "   ·   " + status;
+                        // Keep the next two departures visible without reordering the save.
+                        float TimeLeft(int i) => state.visits[i].stage==VisitStage.Walking ?
+                            float.PositiveInfinity : state.visits[i].remaining;
+                        string Line(int i)
+                        {
+                            var visit=state.visits[i];
+                            int rate=state.Rate(visit.station);
+                            string status=visit.stage==VisitStage.Walking ? T("Идёт к месту","Walking to rig") :
+                                Mathf.CeilToInt(visit.remaining)+T(" с"," s");
+                            return T("Место ","Rig ")+(visit.station+1)+(rate==ClubState.DirectFee?"   D1":"   S1")+
+                                "   ·   $"+rate+"   ·   "+status;
+                        }
+                        if(state.visits.Count==1) return Line(0);
+                        int first=0,second=1;
+                        if(TimeLeft(second)<TimeLeft(first)) (first,second)=(second,first);
+                        for(int i=2;i<state.visits.Count;i++)
+                        {
+                            if(TimeLeft(i)<TimeLeft(first)) { second=first; first=i; }
+                            else if(TimeLeft(i)<TimeLeft(second)) second=i;
+                        }
+                        return Line(first)+"\n"+Line(second)+(state.visits.Count>2 ?
+                            T("\nЕщё мест   ","\nOther rigs   ")+(state.visits.Count-2) : "");
                     }
                     return state.stations.Count > 0 ? T("Ждём посетителя", "Waiting for a guest") :
                     T("Закажите первое место", "Order your first rig");
