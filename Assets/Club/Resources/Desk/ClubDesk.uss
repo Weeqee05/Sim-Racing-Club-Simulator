@@ -58,27 +58,28 @@
 #front Button:active { background-color: #cc512a; }
 #front .sub { font-size: 18px; white-space: normal; margin: 10px 0 20px; max-width: 332px; color: #ccd6de; }
 #front .word { letter-spacing: -2px; }
-#computer { width: 1052px; height: 578px; background-color: var(--night); padding: 5px; border-radius: 9px; }
+#computer { width: 1052px; height: 608px; background-color: var(--night); padding: 5px; border-radius: 9px; }
 #bar { height: 64px; padding: 0 24px; }
 #rail { width: 209px; height: 100%; padding: 18px 9px 12px; background-color: #18232d; }
 #rail Button { padding: 0 6px 0 40px; background-color: transparent; font-size: 16px; height: 45px; margin-top: 4px; }
-#rail Button:hover, #rail Button:focus { background-color: #304454; }
+#rail Button:hover { background-color: #273643; border-left-color: transparent; }
+#rail Button:focus { background-color: #273643; border-left-color: #e9eef0; }
 #rail Button:disabled { color: #8596a6; }
 #rail .current { height: 45px; background-color: #30404e; border-left-width: 4px; border-left-color: var(--accent); margin-top: 4px; padding-left: 40px; }
 #rail .danger { color: #ff9d80; height: 64px; white-space: normal; }
 #workspace { flex-grow: 1; height: 100%; background-color: var(--paper); color: #14202a; padding: 14px 18px; }
 #workspace .summary { color: #475965; margin: 0 0 12px; height: 25px; }
-.card { width: 390px; background-color: white; height: 406px; }
+.card { width: 390px; background-color: white; height: 436px; }
 .card .spec { white-space: normal; color: #405261; height: 47px; }
 .card .rate { color: #12694c; }
 .card .status { color: #4b5b68; }
 .card .issue { color: #993e25; }
-.card Button { margin-top: 25px; -unity-text-align: middle-center; }
+.card Button { margin-top: 30px; -unity-text-align: middle-center; }
 .card Button:disabled { background-color: #dbe2e6; color: #56636e; }
-#bill { width: 654px; background-color: var(--night); padding: 24px; }
+#bill { width: 746px; background-color: var(--night); padding: 24px; }
 #bill .total { color: var(--mint); }
-#bill .sub { white-space: normal; color: #c2ced9; margin-bottom: 15px; }
-#bill Button { width: 294px; -unity-text-align: middle-center; }
+#bill .sub { white-space: normal; color: #c2ced9; margin-top: 6px; }
+#bill Button { width: 339px; -unity-text-align: middle-center; }
 .entry { height: 58px; margin-bottom: 3px; padding: 0 16px; background-color: white; }
 .entry .muted { color: #516576; }
 .entry .positive { color: #12694c; }
@@ -96,3 +97,13 @@
 #inspection .explanation { color: #475965; height: 43px; white-space: normal; margin-bottom: 10px; }
 #inspection Button { -unity-text-align: middle-center; }
 #inspection Button:disabled { background-color: #dbe2e6; color: #56636e; }
+.club Button .shortcut {
+    position: absolute; right: 10px; top: 10px; height: 24px; width: 37px;
+    background-color: #e9eef0; color: #162430; border-radius: 3px;
+    -unity-text-align: middle-center;
+}
+#rail #back { background-color: #23333f; }
+#rail #back:hover, #rail #back:focus { background-color: #415564; }
+#checkout-item { margin: 18px 0; padding: 14px; background-color: #1d2c38; }
+#checkout-item #product { width: 224px; height: 112px; background-color: #dee5e8; }
+.card .shipment { color: #204966; background-color: #e4f1f7; padding-left: 8px; }

@@ -15,6 +15,7 @@ namespace Club
         ClubView ui;
         CharacterController body;
         Page page,returnPage;
+        internal Action ConfirmCheckout { get; private set; }
         float tutorialUntil;
         float pitch, yaw, speedY;
         bool english, placing;
@@ -88,6 +89,7 @@ namespace Club
 
         void Navigate(Page next)
         {
+            ConfirmCheckout=null;
             bool title = next == Page.Title || next == Page.Confirm;
             ui.Localize(english);
             room.LocalizeDesk(english,state);
@@ -189,13 +191,20 @@ namespace Club
         void ShopFooter() => ui.ShopFooter(T("Отчёт клуба","Club report"),T("Закрыть","Close"),
             ()=>Navigate(Page.Report),()=>Navigate(Page.Playing));
 
-        void Review(string model,string title,string detail,int price,Action buy)
+        void Review(string model,string title,string detail,int price,Action buy,int shot=0)
         {
             returnPage=page;
             page=Page.Cart;
-            ui.Basket(model,title,detail,price,state.money,
-                ()=>{ if(page==Page.Cart && state.money>=price)buy(); },
-                ()=>Navigate(returnPage));
+            // A second submit can be queued before the old button leaves the panel.
+            // Invalidate that exact checkout before changing funds, including on Esc.
+            void Pay()
+            {
+                if(page!=Page.Cart || ConfirmCheckout!=Pay || state.money<price) return;
+                ConfirmCheckout=null;
+                buy();
+            }
+            ConfirmCheckout=Pay;
+            ui.Basket(model,title,detail,price,state.money,shot,Pay,Escape);
         }
 
         void Report(string funds)
@@ -234,12 +243,19 @@ namespace Club
                 T("Не хватает   $","Short by   $") + (price-state.money);
             string rate=T(" за сеанс"," per session");
             bool ordered=state.delivery != Delivery.None;
+            string shipment=state.delivery switch
+            {
+                Delivery.InTransit=>T("Оплачено   /   Доставка на склад","Paid   /   Delivery to storage"),
+                Delivery.Box=>T("На складе   /   Распакуйте коробку","In storage   /   Unpack the box"),
+                Delivery.Kit=>T("Распаковано   /   Установите в зале","Unpacked   /   Place in the hall"),
+                _=>Balance(ClubState.Price)
+            };
             ui.Offer(options,"S1",T("Новое место","New station"),
                 T("Ременной привод, педали, кресло, ПК и монитор 31,5″. Заберите комплект на складе.",
                   "Belt drive, pedals, seat, PC and 31.5″ screen. Pick up the kit in storage."),
-                "$"+ClubState.Fee+rate,ordered ? Objective() : Balance(ClubState.Price),
-                "order",ordered ? T("Заказ оформлен","Already ordered") :
-                    T("Купить S1","Buy S1"),Buy,state.CanOrder,ClubState.Price,0,Review);
+                "$"+ClubState.Fee+rate,shipment,
+                "order",ordered ? T("Заказ оплачен","Order paid") :
+                    T("Купить S1","Buy S1"),Buy,state.CanOrder,ClubState.Price,0,Review,ordered);
 
             int index=state.NextUpgrade;
             bool installed=index>=0;
@@ -383,7 +399,7 @@ namespace Club
         {
             switch (state.delivery)
             {
-                case Delivery.InTransit: return T("Доставка на склад","Delivery to storage") + "  " + Mathf.CeilToInt(state.Remaining);
+                case Delivery.InTransit: return T("Доставка на склад","Delivery to storage") + "  " + Mathf.CeilToInt(state.Remaining)+T(" с"," s");
                 case Delivery.Box: return T("Склад за стойкой  /  Распакуйте коробку","Storage behind desk  /  Unpack the box");
                 case Delivery.Kit when state.Building: return T("Установите детали на раму в зале","Fit the parts to the frame in the hall");
                 case Delivery.Kit when state.Modular: return T("Разместите раму в зале","Place the frame in the hall");
@@ -405,16 +421,21 @@ namespace Club
             }
         }
 
+        internal void Escape()
+        {
+            if (page==Page.Cart) Navigate(returnPage);
+            else if (page==Page.Floor || page==Page.Parts || page==Page.ReturnParts || page==Page.Report) Navigate(Page.Shop);
+            else if (page == Page.Paused || page == Page.Shop) Navigate(Page.Playing);
+            else if (page == Page.Playing) Navigate(Page.Paused);
+            else if (page == Page.Confirm) Navigate(Page.Title);
+        }
+
         void Update()
         {
             if (page==Page.Title) room.AnimateShowroom(Time.unscaledTime);
             if (Input.GetKeyDown(KeyCode.Escape))
             {
-                if (page==Page.Cart) Navigate(returnPage);
-                else if (page==Page.Floor || page==Page.Parts || page==Page.ReturnParts || page==Page.Report) Navigate(Page.Shop);
-                else if (page == Page.Paused || page == Page.Shop) Navigate(Page.Playing);
-                else if (page == Page.Playing) Navigate(Page.Paused);
-                else if (page == Page.Confirm) Navigate(Page.Title);
+                Escape();
                 return;
             }
             if (page != Page.Playing || Time.frameCount <= resumeFrame) return;

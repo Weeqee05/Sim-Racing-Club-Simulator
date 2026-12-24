@@ -218,12 +218,19 @@ namespace Club
             return b;
         }
 
+        void Shortcut(Button button)
+        {
+            var key=Write(button,"Esc",14,"shortcut",bold);
+            key.name="escape-hint";
+        }
+
         public void Action(string id,string text,Action callback,bool available=true)
         {
             if(rail!=null)
             {
                 if(id=="back")Spacer(rail);
                 var action=AddButton(rail,id,text,callback,available,false,id);
+                if(id=="back")Shortcut(action);
                 if(id=="return")action.AddToClassList("danger");
                 return;
             }
@@ -260,15 +267,15 @@ namespace Club
 
         public void Offer(VisualElement row,string model,string title,string detail,string rate,
             string balance,string id,string caption,Action callback,bool available,int price,int shot,
-            Action<string,string,string,int,Action> review=null)
+            Action<string,string,string,int,Action,int> review=null,bool paid=false)
         {
             var card=Box(row,"card");
             var picture=Box(card);
             picture.style.width=390;
-            picture.style.height=173;
+            picture.style.height=195;
             picture.style.backgroundColor=(Color)new Color32(222,229,232,255);
             var image=new Image {image=Resources.Load<Texture2D>("Desk/"+model+shot),scaleMode=ScaleMode.ScaleToFit};
-            image.style.height=173;
+            image.style.height=195;
             image.style.width=390;
             picture.Add(image);
             var tag=Write(picture,model,19,"",display);
@@ -280,15 +287,17 @@ namespace Club
             text.style.paddingTop=10;
             var line=Box(text,"row between");
             Write(line,title,20,"",bold);
-            Write(line,"$"+price,21,"",display);
+            Write(line,"$"+price,22,"",display).name=id+"-price";
             Write(text,detail,16,"spec");
-            Write(text,rate,17,"rate",bold).style.marginTop=6;
-            Write(text,balance,16,available?"status":"issue").style.height=29;
+            Write(text,rate,18,"rate",bold).style.marginTop=6;
+            var status=Write(text,balance,16,available?"status":paid?"shipment":"issue",paid?bold:regular);
+            status.name=id+"-status";
+            status.style.height=29;
             AddButton(text,id,caption,review==null ? callback :
-                ()=>review(model,title,detail,price,callback),available,true);
+                ()=>review(model,title,detail,price,callback,shot),available,true);
         }
 
-        public void Basket(string model,string title,string detail,int price,int balance,Action accept,Action cancel)
+        public void Basket(string model,string title,string detail,int price,int balance,int shot,Action accept,Action cancel)
         {
             Reset();
             var bill=Box(menu,"","bill");
@@ -297,18 +306,21 @@ namespace Club
             Write(heading,T("Корзина","Cart"),28,"",display);
             Spacer(heading);
             Write(heading,T("1 позиция","1 item"),16,"muted");
-            var line=Box(bill,"row between");
-            line.style.marginTop=24;
-            line.style.marginBottom=8;
-            Write(line,model+"   /   "+title,23,"",bold);
+            var item=Box(bill,"row between","checkout-item");
+            var image=new Image {image=Resources.Load<Texture2D>("Desk/"+model+shot),scaleMode=ScaleMode.ScaleToFit,name="product"};
+            item.Add(image);
+            var copy=Box(item);
+            copy.style.width=424;
+            var line=Box(copy,"row between");
+            Write(line,model+"   /   "+title,22,"",bold);
             Write(line,"$"+price,22,"",display);
-            Write(bill,detail,18,"sub");
+            Write(copy,detail,17,"sub");
             var after=Box(bill,"row between");
             Write(after,T("Останется на счёте","Remaining funds"),18,"muted");
             Write(after,"$"+(balance-price),20,"total",display).name="projected";
             var actions=Box(bill,"row between");
             actions.style.marginTop=28;
-            AddButton(actions,"edit",T("Назад","Back"),cancel,true);
+            Shortcut(AddButton(actions,"edit",T("Назад","Back"),cancel,true));
             AddButton(actions,"pay",T("Оплатить   $","Pay   $")+price,accept,true,true);
         }
 

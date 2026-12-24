@@ -57,6 +57,87 @@ namespace Club.Tests
         }
 
         [UnityTest]
+        public IEnumerator CheckoutEscapeAndReload()
+        {
+            yield return SceneManager.LoadSceneAsync("Club");
+            yield return null;
+            var game=Camera.main.GetComponent<ClubGame>();
+            var root=game.GetComponent<UIDocument>().rootVisualElement;
+            game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
+                "club-checkout-"+System.Guid.NewGuid().ToString("N")+".xml");
+            void CheckEscape(string id)
+            {
+                var button=root.Q<Button>(id);
+                var key=button.Q<Label>("escape-hint");
+                Assert.AreEqual("Esc",key.text);
+                Assert.IsTrue(button.worldBound.Contains(key.worldBound.center));
+                Assert.Greater(key.worldBound.width,30);
+                Assert.GreaterOrEqual(key.worldBound.yMin,root.worldBound.yMin);
+                Assert.LessOrEqual(key.worldBound.yMax,root.worldBound.yMax);
+            }
+            try
+            {
+                Press(root,"new");
+                game.Act(0,true,false);
+                Press(root,"report");
+                game.Escape();
+                Assert.AreEqual("$2000",root.Q<Label>("order-price").text);
+                game.Escape();
+                Assert.AreEqual(ClubState.Budget,game.Current.money);
+                Assert.AreEqual(Delivery.None,game.Current.delivery);
+                game.Act(0,true,false);
+                Press(root,"order");
+                yield return null;
+                yield return null;
+                CheckEscape("edit");
+                Assert.AreEqual("S10",root.Q<Image>("product").image.name);
+                var cancelled=game.ConfirmCheckout;
+                game.Escape();
+                Assert.IsNull(game.ConfirmCheckout);
+                Press(root,"order");
+                cancelled();
+                Assert.AreEqual(ClubState.Budget,game.Current.money);
+                var repeated=game.ConfirmCheckout;
+                Press(root,"pay");
+                repeated();
+                Assert.AreEqual(3000,game.Current.money);
+                Assert.AreEqual(Delivery.InTransit,game.Current.delivery);
+                game.Act(.75f,false,false);
+                float remaining=game.Current.Remaining;
+                game.Pause();
+                Press(root,"save");
+                game.Pause();
+                Press(root,"load");
+                Assert.AreEqual(3000,game.Current.money);
+                Assert.AreEqual(Delivery.InTransit,game.Current.delivery);
+                Assert.AreEqual(remaining,game.Current.Remaining,.001f);
+                game.Act(0,true,false);
+                yield return null;
+                yield return null;
+                CheckEscape("back");
+                Assert.IsFalse(root.Q<Button>("order").enabledInHierarchy);
+                StringAssert.Contains("Оплачено",root.Q<Label>("order-status").text);
+                yield return Capture("Paid");
+                game.Escape();
+                game.Act(remaining+.01f,false,false);
+                Assert.AreEqual(Delivery.Box,game.Current.delivery);
+                Assert.AreEqual(1,System.Array.FindAll(Object.FindObjectsByType<Transform>(),
+                    node=>node.name=="Delivery").Length);
+                game.Act(0,true,false);
+                StringAssert.Contains("Распакуйте",root.Q<Label>("order-status").text);
+                yield return Capture("Ready");
+                game.Escape();
+                Assert.AreEqual(3000,game.Current.money);
+                Debug.Log($"Club checkout {Screen.width}x{Screen.height} Esc / double submit / paid reload passed");
+            }
+            finally
+            {
+                System.IO.File.Delete(game.slot);
+                System.IO.File.Delete(game.slot+".bak");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator OrderInstallAndServe()
         {
             yield return SceneManager.LoadSceneAsync("Club");
