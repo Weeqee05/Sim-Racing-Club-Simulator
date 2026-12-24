@@ -82,3 +82,17 @@
 .entry { height: 58px; margin-bottom: 3px; padding: 0 16px; background-color: white; }
 .entry .muted { color: #516576; }
 .entry .positive { color: #12694c; }
+#site { width: 468px; height: 406px; background-color: var(--slate); }
+#layout { width: 432px; height: 336px; margin: 5px 0; background-color: var(--night); }
+#layout .pin { position: absolute; border-width: 2px; border-color: #647889; background-color: #253543; padding: 0; -unity-text-align: middle-center; font-size: 16px; }
+#layout .pin:hover { background-color: #42596d; }
+#layout .chosen { background-color: #9b391d; border-color: var(--accent); }
+#layout .pin:focus { border-color: white; }
+#layout .pin:active { background-color: #bc4b29; }
+#layout .monitor { position: absolute; background-color: #dde8ed; }
+#inspection { width: 312px; height: 406px; background-color: white; padding: 18px; }
+.club .occupied { position: absolute; color: #ffc59c; left: 0; right: 0; -unity-text-align: middle-center; }
+#inspection .gain { color: #12694c; }
+#inspection .explanation { color: #475965; height: 43px; white-space: normal; margin-bottom: 10px; }
+#inspection Button { -unity-text-align: middle-center; }
+#inspection Button:disabled { background-color: #dbe2e6; color: #56636e; }

@@ -84,6 +84,7 @@ namespace Club
                     case "language": Path(false,3,12,4,7,8,4,12,3,16,4,20,7,21,12,20,17,16,20,12,21,8,20,4,17,3,12,21,12);Path(false,12,3,9,8,9,16,12,21,15,16,15,8,12,3);break;
                     case "seat": Path(false,3,20,21,20,21,7,16,7);Path(false,3,4,7,15,14,15,14,20);Path(false,16,4,16,11);break;
                     case "funds": Path(false,20,8,4,8,4,6,16,3,16,8,21,8,21,20,4,20,4,8);Path(false,21,12,15,12,15,16,21,16);break;
+                    case "floor":Path(false,3,3,21,3,21,21,3,21,3,3);Path(false,10,3,10,13,3,13);Path(false,15,12,21,12);break;
                     case "goal": Path(false,5,21,5,4,20,4,17,9,20,14,5,14);break;
                     case "report":Path(false,3,3,3,21,21,21);Path(false,8,16,8,11);Path(false,13,16,13,5);Path(false,18,16,18,8);break;
                     case "parts":Path(false,3,7,12,3,21,7,21,17,12,21,3,17,3,7,12,11,21,7);Path(false,12,11,12,21);Path(false,8,5,16,9);break;
@@ -249,7 +250,7 @@ namespace Club
             var icon=Mark(tab,section,20,Orange);
             icon.style.position=Position.Absolute;
             icon.style.left=9;
-            Write(tab,section=="seat"?T("Оборудование","Equipment"):section=="parts"?T("Сборка","Assembly"):T("Отчёт клуба","Club report"),16,"",bold);
+            Write(tab,section=="floor"?T("План зала","Floor plan"):section=="seat"?T("Оборудование","Equipment"):section=="parts"?T("Сборка","Assembly"):T("Отчёт клуба","Club report"),16,"",bold);
             workspace=Box(body,"","workspace");
             workspace.style.width=833;
             Write(workspace,title,26,"",display);
@@ -259,7 +260,7 @@ namespace Club
 
         public void Offer(VisualElement row,string model,string title,string detail,string rate,
             string balance,string id,string caption,Action callback,bool available,int price,int shot,
-            Action<string,string,string,int,Action> review)
+            Action<string,string,string,int,Action> review=null)
         {
             var card=Box(row,"card");
             var picture=Box(card);
@@ -283,7 +284,8 @@ namespace Club
             Write(text,detail,16,"spec");
             Write(text,rate,17,"rate",bold).style.marginTop=6;
             Write(text,balance,16,available?"status":"issue").style.height=29;
-            AddButton(text,id,caption,()=>review(model,title,detail,price,callback),available,true);
+            AddButton(text,id,caption,review==null ? callback :
+                ()=>review(model,title,detail,price,callback),available,true);
         }
 
         public void Basket(string model,string title,string detail,int price,int balance,Action accept,Action cancel)
@@ -308,6 +310,96 @@ namespace Club
             actions.style.marginTop=28;
             AddButton(actions,"edit",T("Назад","Back"),cancel,true);
             AddButton(actions,"pay",T("Оплатить   $","Pay   $")+price,accept,true,true);
+        }
+
+        public void FloorPlan(string funds,ClubState state,int selected,Action<int> pick,Action review)
+        {
+            var row=Catalogue(T("План зала","Floor plan"),funds,
+                T("Выберите место для проверки или улучшения.","Select a rig to check its status or upgrade it."),"floor");
+            var site=Box(row,"middle","site");
+            Write(site,"SIM CLUB",14,"muted",display);
+            // One quarter metre in the placement grid equals 24 panel points.
+            var map=Box(site,"","layout");
+            map.generateVisualContent+=ctx=>
+            {
+                var pen=ctx.painter2D;
+                pen.lineWidth=1;
+                pen.strokeColor=new Color32(63,80,95,255);
+                pen.BeginPath();
+                for(int x=0;x<=18;x+=2)
+                {
+                    pen.MoveTo(new Vector2(24*x,0));
+                    pen.LineTo(new Vector2(24*x,336));
+                }
+                for(int y=0;y<=14;y+=2)
+                {
+                    pen.MoveTo(new Vector2(0,24*y));
+                    pen.LineTo(new Vector2(432,24*y));
+                }
+                pen.Stroke();
+            };
+            Write(site,T("ВХОД","ENTRANCE"),13,"muted",bold);
+            for(int i=0;i<state.stations.Count;i++)
+            {
+                int index=i;
+                var station=state.stations[i];
+                var pin=AddButton(map,"rig-"+i,(i+1)+"  /  "+
+                    (station.equipment==Equipment.DirectDrive?"D1":"S1"),()=>pick(index),true);
+                pin.AddToClassList("pin");
+                if(state.IsBusy(i))
+                {
+                    var marker=Write(pin,T("ЗАНЯТО","BUSY"),12,"occupied",bold);
+                    marker.style.top=station.turns%2==0?109:59;
+                }
+                if(selected==i)
+                {
+                    pin.AddToClassList("chosen");
+                    first=pin;
+                    pin.schedule.Execute(()=>{if(first==pin && pin.panel!=null)pin.Focus();});
+                }
+                pin.style.left=24*(station.x+3-station.HalfWidth)+3;
+                pin.style.top=24*(8-station.z-station.HalfDepth)+3;
+                pin.style.width=48*station.HalfWidth-6;
+                pin.style.height=48*station.HalfDepth-6;
+                var panel=Box(pin,"monitor");
+                panel.pickingMode=PickingMode.Ignore;
+                bool horizontal=station.turns%2==0;
+                panel.style.width=horizontal?58:5;
+                panel.style.height=horizontal?5:58;
+                panel.style.left=station.turns==1?174:station.turns==3?7:16;
+                panel.style.top=station.turns==0?7:station.turns==2?174:16;
+            }
+            var card=Box(row,"","inspection");
+            var rig=state.stations[selected];
+            bool busy=state.IsBusy(selected);
+            bool pending=rig.equipment==Equipment.Pending;
+            bool premium=rig.equipment==Equipment.DirectDrive;
+            Write(card,T("Место ","Rig ")+(selected+1),24,"",display).name="station-number";
+            var still=new Image{image=Resources.Load<Texture2D>(premium?"Desk/D10":"Desk/S10"),scaleMode=ScaleMode.ScaleToFit};
+            still.style.width=276;
+            still.style.height=129;
+            still.style.marginTop=6;
+            still.style.marginBottom=8;
+            card.Add(still);
+            var header=Box(card,"row between");
+            Write(header,premium?"D1":"S1",20,"",display);
+            Write(header,busy?T("Занято","Occupied"):T("Свободно","Available"),17,"",bold);
+            Write(card,"$"+state.Rate(selected)+T(" за сеанс"," per session"),18,"",bold).name="active-fee";
+            int cost=ClubState.UpgradePrice;
+            if(!premium&&!pending)
+            {
+                int gain=ClubState.DirectFee-ClubState.Fee;
+                Write(card,"D1   +$"+gain+T(" за сеанс"," per session"),17,"gain",bold).name="uplift";
+            }
+            Spacer(card);
+            var info=pending?T("Оплачено. Установка D1 после сеанса.","Paid. Fitting D1 after this session."):
+                premium?T("Установлен прямой привод.","Direct drive fitted."):
+                state.money<cost?T("Для улучшения не хватает $","Upgrade shortfall   $")+(cost-state.money):
+                busy?T("Замена после сеанса. Текущая цена сохранится.","Fitting after this session. Current fee unchanged."):
+                T("Установка сразу после оплаты.","Ready to fit after payment.");
+            Write(card,info,16,"explanation");
+            AddButton(card,"fit",pending?T("Оплачено","Paid"):premium?T("Установлено","Installed"):
+                T("Улучшить до D1   $","Upgrade to D1   $")+cost,review,!pending&&!premium&&state.money>=cost,true);
         }
 
         public void LedgerRow(string id,string title,string detail,string amount,bool highlight=false)

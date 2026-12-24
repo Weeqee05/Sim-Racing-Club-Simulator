@@ -8,7 +8,7 @@ namespace Club
 {
     public sealed class ClubGame : MonoBehaviour
     {
-        enum Page { Title, Playing, Paused, Shop, Cart, Report, Parts, ReturnParts, Confirm }
+        enum Page { Title, Playing, Paused, Shop, Cart, Floor, Report, Parts, ReturnParts, Confirm }
         [SerializeField] Shader lit = null;
         ClubState state;
         ClubRoom room;
@@ -18,7 +18,7 @@ namespace Club
         float tutorialUntil;
         float pitch, yaw, speedY;
         bool english, placing;
-        int turns;
+        int turns, selectedRig;
         int resumeFrame;
         internal string slot;
         internal ClubState Current => state;
@@ -77,6 +77,7 @@ namespace Club
         void Begin(ClubState next)
         {
             state = next;
+            selectedRig=0;
             tutorialUntil=Time.time+8;
             turns = 0;
             placing = state.ReadyToPlace;
@@ -124,6 +125,12 @@ namespace Club
                 });
                 return;
             }
+            if (next == Page.Floor)
+            {
+                ui.FloorPlan(funds,state,selectedRig,OpenPlan,()=>ReviewUpgrade(selectedRig));
+                ui.Action("back",T("Назад","Back"),()=>Navigate(Page.Shop));
+                return;
+            }
             if (next == Page.Report)
             {
                 Report(funds);
@@ -143,6 +150,7 @@ namespace Club
             if (next == Page.Shop)
             {
                 Catalogue(funds);
+                if(state.stations.Count>0) ui.Action("floor",T("План зала","Floor plan"),()=>OpenPlan(selectedRig));
                 ui.Action("parts",T("Собрать по частям","Build from parts"), () => Navigate(Page.Parts),
                     state.delivery==Delivery.None);
                 ShopFooter();
@@ -238,18 +246,40 @@ namespace Club
             string status=installed ? Balance(ClubState.UpgradePrice) :
                 pending>0 ? T("Замена после сеанса","Fitting after session") :
                 direct>0 ? T("Все места улучшены","All stations upgraded") : T("Сначала установите S1","Install an S1 first");
-            string timing=installed && state.IsBusy(index) ?
+            bool choose=installed && state.stations.Count>1;
+            string timing=choose ? T("Выберите S1 на плане.","Choose an S1 on the plan.") : installed && state.IsBusy(index) ?
                 T("Замена после сеанса.","Fitted after this session.") : T("Замена на месте.","Fitted in place.");
             ui.Offer(options,"D1",T("Улучшение","Upgrade"),
                 T("Прямой привод, профильная рама и изогнутый экран. ","Direct drive, profile frame and curved screen. ")+timing,
                 "$"+ClubState.DirectFee+rate,status,installed ? "upgrade" : "locked",
-                (installed ? T("Улучшить место ","Upgrade rig ")+(index+1) : T("Недоступно","Unavailable")),
-                () =>
-                {
-                    if (!state.Upgrade(index)) return;
-                    room.SyncEquipment(index);
-                    Navigate(Page.Shop);
-                },installed && state.money>=ClubState.UpgradePrice,ClubState.UpgradePrice,0,Review);
+                choose ? T("Выбрать место","Choose a rig") :
+                installed ? T("Улучшить место ","Upgrade rig ")+(index+1) : T("Недоступно","Unavailable"),
+                ()=>{if(choose) OpenPlan(index); else ReviewUpgrade(index);},
+                installed && state.money>=ClubState.UpgradePrice,ClubState.UpgradePrice,0);
+        }
+
+        void OpenPlan(int index)
+        {
+            if(index<0 || index>=state.stations.Count) return;
+            selectedRig=index;
+            Navigate(Page.Floor);
+        }
+
+        void ReviewUpgrade(int index)
+        {
+            bool busy=state.IsBusy(index);
+            Review("D1",T("Место ","Rig ")+(index+1),
+                (busy ? T("Замена после текущего сеанса.","Fitting after this session.") :
+                    T("Замена сразу после оплаты.","Fitting immediately after payment."))+
+                T(" Новый тариф   $"," New rate   $")+ClubState.DirectFee+T(" за сеанс."," per session."),
+                ClubState.UpgradePrice,()=>ApplyUpgrade(index));
+        }
+
+        void ApplyUpgrade(int index)
+        {
+            if(!state.Upgrade(index)) return;
+            room.SyncEquipment(index);
+            Navigate(Page.Shop);
         }
 
         void Parts(string funds)
@@ -381,7 +411,7 @@ namespace Club
             if (Input.GetKeyDown(KeyCode.Escape))
             {
                 if (page==Page.Cart) Navigate(returnPage);
-                else if (page==Page.Parts || page==Page.ReturnParts || page==Page.Report) Navigate(Page.Shop);
+                else if (page==Page.Floor || page==Page.Parts || page==Page.ReturnParts || page==Page.Report) Navigate(Page.Shop);
                 else if (page == Page.Paused || page == Page.Shop) Navigate(Page.Playing);
                 else if (page == Page.Playing) Navigate(Page.Paused);
                 else if (page == Page.Confirm) Navigate(Page.Title);

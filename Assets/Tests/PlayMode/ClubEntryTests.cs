@@ -468,6 +468,78 @@ namespace Club.Tests
         }
 
         [UnityTest]
+        public IEnumerator PickSpecificRigFromFloorPlan()
+        {
+            yield return SceneManager.LoadSceneAsync("Club");
+            yield return null;
+            var game=Camera.main.GetComponent<ClubGame>();
+            var root=game.GetComponent<UIDocument>().rootVisualElement;
+            game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
+                "club-plan-"+System.Guid.NewGuid().ToString("N")+".xml");
+            try
+            {
+                var state=ClubState.NewGame();
+                foreach(int x in new[]{3,10})
+                    Assert.IsTrue(state.Order() && state.Receive() && state.Unpack() && state.Place(new Station(x,2,0)));
+                for(int i=0;i<8;i++)
+                {
+                    Assert.IsTrue(state.TryCheckIn(0) && state.Seat(0));
+                    state.Advance(ClubState.SessionLength);
+                }
+                Assert.IsTrue(state.TryCheckIn(0) && state.Seat(0));
+                SaveSlot.Store(game.slot,state);
+                game.Pause();
+                Press(root,"load");
+                var flow=Object.FindAnyObjectByType<VisitorFlow>();
+                flow.enabled=false;
+                game.Act(0,true,false);
+                Press(root,"upgrade");
+                Press(root,"rig-1");
+                yield return null;
+                yield return null;
+                var selected=root.Q<Button>("rig-1");
+                Assert.AreSame(selected,root.focusController.focusedElement);
+                Assert.IsFalse(selected.worldBound.Overlaps(root.Q<Button>("rig-0").worldBound));
+                Assert.AreEqual("Место 2",root.Q<Label>("station-number").text);
+                Assert.AreEqual("D1   +$75 за сеанс",root.Q<Label>("uplift").text);
+                yield return Capture("Floor");
+                Press(root,"fit");
+                Assert.AreEqual("$100",root.Q<Label>("projected").text);
+                Press(root,"edit");
+                Assert.AreEqual(1900,game.Current.money);
+                Assert.AreEqual("Место 2",root.Q<Label>("station-number").text);
+                Press(root,"fit");
+                Press(root,"pay");
+                Assert.AreEqual(100,game.Current.money);
+                Assert.IsTrue(game.Current.IsBusy(0));
+                Assert.AreEqual(Equipment.Standard,game.Current.stations[0].equipment);
+                Assert.AreEqual(Equipment.DirectDrive,game.Current.stations[1].equipment);
+                Press(root,"back");
+                game.Pause();
+                Press(root,"save");
+                Press(root,"language");
+                Press(root,"load");
+                flow.enabled=false;
+                game.Act(0,true,false);
+                Press(root,"floor");
+                Press(root,"rig-1");
+                Assert.AreEqual("Rig 2",root.Q<Label>("station-number").text);
+                Assert.AreEqual("$175 per session",root.Q<Label>("active-fee").text);
+                Assert.IsFalse(root.Q<Button>("fit").enabledInHierarchy);
+                yield return Capture("FloorEN");
+                Press(root,"rig-0");
+                Assert.IsFalse(root.Q<Button>("fit").enabledInHierarchy);
+                Assert.AreEqual(100,game.Current.money);
+                Assert.IsTrue(game.Current.Valid());
+            }
+            finally
+            {
+                System.IO.File.Delete(game.slot);
+                System.IO.File.Delete(game.slot+".bak");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator GuestsChooseReachableTierAndPayOnce()
         {
             yield return SceneManager.LoadSceneAsync("Club");
