@@ -7,6 +7,8 @@ namespace Club
     public sealed class VisitorFlow : MonoBehaviour
     {
         internal static readonly Vector3 Entry = new Vector3(-1.1f,0,-2.27f);
+        static readonly Vector3 Vestibule = new Vector3(-1.1f,0,-3.78f);
+        readonly Queue<Vector3> arrivalPath=new();
         static readonly Vector3 Desk = new Vector3(-2.05f,0,-1.52f);
         static readonly Vector3 Aisle = new Vector3(-1f,0,-1.75f);
         readonly Dictionary<int,Transform> customers = new Dictionary<int,Transform>();
@@ -30,6 +32,8 @@ namespace Club
             room = club;
             if (state == model) return;
             state = model;
+            room.SlideEntrance(false,1);
+            arrivalPath.Clear();
             if (arriving) Destroy(arriving.gameObject);
             foreach (var t in customers.Values) Destroy(t.gameObject);
             foreach(var exit in leaving) Destroy(exit.actor.gameObject);
@@ -62,6 +66,13 @@ namespace Club
         internal void Tick(float dt)
         {
             if (dt <= 0 || state == null) return;
+            bool sensor=arriving && arriving.position.z<-1.88f;
+            foreach(var exit in leaving)
+            {
+                var p=exit.actor.transform.position;
+                if(p.z<-1.65f && p.z>-3.47f && Mathf.Abs(p.x-Entry.x)<.86f) sensor=true;
+            }
+            room.SlideEntrance(sensor,dt);
             UpdateExits(dt);
             state.Advance(dt);
             foreach (var pair in customers)
@@ -76,6 +87,8 @@ namespace Club
                     {
                         var reverse=new Queue<Vector3>(new Stack<Vector3>(exitPath));
                         reverse.Enqueue(Entry);
+                        reverse.Enqueue(Vestibule);
+                        reverse.Enqueue(new Vector3(-2.8f,0,-3.78f));
                         pair.Value.name="Departing visitor";
                         leaving.Add(new ExitWalk {actor=driver,rig=room.Mount(index),path=reverse});
                     }
@@ -107,13 +120,19 @@ namespace Club
             }
 
             if (state.stations.Count == state.visits.Count || (delay -= dt) > 0) return;
-            if (!arriving) arriving = room.Customer(Entry,state.paidVisits);
-            var next=Vector3.MoveTowards(arriving.position,Desk,WalkSpeed*dt);
-            var delta=Desk-arriving.position;
-            if(delta.sqrMagnitude>.00001f) arriving.rotation=Quaternion.LookRotation(delta);
-            arriving.GetComponent<DriverPose>().Stride(Vector3.Distance(arriving.position,next));
-            arriving.position=next;
-            if(next!=Desk) return;
+            if (!arriving)
+            {
+                // The one-person threshold is shared by both directions. Wait until
+                // the preceding guest has turned off the mat in the vestibule.
+                foreach(var exit in leaving)
+                    if(exit.actor.transform.position.z>-3.65f || exit.actor.transform.position.x>Entry.x-.48f) return;
+                arriving=room.Customer(Vestibule,state.paidVisits);
+                arriving.rotation=Quaternion.identity;
+                arrivalPath.Enqueue(Entry);
+                arrivalPath.Enqueue(Desk);
+                return;
+            }
+            if (!Follow(arriving,arrivalPath,dt)) return;
             // Prefer the requested tier, then accept the other one if no matching rig is reachable.
             for (int pass=0;pass<2;pass++)
             for (int i=0; i<state.stations.Count; i++)

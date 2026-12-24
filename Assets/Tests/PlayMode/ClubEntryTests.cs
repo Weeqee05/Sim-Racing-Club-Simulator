@@ -114,7 +114,28 @@ namespace Club.Tests
                     game.enabled=true;
                     flow.enabled=true;
                 }
-                for (int n=0;n<100 && !game.Current.IsBusy(0);n++) flow.Tick(.05f);
+                bool doorSeen=false;
+                var door=GameObject.Find("Automatic door").transform;
+                Assert.IsFalse(GameObject.Find("Entry").GetComponent<Renderer>().enabled);
+                Assert.IsTrue(GameObject.Find("Entry").GetComponent<BoxCollider>().enabled);
+                for (int n=0;n<110 && !game.Current.IsBusy(0);n++)
+                {
+                    flow.Tick(.05f);
+                    if(door.localPosition.x<1.1f) continue;
+                    if(!doorSeen)
+                    {
+                        doorSeen=true;
+                        if(System.IO.File.Exists("Logs/ClubShots.request"))
+                        {
+                            game.enabled=flow.enabled=false;
+                            Aim(camera,new Vector3(-.48f,.02f,.073f),new Vector3(-1.06f,1.08f,-2.61f));
+                            game.Act(0,false,false);
+                            yield return Capture("Arrival");
+                            game.enabled=flow.enabled=true;
+                        }
+                    }
+                }
+                Assert.IsTrue(doorSeen);
                 Assert.AreEqual(3100,game.Current.money);
                 Assert.AreEqual(VisitStage.Walking,game.Current.visits[0].stage);
                 var actor = GameObject.Find("Visitor").transform;
@@ -123,6 +144,7 @@ namespace Club.Tests
                 Assert.AreNotEqual(desk,actor.position);
                 for (int n=0;n<160 && game.Current.visits[0].stage == VisitStage.Walking;n++) flow.Tick(.05f);
                 Assert.AreEqual(VisitStage.Driving,game.Current.visits[0].stage);
+                Assert.AreEqual(0f,door.localPosition.x);
                 if (System.IO.File.Exists("Logs/ClubShots.request"))
                 {
                     game.enabled=false;
@@ -196,7 +218,12 @@ namespace Club.Tests
                     flow.enabled=true;
                     game.enabled=true;
                 }
-                for(int n=0;n<115;n++) flow.Tick(.05f);
+                for(int n=0;n<160;n++)
+                {
+                    flow.Tick(.05f);
+                    if(departing && departing.transform.position.z>-3.65f && !game.Current.IsBusy(0))
+                        Assert.IsNull(GameObject.Find("Visitor"),"Allow the departing guest to clear the threshold");
+                }
                 yield return null;
                 Assert.IsTrue(!departing);
                 Assert.AreEqual(3200,game.Current.money);

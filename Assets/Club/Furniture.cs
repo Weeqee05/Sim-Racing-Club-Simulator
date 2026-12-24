@@ -70,26 +70,62 @@ namespace Club
             glass.SetTexture("_EmissionMap",daylight);
             glass.SetColor("_EmissionColor",Color.white);
             glass.SetFloat("_Smoothness",.55f);
-            Detail(root,"Door lining",-1.1f,1.11f,-2.476f,1.159f,2.22f,.047f,Dark,.006f);
-            Detail(root,"Door leaf",-1.1f,1.09f,-2.444f,1.055f,2.16f,.029f,Frame,.007f);
-            Detail(root,"Glazing gasket",-1.1f,1.228f,-2.424f,.933f,1.739f,.014f,Rubber,.005f);
-            Detail(root,"Frosted glass",-1.1f,1.228f,-2.416f,.913f,1.72f,.009f,pane);
-            Detail(root,"Mid rail",-1.1f,.921f,-2.405f,.936f,.066f,.035f,Frame,.004f);
-            Detail(root,"Kick plate",-1.1f,.173f,-2.425f,1.014f,.276f,.011f,Alloy,.004f);
-            Detail(root,"Threshold",-1.1f,.009f,-2.43f,1.144f,.018f,.122f,Alloy,.004f);
-            foreach(float y in new[]{.776f,1.406f})
-                Round(root,"Standoff",-1.591f,y,-2.381f,.024f,.116f,Alloy);
-            Round(root,"Door pull",-1.591f,1.091f,-2.332f,.031f,.704f,Alloy,0);
-            foreach(float y in new[]{.266f,1.088f,1.941f})
-                Round(root,"Hinge",-.565f,y,-2.421f,.026f,.124f,Alloy,0);
-            Detail(root,"Closer",-.768f,2.121f,-2.401f,.264f,.062f,.067f,Dark,.009f);
-            Detail(root,"Slide channel",-.923f,2.191f,-2.406f,.537f,.026f,.027f,Frame,.004f);
+            // The customer entrance slides in front of the wall on a top track.
+            // The manager's collision plane stays at the property boundary.
+            slidingDoor=Group(root,"Automatic door",Vector3.zero);
+            foreach(float x in new[]{-1.647f,-.553f})
+                Detail(root,"Door reveal",x,1.1f,-2.556f,.067f,2.2f,.272f,Frame,.007f);
+            Detail(root,"Door header",-.56f,2.193f,-2.399f,2.253f,.112f,.147f,Dark,.01f);
+            Detail(root,"Drive rail",-.56f,2.15f,-2.328f,2.24f,.014f,.02f,Alloy,.003f);
+            Detail(root,"Sensor",-1.1f,2.202f,-2.318f,.143f,.053f,.053f,Rubber,.012f);
+            Detail(root,"Sensor lamp",-1.1f,2.19f,-2.289f,.02f,.006f,.006f,Ice);
+            Detail(root,"Threshold",-1.1f,.006f,-2.497f,1.144f,.012f,.188f,Alloy,.003f);
+            Detail(slidingDoor,"Door leaf",-1.1f,1.081f,-2.434f,1.096f,2.137f,.031f,Frame,.007f);
+            Detail(slidingDoor,"Glazing gasket",-1.1f,1.228f,-2.412f,.956f,1.739f,.014f,Rubber,.005f);
+            Detail(slidingDoor,"Frosted glass",-1.1f,1.228f,-2.401f,.936f,1.72f,.009f,pane);
+            Detail(slidingDoor,"Mid rail",-1.1f,.921f,-2.392f,.95f,.058f,.032f,Frame,.004f);
+            Detail(slidingDoor,"Kick plate",-1.1f,.173f,-2.412f,1.042f,.276f,.011f,Alloy,.004f);
+            Detail(slidingDoor,"Edge seal",-1.651f,1.075f,-2.428f,.018f,2.124f,.04f,Rubber,.005f);
+            for(int i=-1;i<=1;i++)
+                Detail(slidingDoor,"Frit",-1.1f+i*.069f,1.49f,-2.392f,.047f,.157f,.004f,
+                    i==-1 ? Accent : Porcelain,.001f,0,15);
+            Batch(slidingDoor,"Sliding pane");
+
+            // A shallow, recessed vestibule keeps the first and last steps out of sight.
+            Detail(root,"Lobby lintel",-1.56f,2.58f,-2.6f,4.88f,.84f,.2f,Wall);
+            Detail(root,"Lobby left",-2.82f,1.08f,-2.6f,2.36f,2.16f,.2f,Wall);
+            Detail(root,"Lobby right",.16f,1.08f,-2.6f,1.44f,2.16f,.2f,Wall);
+            Detail(root,"Vestibule floor",-1.1f,-.051f,-3.62f,4.8f,.1f,2.25f,Tile);
+            Detail(root,"Vestibule mat",-1.1f,.003f,-3.34f,1.345f,.007f,1.51f,Felt);
+            Detail(root,"Vestibule soffit",-1.1f,2.45f,-3.62f,4.8f,.1f,2.25f,Cloth);
+            foreach(float x in new[]{-3.475f,1.275f})
+                Detail(root,"Return wall",x,1.2f,-3.62f,.05f,2.4f,2.25f,Wall);
+            Detail(root,"Lobby masonry",-1.1f,1.2f,-4.7f,4.8f,2.4f,.084f,Brick);
+            Detail(root,"Lobby skirting",-1.1f,.09f,-4.64f,4.8f,.18f,.043f,Frame);
+            Detail(root,"Lobby cove",-1.1f,2.37f,-4.41f,4.64f,.05f,.051f,Warm);
+            Detail(root,"Lobby bumper",-1.1f,.746f,-4.637f,4.8f,.105f,.047f,Oak,.005f);
+            // Grazing light picks up the panel relief and catches the approaching face.
+            Detail(root,"Entry baseboard",-2.82f,.068f,-2.479f,2.36f,.136f,.042f,Frame,.005f);
+            Detail(root,"Entry lining",-2.823f,1.236f,-2.483f,2.292f,2.182f,.034f,Counter,.008f);
+            Detail(root,"Entry valance",-2.832f,2.357f,-2.417f,2.326f,.067f,.168f,Dark,.005f);
+            Detail(root,"Entry strip",-2.832f,2.318f,-2.366f,2.273f,.012f,.026f,Warm);
+            Spot("Entry wash",new Vector3(-2.78f,2.265f,-2.232f),new Vector3(-2.78f,.91f,-2.477f),"FFDFC1",1.62f,124,false);
+            Spot("Lobby wash",new Vector3(-1.1f,2.326f,-4.11f),new Vector3(-1.1f,.9f,-4.65f),"FFE5CB",3.8f,115,false);
+            Spot("Lobby fill",new Vector3(-1.43f,2.165f,-2.19f),new Vector3(-1.1f,1.12f,-3.42f),"F8E8DB",1.72f,110,false);
+        }
+
+        Transform slidingDoor;
+        float slide;
+        internal void SlideEntrance(bool open,float dt)
+        {
+            slide=Mathf.MoveTowards(slide,open?1:0,dt/(open ? .54f : .85f));
+            slidingDoor.localPosition=Vector3.right*(1.111f*Mathf.SmoothStep(0,1,slide));
         }
 
         void Lounge()
         {
             // Recess the chairs behind the original collision line, preserving the visitor route at -1.75 m.
-            Box(root,"Entry", -1.56f,1.5f,-2.6f,4.88f,3,.2f,Wall);
+            Box(root,"Entry", -1.56f,1.5f,-2.6f,4.88f,3,.2f,Wall).GetComponent<Renderer>().enabled=false;
             Box(root,"Return wall",3.56f,1.5f,-2.6f,.88f,3,.2f,Wall);
             Box(root,"Gallery",2,2.055f,-2.6f,2.24f,1.89f,.2f,Wall);
             Detail(root,"Niche",2,.555f,-2.849f,2.24f,1.11f,.052f,Oak);

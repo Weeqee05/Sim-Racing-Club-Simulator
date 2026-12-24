@@ -103,7 +103,8 @@ namespace Club
             var shoulder=spine.localPosition+spine.localRotation*new Vector3(.188f*sign,.466f,.025f);
             Curl(limb,sign,grip);
             var wrist=palm+glove*(limb.knuckles.localPosition+new Vector3(0,0,-.113f));
-            var elbow=Bend(shoulder,wrist,.297f,.264f,new Vector3(.44f*sign,-1,-.45f));
+            var elbowPole=Vector3.Lerp(new Vector3(.17f*sign,-.44f,-1),new Vector3(.44f*sign,-1,-.45f),grip);
+            var elbow=Bend(shoulder,wrist,.297f,.264f,elbowPole);
             Bone(limb.upper,elbow,shoulder,.299f);
             Bone(limb.lower,wrist,elbow,.265f);
             limb.hand.SetLocalPositionAndRotation(palm,glove);
@@ -138,7 +139,7 @@ namespace Club
                 lift*=lift;
                 float step=swing*side;
                 float pitch=lift*(24-32*flight);
-                Solve(i,new Vector3(.229f*side,.798f+.043f*step*step,.072f-.163f*step),
+                Solve(i,new Vector3(.231f*side,.771f+.056f*step*step,.081f-.154f*step),
                     Quaternion.Euler(82+step*14,side*7,0),
                     new Vector3(.085f*side,.085f+.118f*lift,offset),Quaternion.Euler(pitch,0,0));
                 Curl(limbs[i],side,.21f);
