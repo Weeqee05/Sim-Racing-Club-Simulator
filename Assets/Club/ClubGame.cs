@@ -8,13 +8,14 @@ namespace Club
 {
     public sealed class ClubGame : MonoBehaviour
     {
-        enum Page { Title, Playing, Paused, Shop, Report, Parts, ReturnParts, Confirm }
+        enum Page { Title, Playing, Paused, Shop, Cart, Report, Parts, ReturnParts, Confirm }
         [SerializeField] Shader lit = null;
         ClubState state;
         ClubRoom room;
         ClubView ui;
         CharacterController body;
-        Page page;
+        Page page,returnPage;
+        float tutorialUntil;
         float pitch, yaw, speedY;
         bool english, placing;
         int turns;
@@ -76,6 +77,7 @@ namespace Club
         void Begin(ClubState next)
         {
             state = next;
+            tutorialUntil=Time.time+8;
             turns = 0;
             placing = state.ReadyToPlace;
             Spawn();
@@ -86,6 +88,7 @@ namespace Club
         void Navigate(Page next)
         {
             bool title = next == Page.Title || next == Page.Confirm;
+            ui.Localize(english);
             room.LocalizeDesk(english,state);
             room.Showcase(title);
             if (title)
@@ -178,12 +181,21 @@ namespace Club
         void ShopFooter() => ui.ShopFooter(T("Отчёт клуба","Club report"),T("Закрыть","Close"),
             ()=>Navigate(Page.Report),()=>Navigate(Page.Playing));
 
+        void Review(string model,string title,string detail,int price,Action buy)
+        {
+            returnPage=page;
+            page=Page.Cart;
+            ui.Basket(model,title,detail,price,state.money,
+                ()=>{ if(page==Page.Cart && state.money>=price)buy(); },
+                ()=>Navigate(returnPage));
+        }
+
         void Report(string funds)
         {
             string next=state.PreferredRate==ClubState.DirectFee ? "D1" : "S1";
             ui.Catalogue(T("Отчёт клуба","Club report"),funds,
                 T("Занято мест   ","Occupied   ")+state.visits.Count+" / "+state.stations.Count+
-                T("     ·     Следующий гость предпочитает ","     ·     Next guest prefers ")+next);
+                T("     ·     Следующий гость предпочитает ","     ·     Next guest prefers ")+next,"report");
             ui.LedgerRow("opening",T("Стартовый капитал","Starting funds"),"","$"+ClubState.Budget);
             ui.LedgerRow("s1-takings","S1    /    "+T("Сеансы","Sessions"),
                 (state.paidVisits-state.premiumVisits)+" × $"+ClubState.Fee,"$"+state.StandardRevenue);
@@ -208,7 +220,7 @@ namespace Club
             string summary = T("Установлено мест  ","Installed rigs  ") + state.stations.Count +
                 "   ·   S1 × " + (state.stations.Count-direct) + "   ·   D1 × " + direct;
             if (pending>0) summary+=T("   ·   Оплачено улучшений  ","   ·   Upgrades pending  ") + pending;
-            var options=ui.Catalogue(T("Оборудование","Equipment"),funds,summary);
+            var options=ui.Catalogue(T("Оборудование","Equipment"),funds,summary,"seat");
             string Balance(int price) => state.money >= price ?
                 T("После покупки   $","Balance after purchase   $") + (state.money-price) :
                 T("Не хватает   $","Short by   $") + (price-state.money);
@@ -219,7 +231,7 @@ namespace Club
                   "Belt drive, pedals, seat, PC and 31.5″ screen. Pick up the kit in storage."),
                 "$"+ClubState.Fee+rate,ordered ? Objective() : Balance(ClubState.Price),
                 "order",ordered ? T("Заказ оформлен","Already ordered") :
-                    T("Купить S1","Buy S1")+"   ·   $"+ClubState.Price,Buy,state.CanOrder);
+                    T("Купить S1","Buy S1"),Buy,state.CanOrder,ClubState.Price,0,Review);
 
             int index=state.NextUpgrade;
             bool installed=index>=0;
@@ -231,13 +243,13 @@ namespace Club
             ui.Offer(options,"D1",T("Улучшение","Upgrade"),
                 T("Прямой привод, профильная рама и изогнутый экран. ","Direct drive, profile frame and curved screen. ")+timing,
                 "$"+ClubState.DirectFee+rate,status,installed ? "upgrade" : "locked",
-                (installed ? T("Улучшить место ","Upgrade rig ")+(index+1) : "D1")+"   ·   $"+ClubState.UpgradePrice,
+                (installed ? T("Улучшить место ","Upgrade rig ")+(index+1) : T("Недоступно","Unavailable")),
                 () =>
                 {
                     if (!state.Upgrade(index)) return;
                     room.SyncEquipment(index);
                     Navigate(Page.Shop);
-                },installed && state.money>=ClubState.UpgradePrice);
+                },installed && state.money>=ClubState.UpgradePrice,ClubState.UpgradePrice,0,Review);
         }
 
         void Parts(string funds)
@@ -247,9 +259,9 @@ namespace Club
             string title=step==1 ? T("Рама и кресло","Frame and seat") :
                 controls ? T("Руль и педали","Wheel and pedals") : T("ПК и монитор","PC and monitor");
             string instruction=state.delivery!=Delivery.None ? Objective() :
-                step==1 ? T("Заберите раму на складе и разместите в зале.","Unpack the frame in storage and place it in the hall.") :
+                step==1 ? T("Выберите раму. Она определяет совместимые детали.","Choose a frame to determine compatible parts.") :
                 T("Распакуйте заказ на складе и нажмите E у рамы.","Unpack in storage, then press E at the frame.");
-            var row=ui.Catalogue(title,funds,step+" / 3     "+instruction);
+            var row=ui.Catalogue(title,funds,step+" / 3     "+instruction,"parts");
             void Option(bool premium,ComponentPack part,string caption,string spec)
             {
                 int price=ClubState.Cost(part);
@@ -257,6 +269,7 @@ namespace Club
                 string label=!fits ? T("Не подходит к раме","Incompatible frame") :
                     state.delivery!=Delivery.None ? T("Заказ оформлен","Order placed") :
                     state.money<price ? T("Не хватает $","Short by $")+(price-state.money) :
+                    !state.CanBuy(part) ? T("Не хватит на полную сборку","Cannot afford the full build") :
                     T("После покупки   $","Balance after purchase   $")+(state.money-price);
                 int total=ClubState.Price+(premium?ClubState.UpgradePrice:0);
                 string estimate=state.Building && fits ?
@@ -264,11 +277,11 @@ namespace Club
                     T("Все три этапа   $","All three stages   $")+total;
                 ui.Offer(row,premium?"D1":"S1",caption,spec,
                     estimate,label,premium?"pro":"basic",
-                    T("Заказать   $","Order   $")+price,()=>
+                    T("В корзину","Add to cart"),()=>
                     {
                         if (!state.BuyPart(part)) return;
                         Navigate(Page.Playing);
-                    },state.CanBuy(part));
+                    },state.CanBuy(part),price,step-1,Review);
             }
             if (step==1)
             {
@@ -358,7 +371,7 @@ namespace Club
                             "   ·   $" + state.Rate(visit.station) + T(" за сеанс", " per session") + "   ·   " + status;
                     }
                     return state.stations.Count > 0 ? T("Ждём посетителя", "Waiting for a guest") :
-                    T("Купите комплект на компьютере", "Order a kit at the computer");
+                    T("Закажите первое место", "Order your first rig");
             }
         }
 
@@ -367,7 +380,8 @@ namespace Club
             if (page==Page.Title) room.AnimateShowroom(Time.unscaledTime);
             if (Input.GetKeyDown(KeyCode.Escape))
             {
-                if (page==Page.Parts || page==Page.ReturnParts || page==Page.Report) Navigate(Page.Shop);
+                if (page==Page.Cart) Navigate(returnPage);
+                else if (page==Page.Parts || page==Page.ReturnParts || page==Page.Report) Navigate(Page.Shop);
                 else if (page == Page.Paused || page == Page.Shop) Navigate(Page.Playing);
                 else if (page == Page.Playing) Navigate(Page.Paused);
                 else if (page == Page.Confirm) Navigate(Page.Title);
@@ -395,7 +409,7 @@ namespace Club
                 room.HidePreview();
             }
             string hint = placing ? Placement(install) : Interact(use);
-            ui.Status("$" + state.money, T("Занято  ","Occupied  ") + state.visits.Count + "/" +
+            ui.Status("$" + state.money, T("Места  ","Rigs  ") + state.visits.Count + "/" +
                 state.stations.Count, Objective(), hint);
         }
 
@@ -408,7 +422,8 @@ namespace Club
                 return "E    " + target.Prompt(english);
             }
             if (state.ReadyToPlace) return T("B    Разместить", "B    Place");
-            return T("WASD    Ходьба   ·   E  Действие   ·   Esc  Пауза","WASD    Walk   ·   E  Use   ·   Esc  Pause");
+            return Time.time<tutorialUntil ? T("WASD    Ходьба      E    Действие      Esc    Пауза",
+                "WASD    Walk      E    Use      Esc    Pause") : "";
         }
 
         internal void RotatePlacement()

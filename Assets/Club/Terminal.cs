@@ -180,6 +180,7 @@ namespace Club
                 controls?T("Руль и педали","Wheel and pedals"):T("ПК и монитор","PC and monitor");
         }
 
+        UnityEngine.UIElements.Image product;
         void BuildTerminal()
         {
             terminal=DisplayPanel("Reception screen",1280,720);
@@ -215,25 +216,25 @@ namespace Club
                 return item;
             }
 
-            Block(0,0,1280,118,"222F3C");
+            Block(0,0,1280,118,"101821");
             for (int i=0;i<3;i++) Block(55+21*i,38,14,42,i==2?"FF764A":"EFF4F8");
             Text("SIM CLUB",45,128,19,380,"F6FAFF",true);
             category=Text("",41,650,21,568,"CCD9E5");
             category.style.unityTextAlign=TextAnchor.MiddleRight;
-            Block(58,192,88,9,"FF764A");
-            model=Text("S1",113,50,201,502,"F6FAFF",true);
+            Block(58,192,88,9,"FF6437");
+            model=Text("S1",106,50,201,502,"F6FAFF");
+            model.style.unityFontDefinition=FontDefinition.FromFont(Resources.Load<Font>("Desk/RussoOne-Regular"));
             contents=Text("",47,54,326,561,"C6D8E6");
             contents.name="desk-state";
             cost=Text("",66,52,413,515,"FFFFFF",true);
             cost.name="desk-price";
-            Block(57,548,490,105,"FF794F");
+            Block(57,548,490,105,"FF764A");
             prompt=Text("",42,60,561,478,"10171F",true);
             prompt.name="desk-action";
             prompt.style.unityTextAlign=TextAnchor.MiddleCenter;
-            Block(641,177,579,476,"202E3B");
-            var drawing=new VisualElement();
-            drawing.generateVisualContent+=OutlineRig;
-            Place(drawing,625,198,600,420);
+            Block(606,118,674,602,"DEE5E8");
+            product=new UnityEngine.UIElements.Image {scaleMode=ScaleMode.ScaleToFit};
+            Place(product,606,154,660,516);
 
             var finish=new Material(shader) {name="Terminal",color=Color.black};
             finish.SetFloat("_Smoothness",.22f);
@@ -256,48 +257,10 @@ namespace Club
             display.GetComponent<Renderer>().sharedMaterial=finish;
         }
 
-        static void OutlineRig(MeshGenerationContext context)
+        void Product(string tier,int stage)
         {
-            var pen=context.painter2D;
-            pen.lineCap=LineCap.Round;
-            pen.lineJoin=LineJoin.Round;
-            void Line(string color,float width,params Vector2[] points)
-            {
-                pen.strokeColor=Tint(color);
-                pen.lineWidth=width;
-                pen.BeginPath();
-                pen.MoveTo(points[0]);
-                for(int i=1;i<points.Length;i++) pen.LineTo(points[i]);
-                pen.Stroke();
-            }
-            const string silver="B5CDDE", hot="FF8456", white="F2FAFF";
-            Line("101920",17,new Vector2(73,362),new Vector2(543,362));
-            Line(silver,13,new Vector2(161,352),new Vector2(161,332));
-            Line(silver,13,new Vector2(484,352),new Vector2(484,332));
-            Line(silver,10,new Vector2(435,327),new Vector2(435,127),new Vector2(412,127));
-            Line(white,16,new Vector2(407,61),new Vector2(407,173));
-            Line(white,16,new Vector2(394,328),new Vector2(353,189),new Vector2(314,189));
-            Line(hot,12,new Vector2(286,155),new Vector2(309,217));
-            Line(silver,9,new Vector2(297,171),new Vector2(333,180));
-            Line(silver,10,new Vector2(424,325),new Vector2(508,291),new Vector2(484,247));
-            Line(hot,12,new Vector2(474,242),new Vector2(496,280));
-            Line(silver,13,new Vector2(195,326),new Vector2(181,275),new Vector2(270,275),new Vector2(261,326));
-            Line(white,18,new Vector2(127,329),new Vector2(514,329));
-            pen.fillColor=Tint("526B82");
-            pen.BeginPath();
-            pen.MoveTo(new(86,70));
-            pen.LineTo(new(128,70));
-            pen.LineTo(new(204,208));
-            pen.LineTo(new(246,228));
-            pen.LineTo(new(282,224));
-            pen.LineTo(new(313,250));
-            pen.LineTo(new(261,285));
-            pen.LineTo(new(171,285));
-            pen.LineTo(new(104,139));
-            pen.ClosePath();
-            pen.Fill();
-            Line(white,10,new Vector2(126,74),new Vector2(213,244),new Vector2(277,224));
-            Line(hot,12,new Vector2(92,76),new Vector2(111,142),new Vector2(177,278),new Vector2(256,278),new Vector2(303,250));
+            model.text=tier;
+            product.image=Resources.Load<Texture2D>("Desk/"+tier+stage);
         }
 
         internal void LocalizeDesk(bool english,ClubState state)
@@ -317,7 +280,9 @@ namespace Club
             if (state.Modular)
             {
                 var part=ordered?state.shipment:state.Required;
-                model.text=(part==ComponentPack.Profile || part==ComponentPack.Direct || part==ComponentPack.Wide) ? "D1" : "S1";
+                Product((part==ComponentPack.Profile || part==ComponentPack.Direct || part==ComponentPack.Wide) ? "D1" : "S1",
+                    part==ComponentPack.Belt || part==ComponentPack.Direct ? 1 :
+                    part==ComponentPack.Wide || part==ComponentPack.Flat ? 2 : 0);
                 contents.text=state.delivery switch
                 {
                     Delivery.InTransit => T("В пути","On the way"),
@@ -331,7 +296,7 @@ namespace Club
                 return;
             }
             bool upgrade=!ordered && state.NextUpgrade>=0;
-            model.text=upgrade ? "D1" : "S1";
+            Product(upgrade?"D1":"S1",0);
             contents.text=state.delivery switch
             {
                 Delivery.InTransit => T("В пути","On the way"),

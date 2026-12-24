@@ -65,3 +65,12 @@ To rebuild with Node.js 24, place the pinned
 under `Logs/ArtSource/` with its original filename and run `node Tools/BakeTraffic.cjs`
 in the project root. The converter checks the source digest and rasterizes the triangles
 into a premultiplied sRGB atlas. Leave alpha transparency processing off on import.
+
+## Interface typography and catalogue
+
+- [Russo One](https://github.com/google/fonts/tree/main/ofl/russoone) for the wordmark, headings and balances.
+- [PT Sans](https://github.com/google/fonts/tree/main/ofl/ptsans) Regular and Bold for controls and Russian and English body copy.
+
+Both families are distributed unmodified under the SIL Open Font License 1.1.
+The original notices and licenses accompany the fonts in `Assets/Club/Resources/Desk`.
+The six product images were rendered in Unity from the game's own rig assemblies.

@@ -70,7 +70,8 @@ namespace Club.Tests
             {
                 Press(root, "new");
                 game.Act(0,true,false);
-                Press(root, "order");
+                Press(root,"order");
+                Press(root,"pay");
                 Assert.AreEqual(3000,game.Current.money);
                 Assert.AreEqual(Delivery.InTransit,game.Current.delivery);
                 var terminal=GameObject.Find("Reception screen").GetComponent<UIDocument>().rootVisualElement;
@@ -295,6 +296,7 @@ namespace Club.Tests
                 Assert.Less(Quaternion.Angle(frozen,pose.wheel.rotation),.1f);
                 game.Act(0,true,false);
                 Press(root,"order");
+                Press(root,"pay");
                 game.Act(3.1f,false,false);
                 Assert.AreEqual(Delivery.Box,game.Current.delivery);
                 Assert.IsTrue(rig.gameObject.activeInHierarchy);
@@ -321,6 +323,7 @@ namespace Club.Tests
             game.Act(0,true,false);
             Press(root,"parts");
             Press(root,"basic");
+            Press(root,"pay");
             game.Act(3.1f,false,false);
             Aim(camera,new Vector3(-1.15f,.03f,1),GameObject.Find("Delivery").transform.position);
             game.Act(0,true,false);
@@ -341,6 +344,7 @@ namespace Club.Tests
             Assert.IsNull(GameObject.Find("Worksite"));
             Assert.IsTrue(game.Current.Valid());
             Press(root,"order");
+            Press(root,"pay");
             Assert.AreEqual(3000,game.Current.money);
         }
 
@@ -374,6 +378,7 @@ namespace Club.Tests
                         Press(root,"back");
                     }
                     Press(root,"pro");
+                    Press(root,"pay");
                     Assert.AreEqual(Delivery.InTransit,game.Current.delivery);
                     game.Act(1.2f,false,false);
                     game.Pause();
@@ -582,6 +587,7 @@ namespace Club.Tests
                 StringAssert.Contains("Upgrade",root.Q<Button>("upgrade").text);
                 yield return Capture("ChoiceEN");
                 Press(root,"order");
+                Press(root,"pay");
                 Assert.AreEqual(1100,game.Current.money);
                 var deskUI=GameObject.Find("Reception screen").GetComponent<UIDocument>().rootVisualElement;
                 Assert.AreEqual("Paid",deskUI.Q<Label>("desk-price").text);
@@ -648,6 +654,7 @@ namespace Club.Tests
                 Assert.IsTrue(root.Q<Button>("upgrade").enabledInHierarchy);
                 yield return Capture("Choice");
                 Press(root,"upgrade");
+                Press(root,"pay");
                 Assert.IsNull(root.Q<Button>("upgrade"));
                 Assert.IsFalse(root.Q<Button>("order").enabledInHierarchy);
                 Assert.AreEqual(1300,game.Current.money);
@@ -754,7 +761,24 @@ namespace Club.Tests
             StringAssert.Contains("0/0",root.Q<Label>("occupancy").text);
             game.Act(0,true,false);
             StringAssert.Contains("Купить",root.Q<Button>("order").text);
+            yield return null;
+            yield return null;
+            var buy=root.Q<Button>("order");
+            var locked=root.Q<Button>("locked");
+            Assert.IsFalse(locked.enabledInHierarchy);
+            Assert.That(locked.worldBound.y,Is.EqualTo(buy.worldBound.y).Within(1f));
+            Assert.LessOrEqual(buy.worldBound.xMax,locked.worldBound.xMin);
             yield return Capture("Shop");
+            Press(root,"order");
+            Assert.AreEqual(ClubState.Budget,game.Current.money);
+            Assert.AreEqual("$3000",root.Q<Label>("projected").text);
+            yield return null;
+            yield return null;
+            Assert.AreSame(root.Q<Button>("edit"),root.focusController.focusedElement);
+            Assert.AreEqual(ClubState.Budget,game.Current.money);
+            yield return Capture("Basket");
+            Press(root,"edit");
+            Assert.AreEqual(Delivery.None,game.Current.delivery);
             Press(root,"back");
             Assert.AreEqual(ClubState.Budget,game.Current.money);
             game.Pause();

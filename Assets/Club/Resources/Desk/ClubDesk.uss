@@ -1,0 +1,84 @@
+.club {
+    --night: #101821;
+    --slate: #1e2c38;
+    --accent: #ff6437;
+    --paper: #e9eef0;
+    --grey: #acbcc7;
+    --mint: #8de6bf;
+    flex-grow: 1;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-size: 17px;
+}
+.club Label { margin: 0; padding: 0; -unity-text-align: middle-left; }
+.club Button {
+    margin: 0;
+    border-width: 0;
+    border-radius: 2px;
+    border-left-width: 4px;
+    border-left-color: rgba(0,0,0,0);
+    background-image: none;
+    background-color: var(--slate);
+    padding: 0 16px;
+    height: 44px;
+    color: white;
+    -unity-text-align: middle-left;
+    font-size: 18px;
+    transition-property: background-color, border-left-color, color;
+    transition-duration: 0.10s;
+}
+.club Button:hover, .club Button:focus { background-color: #374956; border-left-color: var(--accent); }
+.club Button:active { background-color: #526775; }
+.club Button:disabled { background-color: #27323d; color: #95a4b0; opacity: 1; border-left-color: transparent; }
+.club Button.hot { background-color: var(--accent); color: #111820; }
+.club Button.hot:hover, .club Button.hot:focus { background-color: #ff8855; border-left-color: white; }
+.club Button.hot:active { background-color: #f65019; }
+.layer { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.row { flex-direction: row; align-items: center; }
+.between { justify-content: space-between; }
+.middle { justify-content: center; align-items: center; }
+.glass { background-color: rgba(10,17,24,.92); border-radius: 3px; }
+.muted { color: var(--grey); }
+.accent { color: var(--accent); }
+.positive { color: var(--mint); }
+.club .eyebrow { letter-spacing: 1.4px; font-size: 13px; }
+#account { position: absolute; top: 20px; right: 22px; height: 47px; padding: 0 16px; }
+#objective { position: absolute; left: 22px; top: 20px; padding: 10px 15px 11px; border-left-width: 3px; border-left-color: var(--accent); }
+#keys { position: absolute; bottom: 29px; height: 42px; padding: 0 12px 0 2px; }
+.club .key { background-color: var(--paper); border-radius: 3px; padding: 0 7px; min-width: 24px; height: 24px; -unity-text-align: middle-center; color: var(--night); margin: 0 7px 0 10px; }
+#reticle { position: absolute; width: 4px; height: 4px; background-color: white; border-radius: 6px; }
+#notice { position: absolute; bottom: 19px; padding: 9px 24px; color: var(--mint); background-color: var(--night); }
+#front { position: absolute; left: 6%; width: 410px; }
+#front Button { height: 48px; margin-top: 5px; padding-left: 56px; font-size: 20px; width: 316px; background-color: rgba(20,30,40,.88); }
+#front Button:disabled { background-color: rgba(20,30,40,.65); }
+#front Button:hover, #front Button:focus { background-color: #364753; }
+#front Button.hot { background-color: var(--accent); }
+#front Button.hot:hover, #front Button.hot:focus { background-color: #ff8f61; }
+#front Button:active { background-color: #cc512a; }
+#front .sub { font-size: 18px; white-space: normal; margin: 10px 0 20px; max-width: 332px; color: #ccd6de; }
+#front .word { letter-spacing: -2px; }
+#computer { width: 1052px; height: 578px; background-color: var(--night); padding: 5px; border-radius: 9px; }
+#bar { height: 64px; padding: 0 24px; }
+#rail { width: 209px; height: 100%; padding: 18px 9px 12px; background-color: #18232d; }
+#rail Button { padding: 0 6px 0 40px; background-color: transparent; font-size: 16px; height: 45px; margin-top: 4px; }
+#rail Button:hover, #rail Button:focus { background-color: #304454; }
+#rail Button:disabled { color: #8596a6; }
+#rail .current { height: 45px; background-color: #30404e; border-left-width: 4px; border-left-color: var(--accent); margin-top: 4px; padding-left: 40px; }
+#rail .danger { color: #ff9d80; height: 64px; white-space: normal; }
+#workspace { flex-grow: 1; height: 100%; background-color: var(--paper); color: #14202a; padding: 14px 18px; }
+#workspace .summary { color: #475965; margin: 0 0 12px; height: 25px; }
+.card { width: 390px; background-color: white; height: 406px; }
+.card .spec { white-space: normal; color: #405261; height: 47px; }
+.card .rate { color: #12694c; }
+.card .status { color: #4b5b68; }
+.card .issue { color: #993e25; }
+.card Button { margin-top: 25px; -unity-text-align: middle-center; }
+.card Button:disabled { background-color: #dbe2e6; color: #56636e; }
+#bill { width: 654px; background-color: var(--night); padding: 24px; }
+#bill .total { color: var(--mint); }
+#bill .sub { white-space: normal; color: #c2ced9; margin-bottom: 15px; }
+#bill Button { width: 294px; -unity-text-align: middle-center; }
+.entry { height: 58px; margin-bottom: 3px; padding: 0 16px; background-color: white; }
+.entry .muted { color: #516576; }
+.entry .positive { color: #12694c; }
