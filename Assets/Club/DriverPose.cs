@@ -117,19 +117,31 @@ namespace Club
         internal void Stride(float distance)
         {
             if(headphones.activeSelf) headphones.SetActive(false);
-            phase+=distance*4.94f;
-            float swing=Mathf.Sin(phase);
-            spine.SetLocalPositionAndRotation(new Vector3(0,.926f+.031f*swing*swing,0),
-                Quaternion.Euler(4,-7*swing,2*swing));
-            Gaze(phase*.127f,-2,6*swing,-swing);
+            // Advance the gait in metres. The supporting shoe moves back by exactly
+            // the distance travelled. During swing, a cubic returns it to heel strike
+            // with matching velocity on both sides of the hand-off.
+            const float stride=1.21f, support=.54f;
+            phase+=distance/stride;
+            float cycle=(phase-.02f)*Mathf.PI*2;
+            float swing=Mathf.Cos(cycle);
+            float shift=Mathf.Sin(cycle);
+            spine.SetLocalPositionAndRotation(new Vector3(.019f*shift,.948f-.052f*swing*swing,0),
+                Quaternion.Euler(4,-6*swing,1.6f*shift));
+            Gaze(phase*stride/VisitorFlow.WalkSpeed,-2,4*swing,-shift);
             for(int i=0;i<2;i++)
             {
                 int side=2*i-1;
+                float p=Mathf.Repeat(phase+(i==0?.5f:0),1);
+                float flight=Mathf.Clamp01((p-support)/(1-support));
+                float offset=stride*(support*.5f-p+Mathf.SmoothStep(0,1,flight));
+                float lift=Mathf.Sin(Mathf.PI*flight);
+                lift*=lift;
                 float step=swing*side;
-                float lift=Mathf.Max(0,Mathf.Cos(phase)*side);
-                Solve(i,new Vector3(.242f*side,.787f+.027f*lift,.063f-.186f*step),
-                    Quaternion.Euler(80+step*17,0,0),
-                    new Vector3(.086f*side,.085f+.116f*lift,step*.288f),Quaternion.Euler(lift*21,0,0));
+                float pitch=lift*(24-32*flight);
+                Solve(i,new Vector3(.229f*side,.798f+.043f*step*step,.072f-.163f*step),
+                    Quaternion.Euler(82+step*14,side*7,0),
+                    new Vector3(.085f*side,.085f+.118f*lift,offset),Quaternion.Euler(pitch,0,0));
+                Curl(limbs[i],side,.21f);
             }
         }
 

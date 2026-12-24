@@ -595,6 +595,33 @@ namespace Club.Tests
         }
 
         [UnityTest]
+        public IEnumerator PlantedFootStaysStillAtDifferentFrameRates()
+        {
+            yield return SceneManager.LoadSceneAsync("Club");
+            yield return null;
+            var game=Camera.main.GetComponent<ClubGame>();
+            game.enabled=false;
+            var pose=GameObject.Find("Showroom driver").GetComponent<DriverPose>();
+            pose.transform.SetPositionAndRotation(new Vector3(-1.16f,0,-1.75f),Quaternion.Euler(0,90,0));
+            pose.Stride(0);
+            foreach(int fps in new[]{30,60,120})
+            {
+                int planted=0;
+                for(int frame=0;frame<fps;frame++)
+                {
+                    Vector3 left=pose.FootContact(0),right=pose.FootContact(1);
+                    float distance=VisitorFlow.WalkSpeed/fps;
+                    pose.transform.position+=pose.transform.forward*distance;
+                    pose.Stride(distance);
+                    float drift=Mathf.Min(Vector3.Distance(left,pose.FootContact(0)),
+                        Vector3.Distance(right,pose.FootContact(1)));
+                    if(drift<.001f) planted++;
+                }
+                Assert.That(planted,Is.GreaterThanOrEqualTo(fps-1),$"Support at {fps} Hz");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator KeepWalkToAndFromStationClear()
         {
             yield return SceneManager.LoadSceneAsync("Club");

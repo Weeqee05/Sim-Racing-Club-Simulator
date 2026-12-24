@@ -84,9 +84,7 @@ namespace Club
                 }
                 else if (routes.TryGetValue(index,out var path))
                 {
-                    if (!Walk(pair.Value,path.Peek(),dt)) continue;
-                    path.Dequeue();
-                    if (path.Count == 0) Sit(index);
+                    if (Follow(pair.Value,path,dt)) Sit(index);
                 }
                 else
                 {
@@ -110,7 +108,12 @@ namespace Club
 
             if (state.stations.Count == state.visits.Count || (delay -= dt) > 0) return;
             if (!arriving) arriving = room.Customer(Entry,state.paidVisits);
-            if (!Walk(arriving,Desk,dt)) return;
+            var next=Vector3.MoveTowards(arriving.position,Desk,WalkSpeed*dt);
+            var delta=Desk-arriving.position;
+            if(delta.sqrMagnitude>.00001f) arriving.rotation=Quaternion.LookRotation(delta);
+            arriving.GetComponent<DriverPose>().Stride(Vector3.Distance(arriving.position,next));
+            arriving.position=next;
+            if(next!=Desk) return;
             // Prefer the requested tier, then accept the other one if no matching rig is reachable.
             for (int pass=0;pass<2;pass++)
             for (int i=0; i<state.stations.Count; i++)
@@ -137,9 +140,7 @@ namespace Club
                     guest.actor.Stand(guest.rig,guest.path.Peek(),guest.rise);
                     continue;
                 }
-                if (!Walk(guest.actor.transform,guest.path.Peek(),dt)) continue;
-                guest.path.Dequeue();
-                if (guest.path.Count!=0) continue;
+                if (!Follow(guest.actor.transform,guest.path,dt)) continue;
                 Destroy(guest.actor.gameObject);
                 leaving.RemoveAt(i);
             }
@@ -166,14 +167,40 @@ namespace Club
             return false;
         }
 
-        static bool Walk(Transform actor, Vector3 goal, float dt)
+        internal const float WalkSpeed=1.48f;
+
+        // Preserve the exact, collision-checked path. Look ahead around a turn but spend
+        // any time left at a waypoint on the next leg instead of pausing at every tile.
+        static bool Follow(Transform actor,Queue<Vector3> path,float dt)
         {
-            Vector3 delta = goal - actor.position;
-            if (delta.sqrMagnitude > .00001f) actor.rotation = Quaternion.RotateTowards(actor.rotation,Quaternion.LookRotation(delta),dt*570);
-            var next=Vector3.MoveTowards(actor.position,goal,1.6f*dt);
-            actor.GetComponent<DriverPose>().Stride(Vector3.Distance(actor.position,next));
-            actor.position=next;
-            return actor.position == goal;
+            float travelled=0;
+            while(path.Count>0 && dt>0)
+            {
+                var direction=path.Peek()-actor.position;
+                float gap=direction.magnitude;
+                if(gap<.0001f) { path.Dequeue(); continue; }
+                var heading=direction/gap;
+                if(gap<.22f && path.Count>1)
+                {
+                    var iter=path.GetEnumerator();
+                    iter.MoveNext();
+                    var corner=iter.Current;
+                    iter.MoveNext();
+                    var onward=(iter.Current-corner).normalized;
+                    heading=Vector3.Slerp(heading,onward,.5f*(1-gap/.22f));
+                }
+                float speed=WalkSpeed*Mathf.Lerp(.18f,1,Mathf.Clamp01(Vector3.Dot(actor.forward,heading)));
+                float interval=Mathf.Min(dt,1f/30f);
+                float advance=Mathf.Min(gap,speed*interval);
+                float elapsed=advance/speed;
+                actor.rotation=Quaternion.RotateTowards(actor.rotation,Quaternion.LookRotation(heading),elapsed*415);
+                actor.position=Vector3.MoveTowards(actor.position,path.Peek(),advance);
+                travelled+=advance;
+                dt-=elapsed;
+                if(advance>=gap) path.Dequeue();
+            }
+            if(travelled>0) actor.GetComponent<DriverPose>().Stride(travelled);
+            return path.Count==0;
         }
 
         void Sit(int index,bool restored=false)
