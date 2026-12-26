@@ -10,6 +10,9 @@ namespace Club
         static readonly Vector3 Vestibule = new Vector3(-1.1f,0,-3.78f);
         // The alley behind the brick return hides creation and retirement through clear glazing.
         static readonly Vector3 Alley = new Vector3(.31f,0,-3.78f);
+        // Return along the existing shopfront, inside the bike rack. The corner
+        // of the building hides retirement. No additional pedestrian is spawned.
+        static readonly Vector3 Corner = new Vector3(-6.7f,0,-3.78f);
         readonly Queue<Vector3> arrivalPath=new();
         static readonly Vector3 Desk = new Vector3(-2.05f,0,-1.52f);
         static readonly Vector3 Aisle = new Vector3(-1f,0,-1.75f);
@@ -97,7 +100,7 @@ namespace Club
                         var reverse=new Queue<Vector3>(new Stack<Vector3>(exitPath));
                         reverse.Enqueue(Entry);
                         reverse.Enqueue(Vestibule);
-                        reverse.Enqueue(Alley);
+                        reverse.Enqueue(Corner);
                         pair.Value.name="Departing visitor";
                         leaving.Add(new ExitWalk {actor=driver,rig=room.Mount(index),path=reverse});
                     }
@@ -134,7 +137,7 @@ namespace Club
                 // The one-person threshold is shared by both directions. Wait until
                 // the preceding guest has turned off the mat in the vestibule.
                 foreach(var exit in leaving)
-                    if(exit.actor.transform.position.z>-3.65f || exit.actor.transform.position.x<Entry.x+.48f) return;
+                    if(exit.actor.transform.position.z>-3.65f || Mathf.Abs(exit.actor.transform.position.x-Entry.x)<.48f) return;
                 arriving=room.Customer(Alley,state.NextAppearance);
                 arriving.rotation=Quaternion.LookRotation(Vector3.left);
                 arrivalPath.Enqueue(Vestibule);

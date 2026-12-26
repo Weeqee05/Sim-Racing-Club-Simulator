@@ -325,14 +325,37 @@ namespace Club.Tests
                     flow.enabled=true;
                     game.enabled=true;
                 }
-                for(int n=0;n<160;n++)
+                bool passedWindow=false;
+                for(int n=0;n<240;n++)
                 {
                     flow.Tick(.05f);
+                    if(!passedWindow && departing && departing.transform.position.x< -2.45f &&
+                        departing.transform.position.z< -3.65f)
+                    {
+                        passedWindow=true;
+                        Assert.Less(departing.transform.forward.x,-.95f);
+                        game.enabled=flow.enabled=false;
+                        Aim(camera,new Vector3(-.56f,.02f,.18f),new Vector3(-1.76f,1.25f,-2.6f));
+                        game.Act(0,false,false);
+                        yield return Capture("Pavement");
+                        if(System.IO.File.Exists("Logs/ClubShots.request"))
+                        {
+                            double start=Time.realtimeSinceStartupAsDouble;
+                            for(int frame=0;frame<120;frame++)
+                            {
+                                flow.Tick(1f/120);
+                                yield return null;
+                            }
+                            double duration=Time.realtimeSinceStartupAsDouble-start;
+                            Debug.Log($"Club pavement {Screen.width}x{Screen.height}, 120 frames, {120/duration:F1} FPS (Editor, moving guests)");
+                        }
+                        game.enabled=flow.enabled=true;
+                    }
                     if(departing && departing.transform.position.z>-3.65f && !game.Current.IsBusy(0))
                         Assert.IsNull(GameObject.Find("Visitor"),"Allow the departing guest to clear the threshold");
                 }
                 yield return null;
-                Assert.IsTrue(!departing);
+                Assert.IsTrue(passedWindow && !departing);
                 Assert.AreEqual(3200,game.Current.money);
             }
             finally
