@@ -94,9 +94,27 @@ namespace Club
 
         public int NextAppearance => (int)((paidVisits+Walkouts)%3);
 
+        public bool Available(int index) => index>=0 && index<stations.Count &&
+            !stations[index].NeedsCleaning && !IsBusy(index);
+
+        public bool HasAvailableRig()
+        {
+            for(int i=0;i<stations.Count;i++) if(Available(i)) return true;
+            return false;
+        }
+
+        public bool Clean(int index)
+        {
+            if(index<0 || index>=stations.Count || !stations[index].NeedsCleaning || IsBusy(index)) return false;
+            var rig=stations[index];
+            rig.sessionsSinceClean=0;
+            stations[index]=rig;
+            return true;
+        }
+
         public bool TryCheckIn(int index)
         {
-            if (closed || index < 0 || index >= stations.Count || IsBusy(index)) return false;
+            if (closed || !Available(index)) return false;
             int fee = Rate(index);
             if (money > int.MaxValue - fee) return false;
             visits.Add(new Visit {station = index, appearance=NextAppearance, remaining = SessionLength});
@@ -124,6 +142,9 @@ namespace Club
                 visit.remaining -= seconds;
                 if (visit.remaining > 0) continue;
                 visits.RemoveAt(i);
+                var rig=stations[visit.station];
+                rig.sessionsSinceClean++;
+                stations[visit.station]=rig;
                 if (stations[visit.station].equipment == Equipment.Pending)
                     SetEquipment(visit.station, Equipment.DirectDrive);
             }

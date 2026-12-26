@@ -642,6 +642,7 @@ namespace Club.Tests
                 {
                     Assert.IsTrue(state.TryCheckIn(0) && state.Seat(0));
                     state.Advance(ClubState.SessionLength);
+                    if(state.stations[0].NeedsCleaning) Assert.IsTrue(state.Clean(0));
                 }
                 Assert.IsTrue(state.TryCheckIn(0) && state.Seat(0));
                 SaveSlot.Store(game.slot,state);
@@ -757,6 +758,7 @@ namespace Club.Tests
                     System.IO.File.Delete(game.slot+".bak");
                 }
                 state.Advance(ClubState.SessionLength);
+                if(state.stations[0].NeedsCleaning) Assert.IsTrue(state.Clean(0));
             }
         }
 
@@ -876,6 +878,76 @@ namespace Club.Tests
         }
 
         [UnityTest]
+        public IEnumerator CleanAtTheSeatAfterReload()
+        {
+            yield return SceneManager.LoadSceneAsync("Club");
+            yield return null;
+            var camera=Camera.main;
+            var game=camera.GetComponent<ClubGame>();
+            var root=game.GetComponent<UIDocument>().rootVisualElement;
+            var flow=Object.FindAnyObjectByType<VisitorFlow>();
+            game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
+                "club-clean-"+System.Guid.NewGuid().ToString("N")+".xml");
+            try
+            {
+                game.enabled=flow.enabled=false;
+                Press(root,"new");
+                game.Act(0,true,false);
+                Press(root,"order");
+                Press(root,"pay");
+                game.Act(3.1f,false,false);
+                Aim(camera,new Vector3(-1.15f,.03f,1),GameObject.Find("Delivery").transform.position);
+                game.Act(0,true,false);
+                Aim(camera,new Vector3(-1,.03f,-1),new Vector3(1,0,.5f));
+                game.Act(0,false,true);
+                flow.enabled=false;
+                for(int i=0;i<3100;i++) flow.Tick(.05f);
+                Assert.AreEqual(3300,game.Current.money);
+                Assert.IsTrue(game.Current.stations[0].NeedsCleaning && !flow.Approaching);
+                game.Pause();
+                Press(root,"save");
+                Press(root,"load");
+                flow.enabled=false;
+                Assert.IsTrue(game.Current.stations[0].NeedsCleaning);
+                game.Act(0,true,false);
+                Press(root,"floor");
+                yield return Capture("ServiceMap");
+                game.Escape();
+                game.Escape();
+                Aim(camera,new Vector3(-.65f,.02f,-.36f),new Vector3(1,.89f,.5f));
+                game.Act(0,false,false);
+                StringAssert.Contains("уборка",root.Q<Label>("guest-request").text);
+                yield return Capture("Cleaning");
+                game.Pause();
+                Press(root,"language");
+                Press(root,"resume");
+                game.Act(0,false,false);
+                StringAssert.Contains("Cleaning due",root.Q<Label>("guest-request").text);
+                game.Act(0,true,false);
+                Assert.IsTrue(game.Current.Available(0));
+                game.Act(0,true,false);
+                yield return Capture("Wiped");
+                game.Pause();
+                Press(root,"save");
+                Press(root,"load");
+                flow.enabled=false;
+                Assert.IsTrue(game.Current.Available(0));
+                Aim(camera,new Vector3(-.65f,.02f,-.36f),new Vector3(1,.89f,.5f));
+                Assert.AreEqual(3300,game.Current.money);
+                for(int i=0;i<230;i++) flow.Tick(.05f);
+                Assert.AreEqual(3400,game.Current.money);
+                Assert.IsTrue(game.Current.IsBusy(0) && game.Current.Valid());
+                game.Act(0,false,false);
+                yield return Capture("Serviced");
+            }
+            finally
+            {
+                System.IO.File.Delete(game.slot);
+                System.IO.File.Delete(game.slot+".bak");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator UnsuitableRigCostsOneGuestAndNeverCharges()
         {
             yield return SceneManager.LoadSceneAsync("Club");
@@ -893,6 +965,7 @@ namespace Club.Tests
                 {
                     Assert.IsTrue(state.TryCheckIn(0) && state.Seat(0));
                     state.Advance(ClubState.SessionLength);
+                    if(state.stations[0].NeedsCleaning) Assert.IsTrue(state.Clean(0));
                 }
                 if(premiumOnly) Assert.IsTrue(state.Upgrade(0));
                 game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
@@ -975,6 +1048,7 @@ namespace Club.Tests
             {
                 Assert.IsTrue(state.TryCheckIn(0) && state.Seat(0));
                 state.Advance(ClubState.SessionLength);
+                if(state.stations[0].NeedsCleaning) Assert.IsTrue(state.Clean(0));
             }
             Assert.IsTrue(state.Upgrade(1) && state.money==0);
             game.slot=System.IO.Path.Combine(Application.temporaryCachePath,

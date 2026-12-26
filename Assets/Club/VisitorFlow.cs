@@ -33,6 +33,13 @@ namespace Club
         float delay, feedback;
         GuestRequest missed;
         internal bool Approaching => arriving;
+        internal bool Vacated(Transform mount)
+        {
+            foreach(var exit in leaving)
+                if(exit.rig==mount && (exit.rise<1 ||
+                    Vector3.Distance(exit.actor.transform.position,mount.position)<.85f)) return false;
+            return true;
+        }
         internal GuestRequest? LastMiss => feedback>0 ? missed : null;
 
         public void Bind(ClubRoom club, ClubState model)
@@ -144,7 +151,7 @@ namespace Club
                 return;
             }
 
-            if (state.closed || state.stations.Count == state.visits.Count || (delay -= dt) > 0) return;
+            if (state.closed || !state.HasAvailableRig() || (delay -= dt) > 0) return;
             if (!arriving)
             {
                 // The one-person threshold is shared by both directions. Wait until
@@ -165,7 +172,7 @@ namespace Club
             for (int i=0; i<state.stations.Count; i++)
             {
                 int rate=state.Rate(i);
-                if ((rate==request.preference) != (pass==0) || state.IsBusy(i) || !Route(i,out var route)) continue;
+                if ((rate==request.preference) != (pass==0) || !state.Available(i) || !Route(i,out var route)) continue;
                 if (!request.Accepts(rate)) { mismatch=true; continue; }
                 if (!state.TryCheckIn(i)) continue;
                 customers.Add(i,arriving);

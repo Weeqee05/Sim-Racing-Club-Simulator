@@ -16,8 +16,12 @@ namespace Club
     {
         public int x, z, turns;
         public Equipment equipment;
+        public const int CleaningInterval=3;
+        public int sessionsSinceClean;
+        public bool NeedsCleaning => sessionsSinceClean>=CleaningInterval;
         public Station(int x, int z, int turns)
         {
+            sessionsSinceClean=0;
             equipment = Equipment.Standard;
             this.x = x;
             this.z = z;
@@ -135,7 +139,7 @@ namespace Club
                 (shipment != ComponentPack.None && !Compatible(shipment))) return false;
             if (!Building) return true;
             if (Required == ComponentPack.None || !worksite.InsideHall ||
-                worksite.equipment != Equipment.Standard || stations.Exists(worksite.Overlaps)) return false;
+                worksite.sessionsSinceClean!=0 || worksite.equipment != Equipment.Standard || stations.Exists(worksite.Overlaps)) return false;
             return true;
         }
 
@@ -188,7 +192,7 @@ namespace Club
         }
 
         public bool CanPlace(Station spot) => ReadyToPlace &&
-            spot.equipment == Equipment.Standard && spot.InsideHall && !stations.Exists(spot.Overlaps);
+            spot.sessionsSinceClean==0 && spot.equipment == Equipment.Standard && spot.InsideHall && !stations.Exists(spot.Overlaps);
 
         public bool Place(Station spot)
         {
@@ -231,6 +235,8 @@ namespace Club
             if (money < 0 || money != Budget + Revenue - EquipmentPaid) return false;
             for (int i = 0; i < stations.Count; i++)
             {
+                if(stations[i].sessionsSinceClean<0 || stations[i].sessionsSinceClean>Station.CleaningInterval ||
+                    (stations[i].NeedsCleaning && IsBusy(i))) return false;
                 var equipment = stations[i].equipment;
                 if (!stations[i].InsideHall || !Enum.IsDefined(typeof(Equipment), equipment) ||
                     (equipment == Equipment.Pending && !IsBusy(i))) return false;

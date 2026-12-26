@@ -17,7 +17,8 @@ namespace Club
         CharacterController body;
         Page page,returnPage;
         internal Action ConfirmCheckout { get; private set; }
-        float tutorialUntil;
+        float tutorialUntil,cleanNoticeUntil;
+        int cleanedRig=-1;
         float pitch, yaw, speedY;
         bool english, placing;
         int turns, selectedRig;
@@ -81,6 +82,7 @@ namespace Club
         {
             state = next;
             selectedRig=0;
+            cleanedRig=-1;
             tutorialUntil=Time.time+8;
             turns = 0;
             placing = state.ReadyToPlace;
@@ -478,6 +480,8 @@ namespace Club
                         return T("День ","Day ")+state.Day+T("   ·   Баланс за день   ","   ·   Net   ")+
                             (net<0?"−$":net>0?"+$":"$")+Math.Abs(net);
                     }
+                    if(!state.HasAvailableRig() && state.stations.Count>0)
+                        return T("Подойдите к кокпиту и нажмите E","Approach the rig and press E");
                     if(room.Approaching) return T("Гость идёт к стойке","Guest approaching");
                     if(room.LastMiss.HasValue) return T("Ждём следующего гостя","Waiting for next guest");
                     return state.stations.Count > 0 ? T("Ждём посетителя", "Waiting for a guest") :
@@ -533,6 +537,9 @@ namespace Club
             if(state.closed) return state.visits.Count>0?
                 T("Вход закрыт · ждём окончания сеансов","Closed · finishing sessions"):
                 T("Клуб закрыт · откройте смену на ПК","Closed · reopen at the desk");
+            for(int i=0;i<state.stations.Count;i++)
+                if(state.stations[i].NeedsCleaning)
+                    return T("Нужна уборка · место ","Cleaning due · rig ")+(i+1);
             if(room.LastMiss is GuestRequest missed)
                 return missed.needsDirect ? T("Гость ушёл · нужен D1","Guest left · D1 required") :
                     T("Гость ушёл · бюджет $","Guest left · budget $")+missed.budget;
@@ -541,8 +548,24 @@ namespace Club
 
         string Interact(bool use)
         {
-            if (Physics.Raycast(transform.position, transform.forward, out var hit, 2.4f) &&
-                room.actions.TryGetValue(hit.collider, out var target))
+            if(Physics.Raycast(transform.position,transform.forward,out var hit,2.4f))
+            {
+                int index=room.HitRig(hit.collider);
+                if(index>=0 && state.stations[index].NeedsCleaning)
+                {
+                    if(!room.Vacated(index)) return T("Подождите, пока гость встанет","Wait for the guest to leave");
+                    if(use && state.Clean(index))
+                    {
+                        cleanedRig=index;
+                        cleanNoticeUntil=Time.time+1.8f;
+                        return T("Кокпит готов","Rig ready");
+                    }
+                    return T("E    Протереть руль и кресло","E    Wipe wheel and seat");
+                }
+                if(index>=0 && index==cleanedRig && Time.time<cleanNoticeUntil && state.Available(index))
+                    return T("Кокпит готов","Rig ready");
+            }
+            if (hit.collider && room.actions.TryGetValue(hit.collider, out var target))
             {
                 if (use) target.Use();
                 if(target==computer && state.closed) return T("E    Итоги дня","E    Day summary");

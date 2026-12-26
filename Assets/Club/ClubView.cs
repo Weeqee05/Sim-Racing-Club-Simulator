@@ -367,9 +367,9 @@ namespace Club
                 var pin=AddButton(map,"rig-"+i,(i+1)+"  /  "+
                     (station.equipment==Equipment.DirectDrive?"D1":"S1"),()=>pick(index),true);
                 pin.AddToClassList("pin");
-                if(state.IsBusy(i))
+                if(state.IsBusy(i) || station.NeedsCleaning)
                 {
-                    var marker=Write(pin,T("ЗАНЯТО","BUSY"),12,"occupied",bold);
+                    var marker=Write(pin,station.NeedsCleaning?T("УБОРКА","CLEAN"):T("ЗАНЯТО","BUSY"),12,"occupied",bold);
                     marker.style.top=station.turns%2==0?109:59;
                 }
                 if(selected==i)
@@ -404,7 +404,7 @@ namespace Club
             card.Add(still);
             var header=Box(card,"row between");
             Write(header,premium?"D1":"S1",20,"",display);
-            Write(header,busy?T("Занято","Occupied"):T("Свободно","Available"),17,"",bold);
+            Write(header,busy?T("Занято","Occupied"):rig.NeedsCleaning?T("Нужна уборка","Needs cleaning"):T("Свободно","Available"),17,"",bold);
             Write(card,"$"+state.Rate(selected)+T(" за сеанс"," per session"),18,"",bold).name="active-fee";
             int cost=ClubState.UpgradePrice;
             if(!premium&&!pending)
@@ -510,6 +510,7 @@ namespace Club
             objective.text=task;
             goal.text=task.StartsWith(T("Место ","Rig "),StringComparison.Ordinal) ?
                 (task.Contains("\n")?T("СЕАНСЫ","SESSIONS"):T("СЕАНС","SESSION")) :
+                request.StartsWith(T("Нужна уборка","Cleaning due"),StringComparison.Ordinal) ? T("ОБСЛУЖИВАНИЕ","MAINTENANCE") :
                 request.Length>0 ? T("РЕСЕПШЕН","RECEPTION") : T("ЗАДАЧА","OBJECTIVE");
             if (lastHint==hint)return;
             lastHint=hint;

@@ -71,6 +71,26 @@ namespace Club.Tests
         }
 
         [NUnit.Framework.Test]
+        public void CleaningBlocksOnlyTheUsedRig()
+        {
+            var s=ClubState.NewGame();
+            foreach(int x in new[]{3,10})
+                Check(s.Order() && s.Receive() && s.Unpack() && s.Place(new Station(x,2,0)));
+            for(int i=0;i<3;i++)
+            {
+                Check(s.TryCheckIn(0) && !s.Clean(0) && s.Seat(0));
+                s.Advance(ClubState.SessionLength);
+            }
+            Check(s.Valid() && !s.TryCheckIn(0) && s.TryCheckIn(1) && s.money==1400);
+            Check(!s.HasAvailableRig() && !s.Clean(1) && !s.Clean(-1) && !s.Clean(2));
+            Check(s.Clean(0) && !s.Clean(0) && s.Available(0) && s.money==1400);
+            var rig=s.stations[0];
+            rig.sessionsSinceClean=4;
+            s.stations[0]=rig;
+            Check(!s.Valid());
+        }
+
+        [NUnit.Framework.Test]
         public void DemandRespectsBudgetAndTrainingRequirements()
         {
             var s=ClubState.NewGame();
@@ -86,6 +106,7 @@ namespace Club.Tests
                 {
                     Check(s.TryCheckIn(0) && s.Seat(0));
                     s.Advance(ClubState.SessionLength);
+                    if(s.stations[0].NeedsCleaning) Check(s.Clean(0));
                 }
                 Check(s.Valid());
             }

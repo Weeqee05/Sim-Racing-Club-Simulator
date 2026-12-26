@@ -167,6 +167,9 @@ namespace Club
 
         internal Transform Mount(int index) => stations[index].transform;
 
+        internal int HitRig(Collider hit) => stations.IndexOf(hit.gameObject);
+        internal bool Vacated(int index) => visitors.Vacated(Mount(index));
+
         ClubState renderedState;
 
         void RefreshWorksite(ClubState state)
