@@ -27,7 +27,10 @@ namespace Club
         ClubRoom room;
         ClubState state;
         Transform arriving;
-        float delay;
+        float delay, feedback;
+        GuestRequest missed;
+        internal bool Approaching => arriving;
+        internal GuestRequest? LastMiss => feedback>0 ? missed : null;
 
         public void Bind(ClubRoom club, ClubState model)
         {
@@ -44,6 +47,7 @@ namespace Club
             routes.Clear();
             departure.Clear();
             delay = 1;
+            feedback=0;
             int ordinal=state.paidVisits-state.visits.Count;
             foreach (var visit in state.visits)
             {
@@ -68,6 +72,7 @@ namespace Club
         internal void Tick(float dt)
         {
             if (dt <= 0 || state == null) return;
+            if(feedback>0) feedback-=dt;
             bool sensor=arriving && arriving.position.z<-1.88f && arriving.position.x<Entry.x+.38f;
             foreach(var exit in leaving)
             {
@@ -128,7 +133,7 @@ namespace Club
                 // the preceding guest has turned off the mat in the vestibule.
                 foreach(var exit in leaving)
                     if(exit.actor.transform.position.z>-3.65f || exit.actor.transform.position.x<Entry.x+.48f) return;
-                arriving=room.Customer(Alley,state.paidVisits);
+                arriving=room.Customer(Alley,(int)((state.paidVisits+state.Walkouts)%3));
                 arriving.rotation=Quaternion.LookRotation(Vector3.left);
                 arrivalPath.Enqueue(Vestibule);
                 arrivalPath.Enqueue(Entry);
@@ -136,19 +141,36 @@ namespace Club
                 return;
             }
             if (!Follow(arriving,arrivalPath,dt)) return;
-            // Prefer the requested tier, then accept the other one if no matching rig is reachable.
+            var request=state.NextGuest;
+            bool mismatch=false;
             for (int pass=0;pass<2;pass++)
             for (int i=0; i<state.stations.Count; i++)
             {
-                if ((state.Rate(i)==state.PreferredRate) != (pass==0)) continue;
-                if (state.IsBusy(i) || !Route(i,out var route) || !state.TryCheckIn(i)) continue;
+                int rate=state.Rate(i);
+                if ((rate==request.preference) != (pass==0) || state.IsBusy(i) || !Route(i,out var route)) continue;
+                if (!request.Accepts(rate)) { mismatch=true; continue; }
+                if (!state.TryCheckIn(i)) continue;
                 customers.Add(i,arriving);
                 routes.Add(i,route);
                 arriving = null;
                 delay = 7;
                 return;
             }
-            delay = 2;
+            if(mismatch)
+            {
+                if(request.needsDirect) state.missingDirect++;
+                else state.overBudget++;
+                missed=request;
+                feedback=4;
+                arriving.name="Unserved visitor";
+                leaving.Add(new ExitWalk {
+                    actor=arriving.GetComponent<DriverPose>(),rise=1,
+                    path=new Queue<Vector3>(new[]{Entry,Vestibule,Alley})
+                });
+                arriving=null;
+                delay=5;
+            }
+            else delay=2;
         }
 
         void UpdateExits(float dt)

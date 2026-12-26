@@ -240,6 +240,21 @@ namespace Club.Tests
                     Aim(camera,new Vector3(-.56f,.02f,.18f),new Vector3(-1.76f,1.25f,-2.6f));
                     game.Act(0,false,false);
                     yield return Capture("Frontage");
+                    // Traverse the public aisle parallel to the glazing at standing eye height.
+                    Aim(camera,new Vector3(-1.04f,.02f,.18f),new Vector3(-2.24f,1.25f,-2.6f));
+                    var manager=camera.GetComponentInParent<CharacterController>();
+                    var origin=manager.transform.position;
+                    double passStart=Time.realtimeSinceStartupAsDouble;
+                    for(int frame=1;frame<=120;frame++)
+                    {
+                        manager.Move(Vector3.right*.008f);
+                        yield return null;
+                    }
+                    double passTime=Time.realtimeSinceStartupAsDouble-passStart;
+                    float travel=manager.transform.position.x-origin.x;
+                    Assert.Greater(travel,.84f);
+                    Debug.Log($"Club frontage {Screen.width}x{Screen.height}, {travel:F2} m, 120 frames, {120/passTime:F1} FPS (Editor, scripted strafe)");
+                    yield return Capture("SideView");
                     Aim(camera,new Vector3(-2.73f,.02f,-1.56f),new Vector3(-2.36f,1.34f,-6.8f));
                     game.Act(0,false,false);
                     yield return Capture("Street");
@@ -655,6 +670,91 @@ namespace Club.Tests
             {
                 System.IO.File.Delete(game.slot);
                 System.IO.File.Delete(game.slot+".bak");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator UnsuitableRigCostsOneGuestAndNeverCharges()
+        {
+            yield return SceneManager.LoadSceneAsync("Club");
+            yield return null;
+            var game=Camera.main.GetComponent<ClubGame>();
+            var root=game.GetComponent<UIDocument>().rootVisualElement;
+            var flow=Object.FindAnyObjectByType<VisitorFlow>();
+            game.enabled=flow.enabled=false;
+            foreach(bool premiumOnly in new[]{true,false})
+            {
+                var state=ClubState.NewGame();
+                Assert.IsTrue(state.Order() && state.Receive() && state.Unpack() && state.Place(new Station(5,2,0)));
+                int paid=premiumOnly?3:5;
+                for(int i=0;i<paid;i++)
+                {
+                    Assert.IsTrue(state.TryCheckIn(0) && state.Seat(0));
+                    state.Advance(ClubState.SessionLength);
+                }
+                if(premiumOnly) Assert.IsTrue(state.Upgrade(0));
+                game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
+                    "club-demand-"+System.Guid.NewGuid().ToString("N")+".xml");
+                try
+                {
+                    SaveSlot.Store(game.slot,state);
+                    game.Pause();
+                    if(!premiumOnly) Press(root,"language");
+                    Press(root,"load");
+                    flow.enabled=false;
+                    var live=game.Current;
+                    Assert.IsFalse(live.NextGuest.Accepts(live.Rate(0)));
+                    for(int i=0;i<54;i++) flow.Tick(.05f);
+                    Aim(Camera.main,new Vector3(-.48f,.02f,.073f),new Vector3(-1.06f,1.08f,-2.61f));
+                    game.Act(0,false,false);
+                    var request=root.Q<Label>("guest-request");
+                    StringAssert.Contains(premiumOnly?"$100":"D1 only",request.text);
+                    Assert.AreEqual(premiumOnly?"Гость идёт к стойке":"Guest approaching",
+                        root.Q<Label>("session-lines").text);
+                    if(premiumOnly) yield return Capture("Budget");
+                    for(int i=0;i<70 && live.Walkouts==0;i++) flow.Tick(.05f);
+                    Assert.AreEqual(1,live.Walkouts);
+                    Assert.AreEqual(premiumOnly?1:0,live.overBudget);
+                    Assert.AreEqual(premiumOnly?0:1,live.missingDirect);
+                    Assert.AreEqual(paid,live.paidVisits);
+                    Assert.AreEqual(0,live.visits.Count);
+                    Assert.AreEqual(state.money,live.money);
+                    Assert.IsTrue(live.Valid());
+                    Assert.IsNotNull(GameObject.Find("Unserved visitor"));
+                    game.Act(0,false,false);
+                    StringAssert.Contains(premiumOnly?"Гость ушёл":"Guest left",request.text);
+                    for(int i=0;i<27;i++) flow.Tick(.05f);
+                    game.Act(0,false,false);
+                    if(premiumOnly) yield return Capture("Walkout");
+                    for(int i=0;i<44;i++) flow.Tick(.05f);
+                    yield return null;
+                    Assert.IsNull(GameObject.Find("Unserved visitor"));
+                    Assert.AreEqual(state.money,live.money);
+                    Aim(Camera.main,new Vector3(-2.7f,.03f,-2.05f),new Vector3(-2.7f,1.29f,-.65f));
+                    game.Act(0,true,false);
+                    Press(root,"report");
+                    Assert.AreEqual("1",root.Q<Label>("walkouts").text);
+                    yield return Capture(premiumOnly?"Lost":"LostEN");
+                    Press(root,"back");
+                    Press(root,"back");
+                    game.Pause();
+                    Press(root,"save");
+                    Press(root,"load");
+                    flow.enabled=false;
+                    live=game.Current;
+                    Assert.AreEqual(1,live.Walkouts);
+                    Assert.IsTrue(live.NextGuest.Accepts(live.Rate(0)));
+                    for(int i=0;i<180;i++) flow.Tick(.05f);
+                    Assert.AreEqual(paid+1,live.paidVisits);
+                    Assert.AreEqual(state.money+live.Rate(0),live.money);
+                    Assert.AreEqual(VisitStage.Driving,live.visits[0].stage);
+                    Assert.IsTrue(live.Valid());
+                }
+                finally
+                {
+                    System.IO.File.Delete(game.slot);
+                    System.IO.File.Delete(game.slot+".bak");
+                }
             }
         }
 

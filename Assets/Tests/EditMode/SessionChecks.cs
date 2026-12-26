@@ -45,6 +45,32 @@ namespace Club.Tests
         }
 
         [NUnit.Framework.Test]
+        public void DemandRespectsBudgetAndTrainingRequirements()
+        {
+            var s=ClubState.NewGame();
+            Check(s.Order() && s.Receive() && s.Unpack() && s.Place(new Station(5,2,0)));
+            for(int i=0;i<6;i++)
+            {
+                var guest=s.NextGuest;
+                Check(guest.Accepts(ClubState.DirectFee)==(i!=3));
+                Check(guest.Accepts(ClubState.Fee)==(i!=5));
+                if(i==3) s.overBudget++;
+                else if(i==5) s.missingDirect++;
+                else
+                {
+                    Check(s.TryCheckIn(0) && s.Seat(0));
+                    s.Advance(ClubState.SessionLength);
+                }
+                Check(s.Valid());
+            }
+            Check(s.Walkouts==2 && s.paidVisits==4 && s.Revenue==400);
+            s.overBudget=-1;
+            Check(!s.Valid());
+            s.overBudget=int.MaxValue;
+            Check(!s.Valid());
+        }
+
+        [NUnit.Framework.Test]
         public void EquipmentAndLegacyOrders()
         {
             const string old="<ClubState><version>1</version><money>3000</money>"+
@@ -52,6 +78,7 @@ namespace Club.Tests
             using (var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(old)))
             {
                 var state=SaveSlot.Read(stream);
+                Check(state.Walkouts==0 && state.NextGuest.preference==ClubState.Fee);
                 Check(state.Remaining==3 && state.AdvanceDelivery(3) && state.Unpack());
                 var spot=new Station(1,0,0);
                 var hacked=spot;

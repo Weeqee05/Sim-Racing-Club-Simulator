@@ -13,13 +13,37 @@ namespace Club
         public float remaining;
     }
 
+    // A preference can be flexible. A spending cap and a hardware requirement cannot.
+    public readonly struct GuestRequest
+    {
+        public readonly int preference, budget;
+        public readonly bool needsDirect;
+        public GuestRequest(int preference,int budget,bool needsDirect=false)
+        {
+            this.preference=preference;
+            this.budget=budget;
+            this.needsDirect=needsDirect;
+        }
+
+        public bool Accepts(int fee) => fee<=budget && (!needsDirect || fee==ClubState.DirectFee);
+    }
+
     public sealed partial class ClubState
     {
         public const int Fee = 100, DirectFee = 175;
         public const float SessionLength = 30f;
         public int paidVisits, premiumVisits;
-        // The paid visit ordinal survives save/load and keeps repeat arrivals deterministic.
-        public int PreferredRate => paidVisits % 3 == 2 ? DirectFee : Fee;
+        // Missing counters in v1 saves default to zero. A walkout advances demand
+        // once, but never affects the paid session ledger or the bank balance.
+        public int overBudget, missingDirect;
+        public long Walkouts => (long)overBudget+missingDirect;
+        public GuestRequest NextGuest => ((paidVisits+Walkouts)%6) switch
+        {
+            2 => new GuestRequest(DirectFee,DirectFee),
+            3 => new GuestRequest(Fee,Fee),
+            5 => new GuestRequest(DirectFee,DirectFee,true),
+            _ => new GuestRequest(Fee,DirectFee)
+        };
         public int Rate(int index) => stations[index].equipment == Equipment.DirectDrive ? DirectFee : Fee;
         public List<Visit> visits = new List<Visit>();
 
@@ -62,7 +86,8 @@ namespace Club
 
         bool ValidVisits()
         {
-            if (visits == null || paidVisits < visits.Count || visits.Count > stations.Count ||
+            if (overBudget<0 || missingDirect<0 || Walkouts>paidVisits ||
+                visits == null || paidVisits < visits.Count || visits.Count > stations.Count ||
                 (stations.Count == 0 && paidVisits != 0)) return false;
             int activePremium = 0;
             var occupied = new HashSet<int>();

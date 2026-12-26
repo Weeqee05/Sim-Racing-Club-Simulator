@@ -209,10 +209,10 @@ namespace Club
 
         void Report(string funds)
         {
-            string next=state.PreferredRate==ClubState.DirectFee ? "D1" : "S1";
+            string next=ClubView.RequestText(state.NextGuest,english);
             ui.Catalogue(T("Отчёт клуба","Club report"),funds,
                 T("Занято мест   ","Occupied   ")+state.visits.Count+" / "+state.stations.Count+
-                T("     ·     Следующий гость предпочитает ","     ·     Next guest prefers ")+next,"report");
+                T("   •   Далее — ","   •   Next — ")+next,"report");
             ui.LedgerRow("opening",T("Стартовый капитал","Starting funds"),"","$"+ClubState.Budget);
             ui.LedgerRow("s1-takings","S1    /    "+T("Сеансы","Sessions"),
                 (state.paidVisits-state.premiumVisits)+" × $"+ClubState.Fee,"$"+state.StandardRevenue);
@@ -224,6 +224,9 @@ namespace Club
                 T("С учётом заказов и возвратов","Includes orders and refunds"),
                 (state.EquipmentPaid>0?"−$":"$")+state.EquipmentPaid);
             ui.LedgerRow("available",T("На счёте","Available funds"),"",funds,true);
+            ui.LedgerRow("walkouts",T("Ушли без сеанса","Guests lost"),
+                T("Не хватило денег  ","Over budget  ")+state.overBudget+T("    /    Нужен D1  ","    /    D1 required  ")+
+                state.missingDirect,state.Walkouts.ToString());
         }
 
         void Catalogue(string funds)
@@ -433,6 +436,8 @@ namespace Club
                         return Line(first)+"\n"+Line(second)+(state.visits.Count>2 ?
                             T("\nЕщё мест   ","\nOther rigs   ")+(state.visits.Count-2) : "");
                     }
+                    if(room.Approaching) return T("Гость идёт к стойке","Guest approaching");
+                    if(room.LastMiss.HasValue) return T("Ждём следующего гостя","Waiting for next guest");
                     return state.stations.Count > 0 ? T("Ждём посетителя", "Waiting for a guest") :
                     T("Закажите первое место", "Order your first rig");
             }
@@ -478,7 +483,15 @@ namespace Club
             }
             string hint = placing ? Placement(install) : Interact(use);
             ui.Status("$" + state.money, T("Места  ","Rigs  ") + state.visits.Count + "/" +
-                state.stations.Count, Objective(), hint);
+                state.stations.Count, Objective(), hint, DeskStatus());
+        }
+
+        string DeskStatus()
+        {
+            if(room.LastMiss is GuestRequest missed)
+                return missed.needsDirect ? T("Гость ушёл · нужен D1","Guest left · D1 required") :
+                    T("Гость ушёл · бюджет $","Guest left · budget $")+missed.budget;
+            return room.Approaching ? ClubView.RequestText(state.NextGuest,english) : "";
         }
 
         string Interact(bool use)

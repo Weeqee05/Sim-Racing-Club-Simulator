@@ -9,7 +9,7 @@ namespace Club
         readonly VisualElement root,hud,menu,help,shade;
         readonly PanelSettings settings;
         readonly Texture2D fade;
-        readonly Label cash,occupancy,objective,note,goal;
+        readonly Label cash,occupancy,objective,note,goal,guest;
         readonly Font display=Resources.Load<Font>("Desk/RussoOne-Regular");
         readonly Font regular=Resources.Load<Font>("Desk/PT_Sans-Web-Regular");
         readonly Font bold=Resources.Load<Font>("Desk/PT_Sans-Web-Bold");
@@ -130,6 +130,10 @@ namespace Club
             objective=Write(mission,"",17,"",bold);
             objective.name="session-lines";
             objective.style.marginTop=2;
+            guest=Write(mission,"",16,"accent",bold);
+            guest.name="guest-request";
+            guest.style.marginTop=4;
+            guest.style.display=DisplayStyle.None;
             help=Box(hud,"row glass","keys");
             Box(hud,"","reticle");
             shade=Box(root,"layer");
@@ -430,13 +434,29 @@ namespace Club
             Action("back",close,back);
         }
 
-        public void Status(string balance,string capacity,string task,string hint)
+        internal static string RequestText(GuestRequest request,bool english)
         {
+            if(request.needsDirect) return english ? "Training · D1 only" : "Тренировка · только D1";
+            if(request.budget==ClubState.Fee)
+                return (english ? "Budget · up to $" : "Бюджет до $")+request.budget;
+            return request.preference==ClubState.DirectFee ?
+                (english ? "Enthusiast · prefers D1" : "Энтузиаст · предпочитает D1") :
+                (english ? "Casual · prefers S1" : "Новичок · предпочитает S1");
+        }
+
+        public void Status(string balance,string capacity,string task,string hint,string request)
+        {
+            if(guest.text!=request)
+            {
+                guest.text=request;
+                guest.style.display=request.Length>0?DisplayStyle.Flex:DisplayStyle.None;
+            }
             cash.text=balance;
             occupancy.text=capacity;
             objective.text=task;
             goal.text=task.StartsWith(T("Место ","Rig "),StringComparison.Ordinal) ?
-                (task.Contains("\n")?T("СЕАНСЫ","SESSIONS"):T("СЕАНС","SESSION")) : T("ЗАДАЧА","OBJECTIVE");
+                (task.Contains("\n")?T("СЕАНСЫ","SESSIONS"):T("СЕАНС","SESSION")) :
+                request.Length>0 ? T("РЕСЕПШЕН","RECEPTION") : T("ЗАДАЧА","OBJECTIVE");
             if (lastHint==hint)return;
             lastHint=hint;
             help.Clear();
