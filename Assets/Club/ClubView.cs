@@ -86,6 +86,7 @@ namespace Club
                     case "funds": Path(false,20,8,4,8,4,6,16,3,16,8,21,8,21,20,4,20,4,8);Path(false,21,12,15,12,15,16,21,16);break;
                     case "floor":Path(false,3,3,21,3,21,21,3,21,3,3);Path(false,10,3,10,13,3,13);Path(false,15,12,21,12);break;
                     case "goal": Path(false,5,21,5,4,20,4,17,9,20,14,5,14);break;
+                    case "return-floor":Path(false,9,3,3,3,3,21,9,21);Path(false,8,12,21,12,15,6);Path(false,21,12,15,18);break;
                     case "day":Path(false,3,5,21,5,21,21,3,21,3,5);Path(false,3,10,21,10);Path(false,8,3,8,7);Path(false,16,3,16,7);Path(false,8,15,11,18,16,13);break;
                     case "close-day":Path(false,5,10,19,10,19,21,5,21,5,10);Path(false,8,10,8,7,10,4,14,4,16,7,16,10);Path(false,12,15,12,17);break;
                     case "open-day":Path(false,5,10,19,10,19,21,5,21,5,10);Path(false,8,10,8,7,10,4,14,4,16,7);Path(false,12,15,12,17);break;
@@ -420,6 +421,56 @@ namespace Club
             Write(card,info,16,"explanation");
             AddButton(card,"fit",pending?T("Оплачено","Paid"):premium?T("Установлено","Installed"):
                 T("Улучшить до D1   $","Upgrade to D1   $")+cost,review,!pending&&!premium&&state.money>=cost,true);
+        }
+
+        public void Shift(VisualElement row,ClubState state,bool closing,Action toggle)
+        {
+            var ledger=Box(row,"shift-sheet");
+            string Signed(long n)=>(n<0?"−$":n>0?"+$":"$")+Math.Abs(n);
+            void Line(string id,string caption,string value,bool strong=false)
+            {
+                var line=Box(ledger,"row between shift-line");
+                Write(line,caption,18,"",strong?bold:regular);
+                Write(line,value,strong?22:19,"",display).name=id;
+            }
+            Write(ledger,T("ДВИЖЕНИЕ СРЕДСТВ","CASH FLOW"),14,"shift-caption",bold);
+            Line("day-start",T("На начало дня","Opening funds"),"$"+(state.money-state.TodayNet));
+            Line("day-sales",T("Выручка","Revenue"),Signed(state.TodayRevenue));
+            Line("day-cost",T("Оборудование","Equipment"),Signed(-state.TodayCost));
+            Line("day-net",T("Изменение баланса","Net cash flow"),Signed(state.TodayNet),true);
+            Spacer(ledger);
+            var total=Box(ledger,"shift-total");
+            Write(total,T("На счёте","Available funds"),18,"",bold);
+            Write(total,"$"+state.money,31,"positive",display).name="day-end";
+
+            var visitors=Box(row,"shift-sheet");
+            var head=Box(visitors,"row between");
+            Write(head,T("ОПЛАЧЕНО СЕАНСОВ","PAID SESSIONS"),14,"shift-caption",bold);
+            Write(head,state.TodaySessions.ToString(),22,"",display).name="day-sessions";
+            void Tier(string label,int count,int rate,string tint)
+            {
+                var caption=Box(visitors,"row between tier-caption");
+                Write(caption,label+"     × "+count,18,"",bold);
+                Write(caption,"$"+(long)count*rate,18,"",display);
+                var bar=Box(visitors,"tier-bar");
+                var amount=Box(bar,tint);
+                amount.style.width=Length.Percent(100f*count/Math.Max(state.TodaySessions,1));
+                amount.style.height=8;
+            }
+            Tier("S1",state.TodaySessions-state.TodayDirect,ClubState.Fee,"standard-share");
+            Tier("D1",state.TodayDirect,ClubState.DirectFee,"direct-share");
+            void Count(string id,string text,long value)
+            {
+                var caption=Box(visitors,"row between shift-count");
+                Write(caption,text,17);
+                Write(caption,value.ToString(),18,"",bold).name=id;
+            }
+            Count("day-active",T("Идёт сеансов","Active sessions"),state.visits.Count);
+            Count("day-lost",T("Ушли без сеанса","Guests lost"),state.TodayLost);
+            Spacer(visitors);
+            string id=state.closed?"open-day":"close-day";
+            string action=state.closed?T("Начать новый день","Start next day"):T("Закрыть клуб","Close club");
+            AddButton(visitors,id,action,toggle,!closing,state.closed,id);
         }
 
         public void LedgerRow(string id,string title,string detail,string amount,bool highlight=false)

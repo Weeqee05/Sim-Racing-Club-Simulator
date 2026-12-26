@@ -212,7 +212,9 @@ namespace Club
             get
             {
                 int kits = stations.Count + (delivery == Delivery.None || Modular ? 0 : 1);
-                int upgrades = stations.FindAll(s => s.equipment != Equipment.Standard).Count;
+                int upgrades = 0;
+                foreach(var station in stations)
+                    if(station.equipment!=Equipment.Standard) upgrades++;
                 return kits*Price + upgrades*UpgradePrice + PartsPaid;
             }
         }

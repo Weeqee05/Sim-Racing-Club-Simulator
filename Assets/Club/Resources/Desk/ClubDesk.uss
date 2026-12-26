@@ -107,3 +107,15 @@
 #checkout-item { margin: 18px 0; padding: 14px; background-color: #1d2c38; }
 #checkout-item #product { width: 224px; height: 112px; background-color: #dee5e8; }
 .card .shipment { color: #204966; background-color: #e4f1f7; padding-left: 8px; }
+
+.shift-sheet { width: 390px; height: 432px; background-color: white; padding: 20px; }
+.shift-sheet .shift-caption { color: #4a6070; height: 28px; letter-spacing: 1px; }
+.shift-line { height: 61px; border-bottom-color: #dce4e7; border-bottom-width: 1px; }
+.shift-total { height: 95px; justify-content: center; background-color: var(--slate); color: white; padding: 0 18px; }
+.tier-caption { height: 46px; margin-top: 8px; }
+.tier-bar { background-color: #e7edef; height: 8px; margin-bottom: 12px; }
+.standard-share { background-color: #276c63; }
+.direct-share { background-color: #dc5632; }
+.shift-count { height: 45px; border-bottom-color: #dce4e7; border-bottom-width: 1px; }
+.shift-sheet Button { height: 48px; padding-left: 50px; -unity-text-align: middle-left; }
+.shift-sheet Button:disabled { color: #516576; background-color: #dbe2e6; }

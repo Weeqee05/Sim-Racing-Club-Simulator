@@ -12,6 +12,7 @@ namespace Club
         [SerializeField] Shader lit = null;
         ClubState state;
         ClubRoom room;
+        Target computer;
         ClubView ui;
         CharacterController body;
         Page page,returnPage;
@@ -40,8 +41,9 @@ namespace Club
         {
             slot = Path.Combine(Application.persistentDataPath, "club-v1.xml");
             state = ClubState.NewGame();
+            computer=new Target("Каталог","Catalogue",()=>Navigate(state.closed?Page.Day:Page.Shop));
             room = new ClubRoom(lit,
-                new Target("Каталог", "Catalogue", () => Navigate(Page.Shop)),
+                computer,
                 new Target("Распаковать", "Unpack", Unpack),
                 new Target("Установить детали", "Fit parts", FitParts));
             body = new GameObject("Manager").AddComponent<CharacterController>();
@@ -136,7 +138,9 @@ namespace Club
             if(next==Page.Day)
             {
                 DayReport(funds);
-                ui.Action("back",T("Назад","Back"),()=>Navigate(Page.Shop));
+                if(state.closed)
+                    ui.Action("return-floor",T("Вернуться в зал","Return to floor"),()=>Navigate(Page.Playing));
+                ui.Action("back",state.closed?T("К каталогу","Catalogue"):T("Назад","Back"),()=>Navigate(Page.Shop));
                 return;
             }
             if (next == Page.Report)
@@ -230,28 +234,13 @@ namespace Club
                     "A guest is arriving. Closing now will turn them away without a charge."):
                 T("После закрытия новые гости не придут. Оплаченные сеансы продолжатся.",
                     "Closing stops new arrivals. Paid sessions will continue.");
-            ui.Catalogue(title,funds,detail,"day");
-            ui.LedgerRow("day-start",T("На начало дня","Opening funds"),"","$"+(state.money-state.TodayNet));
-            ui.LedgerRow("day-sessions",T("Оплачено сеансов","Paid sessions"),
-                "S1   × "+(state.TodaySessions-state.TodayDirect)+"     /     D1   × "+state.TodayDirect,state.TodaySessions.ToString());
-            ui.LedgerRow("day-lost",T("Ушли без сеанса","Guests lost"),"",state.TodayLost.ToString());
-            ui.LedgerRow("day-sales",T("Выручка","Revenue"),T("Идёт сеансов   ","Active sessions   ")+state.visits.Count,
-                "$"+state.TodayRevenue,true);
-            string Signed(long amount)=>(amount<0?"−$":amount>0?"+$":"$")+Math.Abs(amount);
-            ui.LedgerRow("day-cost",T("Оборудование","Equipment"),T("Покупки и возвраты","Orders and refunds"),Signed(-state.TodayCost));
-            ui.LedgerRow("day-net",T("Изменение баланса","Net cash flow"),"",Signed(state.TodayNet),state.TodayNet>0);
-            ui.LedgerRow("day-end",T("На счёте","Available funds"),"",funds,true);
-            if(!state.closed)
-                ui.Action("close-day",T("Закрыть клуб","Close club"),()=>
-                {
-                    if(page==Page.Day && state.EndAdmissions())
-                        Navigate(Page.Playing);
-                });
-            else
-                ui.Action("open-day",T("Начать новый день","Start next day"),()=>
-                {
-                    if(page==Page.Day && state.StartNextDay()) Navigate(Page.Playing);
-                },!closing);
+            var row=ui.Catalogue(title,funds,detail,"day");
+            bool opening=state.closed;
+            ui.Shift(row,state,closing,()=>
+            {
+                if(page!=Page.Day || opening!=state.closed) return;
+                if(opening?state.StartNextDay():state.EndAdmissions()) Navigate(Page.Playing);
+            });
         }
 
         void Report(string funds)
@@ -483,8 +472,12 @@ namespace Club
                         return Line(first)+"\n"+Line(second)+(state.visits.Count>2 ?
                             T("\nЕщё мест   ","\nOther rigs   ")+(state.visits.Count-2) : "");
                     }
-                    if(state.closed) return T("Итоги дня ","Day ")+state.Day+T("    /    "," summary    /    ")+
-                        (state.TodayNet<0?"−$":"$")+Math.Abs(state.TodayNet);
+                    if(state.closed)
+                    {
+                        long net=state.TodayNet;
+                        return T("День ","Day ")+state.Day+T("   ·   Баланс за день   ","   ·   Net   ")+
+                            (net<0?"−$":net>0?"+$":"$")+Math.Abs(net);
+                    }
                     if(room.Approaching) return T("Гость идёт к стойке","Guest approaching");
                     if(room.LastMiss.HasValue) return T("Ждём следующего гостя","Waiting for next guest");
                     return state.stations.Count > 0 ? T("Ждём посетителя", "Waiting for a guest") :
@@ -539,7 +532,7 @@ namespace Club
         {
             if(state.closed) return state.visits.Count>0?
                 T("Вход закрыт · ждём окончания сеансов","Closed · finishing sessions"):
-                T("Клуб закрыт · откройте на ПК","Closed · reopen at the desk");
+                T("Клуб закрыт · откройте смену на ПК","Closed · reopen at the desk");
             if(room.LastMiss is GuestRequest missed)
                 return missed.needsDirect ? T("Гость ушёл · нужен D1","Guest left · D1 required") :
                     T("Гость ушёл · бюджет $","Guest left · budget $")+missed.budget;
@@ -552,6 +545,7 @@ namespace Club
                 room.actions.TryGetValue(hit.collider, out var target))
             {
                 if (use) target.Use();
+                if(target==computer && state.closed) return T("E    Итоги дня","E    Day summary");
                 return "E    " + target.Prompt(english);
             }
             if (state.ReadyToPlace) return T("B    Разместить", "B    Place");

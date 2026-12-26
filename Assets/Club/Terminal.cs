@@ -8,6 +8,8 @@ namespace Club
         UIDocument terminal, instruments;
         PanelSettings deskSettings, replaySettings;
         Label category, model, contents, cost, prompt;
+        VisualElement dayPanel;
+        Label daySales,daySessions,dayRevenue,dayCount;
         bool deskEnglish;
 
         UIDocument DisplayPanel(string name,int width,int height)
@@ -235,6 +237,19 @@ namespace Club
             Block(606,118,674,602,"DEE5E8");
             product=new UnityEngine.UIElements.Image {scaleMode=ScaleMode.ScaleToFit};
             Place(product,606,154,660,516);
+            // Share the existing 1280 × 720 render target. Refresh on state changes only.
+            dayPanel=new VisualElement();
+            Place(dayPanel,606,118,674,602);
+            Label Result(int top,int size,bool value)
+            {
+                var label=Text("",size,58,top,570,value?"123E38":"334955",value);
+                dayPanel.Add(label);
+                return label;
+            }
+            daySales=Result(56,44,false);
+            dayRevenue=Result(133,86,true);
+            daySessions=Result(308,44,false);
+            dayCount=Result(386,86,true);
 
             var finish=new Material(shader) {name="Terminal",color=Color.black};
             finish.SetFloat("_Smoothness",.22f);
@@ -266,8 +281,6 @@ namespace Club
         internal void LocalizeDesk(bool english,ClubState state)
         {
             deskEnglish=english;
-            category.text=english ? "Equipment catalogue" : "Каталог оборудования";
-            prompt.text=english ? "E    Open catalogue" : "E    Открыть каталог";
             UpdateOffer(state);
             if (parcel.activeSelf) SetShipment(state.shipment);
         }
@@ -277,6 +290,23 @@ namespace Club
         {
             string T(string ru,string en) => deskEnglish ? en : ru;
             bool ordered=state.delivery!=Delivery.None;
+            category.text=state.closed?T("Клуб закрыт","Club closed"):T("Каталог оборудования","Equipment catalogue");
+            prompt.text=state.closed?T("E    Итоги дня","E    Day summary"):T("E    Открыть каталог","E    Open catalogue");
+            bool summary=state.closed && !ordered && !state.Modular;
+            product.style.display=summary?DisplayStyle.None:DisplayStyle.Flex;
+            dayPanel.style.display=summary?DisplayStyle.Flex:DisplayStyle.None;
+            if(summary)
+            {
+                model.text=T("День ","Day ")+state.Day;
+                contents.text=T("На счёте","Available funds");
+                cost.text="$"+state.money;
+                cost.style.color=Tint("8EDFC4");
+                daySales.text=T("Выручка","Revenue");
+                dayRevenue.text="$"+state.TodayRevenue;
+                daySessions.text=T("Сеансы","Sessions");
+                dayCount.text=state.TodaySessions.ToString();
+                return;
+            }
             if (state.Modular)
             {
                 var part=ordered?state.shipment:state.Required;
