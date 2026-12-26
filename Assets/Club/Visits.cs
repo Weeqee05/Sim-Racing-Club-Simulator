@@ -34,6 +34,48 @@ namespace Club
         public const int Fee = 100, DirectFee = 175;
         public const float SessionLength = 30f;
         public int paidVisits, premiumVisits;
+
+        // Existing v1 clubs are open on day one. Snapshots keep the all-time ledger
+        // intact, including refunds against equipment bought on a previous day.
+        public int completedDays, startPaid, startPremium, startEquipment;
+        public long startLost;
+        public bool closed;
+        public int Day => completedDays+1;
+        public int TodaySessions => paidVisits-startPaid;
+        public int TodayDirect => premiumVisits-startPremium;
+        public long TodayLost => Walkouts-startLost;
+        public long TodayRevenue => (long)(TodaySessions-TodayDirect)*Fee+(long)TodayDirect*DirectFee;
+        public int TodayCost => EquipmentPaid-startEquipment;
+        public long TodayNet => TodayRevenue-TodayCost;
+        public bool StartNextDay()
+        {
+            if(!closed || visits.Count!=0 || completedDays>=int.MaxValue-1) return false;
+            startPaid=paidVisits;
+            startPremium=premiumVisits;
+            startEquipment=EquipmentPaid;
+            startLost=Walkouts;
+            completedDays++;
+            closed=false;
+            return true;
+        }
+
+        public bool EndAdmissions()
+        {
+            if(closed) return false;
+            closed=true;
+            return true;
+        }
+
+        bool ValidDay()
+        {
+            if(completedDays<0 || completedDays==int.MaxValue || startPaid<0 || startPaid>paidVisits ||
+                startPremium<0 || startPremium>startPaid || startPremium>premiumVisits ||
+                TodayDirect>TodaySessions || TodaySessions<visits.Count || startLost<0 ||
+                startLost>Walkouts || startLost>startPaid || startEquipment<0) return false;
+            if(completedDays==0 && (startPaid!=0 || startEquipment!=0)) return false;
+            long opening=Budget+(long)(startPaid-startPremium)*Fee+(long)startPremium*DirectFee-startEquipment;
+            return opening>=0 && opening<=int.MaxValue;
+        }
         // Missing counters in v1 saves default to zero. A walkout advances demand
         // once, but never affects the paid session ledger or the bank balance.
         public int overBudget, missingDirect;
@@ -54,7 +96,7 @@ namespace Club
 
         public bool TryCheckIn(int index)
         {
-            if (index < 0 || index >= stations.Count || IsBusy(index)) return false;
+            if (closed || index < 0 || index >= stations.Count || IsBusy(index)) return false;
             int fee = Rate(index);
             if (money > int.MaxValue - fee) return false;
             visits.Add(new Visit {station = index, appearance=NextAppearance, remaining = SessionLength});
@@ -90,7 +132,7 @@ namespace Club
         bool ValidVisits()
         {
             if (overBudget<0 || missingDirect<0 || Walkouts>paidVisits ||
-                visits == null || paidVisits < visits.Count || visits.Count > stations.Count ||
+                visits == null || paidVisits < visits.Count || visits.Count > stations.Count || !ValidDay() ||
                 (stations.Count == 0 && paidVisits != 0)) return false;
             int activePremium = 0;
             var occupied = new HashSet<int>();

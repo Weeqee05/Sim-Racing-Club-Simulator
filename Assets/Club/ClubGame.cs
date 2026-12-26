@@ -8,7 +8,7 @@ namespace Club
 {
     public sealed class ClubGame : MonoBehaviour
     {
-        enum Page { Title, Playing, Paused, Shop, Cart, Floor, Report, Parts, ReturnParts, Confirm }
+        enum Page { Title, Playing, Paused, Shop, Cart, Floor, Report, Day, Parts, ReturnParts, Confirm }
         [SerializeField] Shader lit = null;
         ClubState state;
         ClubRoom room;
@@ -133,6 +133,12 @@ namespace Club
                 ui.Action("back",T("Назад","Back"),()=>Navigate(Page.Shop));
                 return;
             }
+            if(next==Page.Day)
+            {
+                DayReport(funds);
+                ui.Action("back",T("Назад","Back"),()=>Navigate(Page.Shop));
+                return;
+            }
             if (next == Page.Report)
             {
                 Report(funds);
@@ -188,8 +194,13 @@ namespace Club
             else if (!Application.isEditor) ui.Action("quit",T("Выход","Quit"), () => Application.Quit());
         }
 
-        void ShopFooter() => ui.ShopFooter(T("Отчёт клуба","Club report"),T("Закрыть","Close"),
-            ()=>Navigate(Page.Report),()=>Navigate(Page.Playing));
+        void ShopFooter()
+        {
+            ui.Action("day",T("День ","Day ")+state.Day+(state.closed?T("   •   закрыто","   •   closed"):""),
+                ()=>Navigate(Page.Day));
+            ui.ShopFooter(T("Отчёт клуба","Club report"),T("Выйти","Exit"),
+                ()=>Navigate(Page.Report),()=>Navigate(Page.Playing));
+        }
 
         void Review(string model,string title,string detail,int price,Action buy,int shot=0)
         {
@@ -205,6 +216,42 @@ namespace Club
             }
             ConfirmCheckout=Pay;
             ui.Basket(model,title,detail,price,state.money,shot,Pay,Escape);
+        }
+
+        void DayReport(string funds)
+        {
+            bool closing=state.closed && state.visits.Count>0;
+            string title=T("День ","Day ")+state.Day+"    /    "+(closing?T("Закрываемся","Closing"):
+                state.closed?T("Итоги дня","Day summary"):T("Клуб открыт","Open"));
+            string detail=closing?T("Вернитесь в зал, чтобы завершить оплаченные сеансы.","Return to the floor to finish paid sessions."):
+                state.closed?T("До открытия можно заказать оборудование. Покупки войдут в этот день.",
+                    "You can still order equipment. Costs count toward this day until you reopen."):
+                room.Approaching?T("Гость ещё не оплатил сеанс. Если закрыть клуб сейчас, он уйдёт.",
+                    "A guest is arriving. Closing now will turn them away without a charge."):
+                T("После закрытия новые гости не придут. Оплаченные сеансы продолжатся.",
+                    "Closing stops new arrivals. Paid sessions will continue.");
+            ui.Catalogue(title,funds,detail,"day");
+            ui.LedgerRow("day-start",T("На начало дня","Opening funds"),"","$"+(state.money-state.TodayNet));
+            ui.LedgerRow("day-sessions",T("Оплачено сеансов","Paid sessions"),
+                "S1   × "+(state.TodaySessions-state.TodayDirect)+"     /     D1   × "+state.TodayDirect,state.TodaySessions.ToString());
+            ui.LedgerRow("day-lost",T("Ушли без сеанса","Guests lost"),"",state.TodayLost.ToString());
+            ui.LedgerRow("day-sales",T("Выручка","Revenue"),T("Идёт сеансов   ","Active sessions   ")+state.visits.Count,
+                "$"+state.TodayRevenue,true);
+            string Signed(long amount)=>(amount<0?"−$":amount>0?"+$":"$")+Math.Abs(amount);
+            ui.LedgerRow("day-cost",T("Оборудование","Equipment"),T("Покупки и возвраты","Orders and refunds"),Signed(-state.TodayCost));
+            ui.LedgerRow("day-net",T("Изменение баланса","Net cash flow"),"",Signed(state.TodayNet),state.TodayNet>0);
+            ui.LedgerRow("day-end",T("На счёте","Available funds"),"",funds,true);
+            if(!state.closed)
+                ui.Action("close-day",T("Закрыть клуб","Close club"),()=>
+                {
+                    if(page==Page.Day && state.EndAdmissions())
+                        Navigate(Page.Playing);
+                });
+            else
+                ui.Action("open-day",T("Начать новый день","Start next day"),()=>
+                {
+                    if(page==Page.Day && state.StartNextDay()) Navigate(Page.Playing);
+                },!closing);
         }
 
         void Report(string funds)
@@ -436,6 +483,8 @@ namespace Club
                         return Line(first)+"\n"+Line(second)+(state.visits.Count>2 ?
                             T("\nЕщё мест   ","\nOther rigs   ")+(state.visits.Count-2) : "");
                     }
+                    if(state.closed) return T("Итоги дня ","Day ")+state.Day+T("    /    "," summary    /    ")+
+                        (state.TodayNet<0?"−$":"$")+Math.Abs(state.TodayNet);
                     if(room.Approaching) return T("Гость идёт к стойке","Guest approaching");
                     if(room.LastMiss.HasValue) return T("Ждём следующего гостя","Waiting for next guest");
                     return state.stations.Count > 0 ? T("Ждём посетителя", "Waiting for a guest") :
@@ -446,7 +495,7 @@ namespace Club
         internal void Escape()
         {
             if (page==Page.Cart) Navigate(returnPage);
-            else if (page==Page.Floor || page==Page.Parts || page==Page.ReturnParts || page==Page.Report) Navigate(Page.Shop);
+            else if (page==Page.Floor || page==Page.Parts || page==Page.ReturnParts || page==Page.Report || page==Page.Day) Navigate(Page.Shop);
             else if (page == Page.Paused || page == Page.Shop) Navigate(Page.Playing);
             else if (page == Page.Playing) Navigate(Page.Paused);
             else if (page == Page.Confirm) Navigate(Page.Title);
@@ -488,6 +537,9 @@ namespace Club
 
         string DeskStatus()
         {
+            if(state.closed) return state.visits.Count>0?
+                T("Вход закрыт · ждём окончания сеансов","Closed · finishing sessions"):
+                T("Клуб закрыт · откройте на ПК","Closed · reopen at the desk");
             if(room.LastMiss is GuestRequest missed)
                 return missed.needsDirect ? T("Гость ушёл · нужен D1","Guest left · D1 required") :
                     T("Гость ушёл · бюджет $","Guest left · budget $")+missed.budget;

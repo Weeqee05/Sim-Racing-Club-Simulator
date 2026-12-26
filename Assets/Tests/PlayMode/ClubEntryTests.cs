@@ -761,6 +761,116 @@ namespace Club.Tests
         }
 
         [UnityTest]
+        public IEnumerator CloseFromTerminalReloadFinishAndReopen()
+        {
+            yield return SceneManager.LoadSceneAsync("Club");
+            yield return null;
+            var camera=Camera.main;
+            var game=camera.GetComponent<ClubGame>();
+            var root=game.GetComponent<UIDocument>().rootVisualElement;
+            var flow=Object.FindAnyObjectByType<VisitorFlow>();
+            game.enabled=flow.enabled=false;
+            game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
+                "club-day-"+System.Guid.NewGuid().ToString("N")+".xml");
+            void Desk()
+            {
+                Aim(camera,new Vector3(-2.7f,.03f,-2.05f),new Vector3(-2.7f,1.29f,-.65f));
+                game.Act(0,true,false);
+            }
+            void Run(int frames)
+            {
+                for(int i=0;i<frames;i++) flow.Tick(.05f);
+            }
+            try
+            {
+                Press(root,"new");
+                Desk();
+                Press(root,"order");
+                Press(root,"pay");
+                game.Act(3.1f,false,false);
+                Aim(camera,new Vector3(-1.15f,.03f,1),GameObject.Find("Delivery").transform.position);
+                game.Act(0,true,false);
+                Aim(camera,new Vector3(-1,.03f,-1),new Vector3(1,0,.5f));
+                game.Act(0,false,true);
+                flow.enabled=false;
+                Run(220);
+                Assert.AreEqual(3100,game.Current.money);
+                Desk();
+                yield return Capture("Management");
+                Press(root,"day");
+                Assert.AreEqual("−$1900",root.Q<Label>("day-net").text);
+                yield return Capture("Day");
+                game.Escape();
+                Assert.IsFalse(game.Current.closed);
+                Press(root,"day");
+                Press(root,"close-day");
+                Assert.IsTrue(game.Current.closed && game.Current.IsBusy(0));
+                Desk();
+                Press(root,"day");
+                Assert.IsFalse(root.Q<Button>("open-day").enabledInHierarchy);
+                yield return Capture("Closing");
+                game.Escape();
+                game.Escape();
+                game.Pause();
+                Press(root,"save");
+                float left=game.Current.visits[0].remaining;
+                Press(root,"load");
+                flow.enabled=false;
+                Assert.AreEqual(left,game.Current.visits[0].remaining,.001f);
+                Assert.IsTrue(game.Current.closed);
+                Run(930);
+                Assert.IsTrue(game.Current.visits.Count==0 && !flow.Approaching);
+                Assert.AreEqual(3100,game.Current.money);
+                Desk();
+                Press(root,"day");
+                yield return Capture("Summary");
+                game.Escape();
+                game.Escape();
+                game.Pause();
+                Press(root,"language");
+                Press(root,"resume");
+                Desk();
+                Press(root,"day");
+                yield return Capture("SummaryEN");
+                Press(root,"open-day");
+                Assert.AreEqual(2,game.Current.Day);
+                Assert.AreEqual(0,game.Current.TodayRevenue);
+                Assert.AreEqual(3100,game.Current.money);
+                Run(230);
+                Assert.AreEqual(3200,game.Current.money);
+                Desk();
+                Press(root,"day");
+                Assert.AreEqual("$3100",root.Q<Label>("day-start").text);
+                Assert.AreEqual("+$100",root.Q<Label>("day-net").text);
+                yield return Capture("NextDay");
+                Press(root,"back");
+                Press(root,"back");
+                game.Pause();
+                Press(root,"save");
+                Press(root,"load");
+                flow.enabled=false;
+                Assert.IsTrue(game.Current.Day==2 && !game.Current.closed && game.Current.Valid());
+                Run(450);
+                for(int i=0;i<350 && !flow.Approaching;i++) flow.Tick(.05f);
+                Assert.IsTrue(flow.Approaching);
+                Run(34);
+                Desk();
+                Press(root,"day");
+                Press(root,"close-day");
+                Run(180);
+                Assert.IsFalse(flow.Approaching);
+                Assert.AreEqual(3200,game.Current.money);
+                Assert.AreEqual(0,game.Current.Walkouts);
+                Assert.IsTrue(game.Current.closed && game.Current.Valid());
+            }
+            finally
+            {
+                System.IO.File.Delete(game.slot);
+                System.IO.File.Delete(game.slot+".bak");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator UnsuitableRigCostsOneGuestAndNeverCharges()
         {
             yield return SceneManager.LoadSceneAsync("Club");

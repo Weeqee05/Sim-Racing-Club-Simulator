@@ -86,6 +86,9 @@ namespace Club
                     case "funds": Path(false,20,8,4,8,4,6,16,3,16,8,21,8,21,20,4,20,4,8);Path(false,21,12,15,12,15,16,21,16);break;
                     case "floor":Path(false,3,3,21,3,21,21,3,21,3,3);Path(false,10,3,10,13,3,13);Path(false,15,12,21,12);break;
                     case "goal": Path(false,5,21,5,4,20,4,17,9,20,14,5,14);break;
+                    case "day":Path(false,3,5,21,5,21,21,3,21,3,5);Path(false,3,10,21,10);Path(false,8,3,8,7);Path(false,16,3,16,7);Path(false,8,15,11,18,16,13);break;
+                    case "close-day":Path(false,5,10,19,10,19,21,5,21,5,10);Path(false,8,10,8,7,10,4,14,4,16,7,16,10);Path(false,12,15,12,17);break;
+                    case "open-day":Path(false,5,10,19,10,19,21,5,21,5,10);Path(false,8,10,8,7,10,4,14,4,16,7);Path(false,12,15,12,17);break;
                     case "report":Path(false,3,3,3,21,21,21);Path(false,8,16,8,11);Path(false,13,16,13,5);Path(false,18,16,18,8);break;
                     case "parts":Path(false,3,7,12,3,21,7,21,17,12,21,3,17,3,7,12,11,21,7);Path(false,12,11,12,21);Path(false,8,5,16,9);break;
                     case "cart":Path(false,2,4,5,4,8,15,19,15,22,7,6,7);Path(false,10,19,10,20);Path(false,18,19,18,20);break;
@@ -262,7 +265,7 @@ namespace Club
             var icon=Mark(tab,section,20,Orange);
             icon.style.position=Position.Absolute;
             icon.style.left=9;
-            Write(tab,section=="floor"?T("План зала","Floor plan"):section=="seat"?T("Оборудование","Equipment"):section=="parts"?T("Сборка","Assembly"):T("Отчёт клуба","Club report"),16,"",bold);
+            Write(tab,section=="day"?T("Смена","Shift"):section=="floor"?T("План зала","Floor plan"):section=="seat"?T("Оборудование","Equipment"):section=="parts"?T("Сборка","Assembly"):T("Отчёт клуба","Club report"),16,"",bold);
             workspace=Box(body,"","workspace");
             workspace.style.width=833;
             Write(workspace,title,26,"",display);

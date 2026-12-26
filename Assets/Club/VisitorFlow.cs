@@ -78,6 +78,19 @@ namespace Club
         {
             if (dt <= 0 || state == null) return;
             if(feedback>0) feedback-=dt;
+            // An unpaid guest can be on either side of the sliding door at closing.
+            // Return them to the pavement without charging or recording a price rejection.
+            if(state.closed && arriving)
+            {
+                var back=new Queue<Vector3>();
+                if(arriving.position.z>Entry.z) back.Enqueue(Entry);
+                if(arriving.position.z>Vestibule.z) back.Enqueue(Vestibule);
+                back.Enqueue(Alley);
+                arriving.name="Leaving at closing time";
+                leaving.Add(new ExitWalk {actor=arriving.GetComponent<DriverPose>(),rise=1,path=back});
+                arrivalPath.Clear();
+                arriving=null;
+            }
             bool sensor=arriving && arriving.position.z<-1.88f && arriving.position.x<Entry.x+.38f;
             foreach(var exit in leaving)
             {
@@ -131,7 +144,7 @@ namespace Club
                 return;
             }
 
-            if (state.stations.Count == state.visits.Count || (delay -= dt) > 0) return;
+            if (state.closed || state.stations.Count == state.visits.Count || (delay -= dt) > 0) return;
             if (!arriving)
             {
                 // The one-person threshold is shared by both directions. Wait until

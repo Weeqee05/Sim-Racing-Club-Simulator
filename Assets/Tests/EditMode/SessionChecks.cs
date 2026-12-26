@@ -45,6 +45,32 @@ namespace Club.Tests
         }
 
         [NUnit.Framework.Test]
+        public void PaidSessionsAndOrdersCrossTheDayBoundaryOnlyOnce()
+        {
+            var s=ClubState.NewGame();
+            Check(!s.StartNextDay() && s.Order() && s.Receive() && s.Unpack() && s.Place(new Station(4,2,0)));
+            Check(s.TryCheckIn(0) && s.EndAdmissions() && !s.EndAdmissions() && !s.StartNextDay());
+            Check(s.Seat(0) && s.Upgrade(0) && s.TodayRevenue==100 && s.Valid());
+            s.Advance(ClubState.SessionLength);
+            Check(!s.TryCheckIn(0) && s.Rate(0)==ClubState.DirectFee && s.TodayCost==3800);
+            Check(s.StartNextDay() && s.TodayNet==0 && s.Valid());
+            Check(s.TryCheckIn(0) && s.TodayDirect==1 && s.TodaySessions==1);
+            Check(s.TodayNet==ClubState.DirectFee && s.Revenue==275 && s.Valid());
+            var refund=ClubState.NewGame();
+            Check(refund.BuyPart(ComponentPack.Steel) && refund.EndAdmissions() && refund.StartNextDay());
+            int cost=refund.EquipmentPaid;
+            Check(refund.ReturnParts() && refund.TodayNet==cost && refund.Valid());
+            s.startPaid++;
+            Check(!s.Valid());
+            s.startPaid--;
+            s.startLost=1;
+            Check(!s.Valid());
+            s.startLost=0;
+            s.startEquipment=int.MaxValue;
+            Check(!s.Valid());
+        }
+
+        [NUnit.Framework.Test]
         public void DemandRespectsBudgetAndTrainingRequirements()
         {
             var s=ClubState.NewGame();
@@ -78,6 +104,7 @@ namespace Club.Tests
             using (var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(old)))
             {
                 var state=SaveSlot.Read(stream);
+                Check(state.Day==1 && !state.closed && state.TodayCost==2000 && state.TodayNet==-2000);
                 Check(state.Walkouts==0 && state.NextGuest.preference==ClubState.Fee);
                 Check(state.Remaining==3 && state.AdvanceDelivery(3) && state.Unpack());
                 var spot=new Station(1,0,0);
