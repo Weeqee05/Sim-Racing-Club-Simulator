@@ -9,6 +9,7 @@ namespace Club
     public sealed class Visit
     {
         public int station;
+        public int appearance=-1; // v1 saves without an identity use the original arrival order.
         public VisitStage stage;
         public float remaining;
     }
@@ -49,12 +50,14 @@ namespace Club
 
         public bool IsBusy(int index) => visits.Exists(v => v.station == index);
 
+        public int NextAppearance => (int)((paidVisits+Walkouts)%3);
+
         public bool TryCheckIn(int index)
         {
             if (index < 0 || index >= stations.Count || IsBusy(index)) return false;
             int fee = Rate(index);
             if (money > int.MaxValue - fee) return false;
-            visits.Add(new Visit {station = index, remaining = SessionLength});
+            visits.Add(new Visit {station = index, appearance=NextAppearance, remaining = SessionLength});
             paidVisits++;
             if (fee == DirectFee) premiumVisits++;
             money += fee;
@@ -93,7 +96,7 @@ namespace Club
             var occupied = new HashSet<int>();
             foreach (var v in visits)
             {
-                if (v == null || v.station < 0 || v.station >= stations.Count ||
+                if (v == null || v.appearance < -1 || v.appearance > 2 || v.station < 0 || v.station >= stations.Count ||
                     !occupied.Add(v.station) || !(v.remaining > 0 && v.remaining <= SessionLength) ||
                     !Enum.IsDefined(typeof(VisitStage), v.stage)) return false;
                 if (stations[v.station].equipment == Equipment.DirectDrive) activePremium++;

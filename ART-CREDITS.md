@@ -23,7 +23,7 @@ The game loads these files locally and needs no network connection.
 
 ## Visitor
 
-The dressed character in `Assets/Club/Resources/Pilot` derives from the MakeHuman project.
+The three dressed visitors in `Assets/Club/Resources/Pilot` derive from the MakeHuman project.
 The [MakeHuman asset license, sections C and D](https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md)
 and the [system asset pack](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html)
 release these data under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
@@ -32,10 +32,12 @@ No MakeHuman program code is included.
 - From [core data](https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data) use
   `base.obj`, `caucasian-male-young.target`, `default.mhskel`, `default_weights.mhw`,
   `low-poly.obj`, `low-poly.mhclo` and `brown_eye.png`.
-- From the system pack use the OBJ and mhclo pairs for `male_casualsuit01`, `shoes04`,
-  `short02`, `eyebrow001` and the matching textures including `young_lightskinned_male_diffuse.png`.
-- To rebuild the bundled Driver.bytes place those inputs flat inside Logs/ArtSource.
-  Run `node ../../Tools/BakeDriver.cjs` from that directory. This optional offline step fits the outfit,
+- From the system pack use the OBJ and mhclo pairs for `male_casualsuit01/03/05`, `shoes04`,
+  `short02/01/04`, `eyebrow001/002` and their textures including garment AO and normals.
+  The skin maps are `young_lightskinned_male_diffuse`, `young_darkskinned_male_diffuse`
+  and `middleage_lightskinned_male_diffuse`.
+- To rebuild Driver.bytes, Rider.bytes and Coach.bytes place those inputs flat inside Logs/ArtSource.
+  Run `node ../../Tools/BakeDriver.cjs 0`, then repeat with 1 and 2 from that directory. This optional offline step fits the outfit,
   removes covered body faces, remaps the weights to the club's 46 joints and preserves UV seams.
   Regular Unity use requires neither Node nor the source pack.
 

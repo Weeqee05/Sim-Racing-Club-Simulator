@@ -55,11 +55,21 @@ namespace Club
         internal GameObject headphones;
         internal int style;
         float phase;
-        void Gaze(float clock,float pitch,float yaw,float bank)
+        void Gaze(float clock,float pitch,float yaw,float bank,float lookAhead=0)
         {
             float blink=Mathf.Repeat(clock+style*.83f,3.6f);
             float open=Mathf.Clamp01(Mathf.Abs(blink-2.23f)/.085f);
-            foreach (var eye in eyes) eye.localScale=new Vector3(1,.09f+.91f*open,1);
+            // Pick up the next apex with the eyes first. Small instrument checks are
+            // short, eased and offset by driver so neighbours never move in sync.
+            float glance=Mathf.Repeat(clock+style*1.47f,5.9f);
+            float check=Mathf.SmoothStep(0,1,Mathf.Clamp01((.24f-Mathf.Abs(glance-3.4f))/.095f));
+            float scan=Mathf.Clamp(4*Mathf.Sin(clock*2.35f+style),-1,1);
+            for(int i=0;i<eyes.Length;i++)
+            {
+                eyes[i].localScale=new Vector3(1,.09f+.91f*open,1);
+                eyes[i].localRotation=Quaternion.Euler(3.1f+check*8,
+                    lookAhead+scan*1.55f+(i==0?1:-1),0);
+            }
             if(face) face.SetBlendShapeWeight(0,100*(1-open));
             head.localRotation=Quaternion.Euler(pitch+.86f*Mathf.Sin(clock*3.1f),
                 yaw+2.8f*Mathf.Sin(clock*1.7f+style),bank);
@@ -121,13 +131,14 @@ namespace Club
             // Advance the gait in metres. The supporting shoe moves back by exactly
             // the distance travelled. During swing, a cubic returns it to heel strike
             // with matching velocity on both sides of the hand-off.
-            const float stride=1.21f, support=.54f;
+            float stride=style==0?1.21f:style==1?1.29f:1.16f;
+            const float support=.54f;
             phase+=distance/stride;
             float cycle=(phase-.02f)*Mathf.PI*2;
             float swing=Mathf.Cos(cycle);
             float shift=Mathf.Sin(cycle);
             spine.SetLocalPositionAndRotation(new Vector3(.019f*shift,.948f-.052f*swing*swing,0),
-                Quaternion.Euler(4,-6*swing,1.6f*shift));
+                Quaternion.Euler(3+style,-6*swing,1.6f*shift));
             Gaze(phase*stride/VisitorFlow.WalkSpeed,-2,4*swing,-shift);
             for(int i=0;i<2;i++)
             {
@@ -186,7 +197,8 @@ namespace Club
             spine.SetLocalPositionAndRotation(pelvis,
                 Quaternion.Euler(Mathf.Lerp(6,-9,sit)+12*Mathf.Sin(sit*Mathf.PI)+Mathf.Sin(seconds*2)*.6f,
                     -turn*.081f,turn*.055f));
-            Gaze(seconds,9+Mathf.Sin(seconds*1.34f),-turn*.34f,-turn*.104f);
+            float apex=17*Mathf.Sin((seconds+.24f)*1.69f)+6*Mathf.Sin((seconds+.24f)*3.17f);
+            Gaze(seconds,11+style+Mathf.Sin(seconds*1.34f),-turn*.24f,-turn*.084f,-apex*.21f);
             for(int i=0;i<2;i++)
             {
                 int sign=i*2-1;

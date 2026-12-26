@@ -52,7 +52,9 @@ namespace Club
             foreach (var visit in state.visits)
             {
                 int index = visit.station;
-                var actor = room.Customer(Desk,ordinal++);
+                if(visit.appearance<0) visit.appearance=ordinal%3;
+                ordinal++;
+                var actor = room.Customer(Desk,visit.appearance);
                 customers.Add(index, actor);
                 if (visit.stage == VisitStage.Walking && Route(index, out var path))
                     routes.Add(index, path);
@@ -133,7 +135,7 @@ namespace Club
                 // the preceding guest has turned off the mat in the vestibule.
                 foreach(var exit in leaving)
                     if(exit.actor.transform.position.z>-3.65f || exit.actor.transform.position.x<Entry.x+.48f) return;
-                arriving=room.Customer(Alley,(int)((state.paidVisits+state.Walkouts)%3));
+                arriving=room.Customer(Alley,state.NextAppearance);
                 arriving.rotation=Quaternion.LookRotation(Vector3.left);
                 arrivalPath.Enqueue(Vestibule);
                 arrivalPath.Enqueue(Entry);

@@ -674,6 +674,70 @@ namespace Club.Tests
         }
 
         [UnityTest]
+        public IEnumerator LoadRestoresDistinctDriversWithTrackedEyesAndGrip()
+        {
+            yield return SceneManager.LoadSceneAsync("Club");
+            yield return null;
+            var camera=Camera.main;
+            var game=camera.GetComponent<ClubGame>();
+            var root=game.GetComponent<UIDocument>().rootVisualElement;
+            var flow=Object.FindAnyObjectByType<VisitorFlow>();
+            game.enabled=flow.enabled=false;
+            var state=ClubState.NewGame();
+            Assert.IsTrue(state.Order() && state.Receive() && state.Unpack() && state.Place(new Station(4,2,0)));
+            var meshes=new System.Collections.Generic.HashSet<Mesh>();
+            var skins=new System.Collections.Generic.HashSet<Texture>();
+            foreach(string name in new[]{"Driver","Rider","Coach"})
+            {
+                Assert.IsTrue(state.TryCheckIn(0) && state.Seat(0));
+                game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
+                    "club-driver-"+System.Guid.NewGuid().ToString("N")+".xml");
+                try
+                {
+                    SaveSlot.Store(game.slot,state);
+                    game.Pause();
+                    Press(root,"load");
+                    flow.enabled=false;
+                    yield return null;
+                    var pose=GameObject.Find("Visitor").GetComponent<DriverPose>();
+                    Assert.IsTrue(meshes.Add(pose.face.sharedMesh));
+                    StringAssert.StartsWith(name,pose.face.sharedMesh.name);
+                    foreach(var mat in pose.face.sharedMaterials)
+                        Assert.IsNotNull(mat.GetTexture("_BaseMap"),mat.name);
+                    Assert.IsTrue(skins.Add(pose.face.sharedMaterials[0].GetTexture("_BaseMap")));
+                    Assert.IsNotNull(pose.face.sharedMaterials[1].GetTexture("_OcclusionMap"));
+                    var rig=pose.wheel.parent;
+                    pose.Drive(rig,.65f);
+                    var gaze=pose.eyes[0].localRotation;
+                    float sweep=0;
+                    for(int frame=1;frame<=60;frame++)
+                    {
+                        pose.Drive(rig,.65f+frame/30f);
+                        sweep=Mathf.Max(sweep,Quaternion.Angle(gaze,pose.eyes[0].localRotation));
+                    }
+                    Assert.Greater(sweep,3f);
+                    pose.Drive(rig,1.25f);
+                    for(int i=0;i<2;i++)
+                        Assert.Less(Vector3.Distance(pose.limbs[i].hand.position,pose.Grip(i)),.002f);
+                    float fov=camera.fieldOfView;
+                    Aim(camera,new Vector3(-.755f,.03f,-1.076f),new Vector3(1.235f,.972f,.46f));
+                    game.Act(0,false,false);
+                    yield return Capture(name+"Seat");
+                    camera.fieldOfView=35;
+                    Aim(camera,new Vector3(.31f,-.345f,.535f),new Vector3(.97f,1.105f,.084f));
+                    yield return Capture(name+"Face");
+                    camera.fieldOfView=fov;
+                }
+                finally
+                {
+                    System.IO.File.Delete(game.slot);
+                    System.IO.File.Delete(game.slot+".bak");
+                }
+                state.Advance(ClubState.SessionLength);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator UnsuitableRigCostsOneGuestAndNeverCharges()
         {
             yield return SceneManager.LoadSceneAsync("Club");
@@ -746,6 +810,7 @@ namespace Club.Tests
                     Assert.IsTrue(live.NextGuest.Accepts(live.Rate(0)));
                     for(int i=0;i<180;i++) flow.Tick(.05f);
                     Assert.AreEqual(paid+1,live.paidVisits);
+                    Assert.AreEqual((paid+1)%3,live.visits[0].appearance);
                     Assert.AreEqual(state.money+live.Rate(0),live.money);
                     Assert.AreEqual(VisitStage.Driving,live.visits[0].stage);
                     Assert.IsTrue(live.Valid());

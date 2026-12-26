@@ -33,10 +33,10 @@ namespace Club
 
         readonly Vector3[] fingerTips=new Vector3[30];
 
-        Mesh Pilot()
+        Mesh Pilot(string model)
         {
-            if(models.TryGetValue("Pilot",out var cached)) return cached;
-            using var file=new BinaryReader(new MemoryStream(Resources.Load<TextAsset>("Pilot/Driver").bytes));
+            if(models.TryGetValue(model,out var cached)) return cached;
+            using var file=new BinaryReader(new MemoryStream(Resources.Load<TextAsset>("Pilot/"+model).bytes));
             if(file.ReadInt32()!=0x50494c32) throw new InvalidDataException("Pilot stream version");
             var bind=new Matrix4x4[46];
             for(int i=0;i<bind.Length;i++)
@@ -71,7 +71,7 @@ namespace Club
                 var indices=triangles[part]=new int[file.ReadInt32()];
                 for(int i=0;i<indices.Length;i++) indices[i]=offset+file.ReadInt32();
             }
-            var mesh=new Mesh {name="Pilot • MakeHuman hm08"};
+            var mesh=new Mesh {name=model+" • MakeHuman hm08"};
             mesh.SetVertices(vertices);
             mesh.SetNormals(normals);
             mesh.SetUVs(0,uv);
@@ -92,11 +92,16 @@ namespace Club
                 float y=Mathf.InverseLerp(.016f,.005f,Mathf.Abs(d.y+.002f));
                 float z=Mathf.InverseLerp(.007f,.013f,d.z);
                 blink[i]=x*y*z*new Vector3(0,(-.0024f-d.y)*1.03f,.001f);
+                // Start with relaxed lids. Keep the fully closed target unchanged.
+                float rest=model=="Rider"?.31f:model=="Coach"?.26f:.19f;
+                vertices[i]+=rest*blink[i];
+                blink[i]*=1-rest;
             }
+            mesh.SetVertices(vertices);
             mesh.AddBlendShapeFrame("Blink",100,blink,null,null);
             mesh.RecalculateTangents();
             mesh.RecalculateBounds();
-            models.Add("Pilot",mesh);
+            models.Add(model,mesh);
             return mesh;
         }
 
@@ -113,11 +118,17 @@ namespace Club
                 mat.SetFloat("_BumpScale",.68f);
                 mat.EnableKeyword("_NORMALMAP");
             }
+            if(texture.StartsWith("male_casualsuit"))
+            {
+                mat.SetTexture("_OcclusionMap",Resources.Load<Texture2D>(key.Replace("_diffuse","_ao")));
+                mat.SetFloat("_OcclusionStrength",.78f);
+                mat.EnableKeyword("_OCCLUSIONMAP");
+            }
             if(cutout)
             {
                 mat.SetFloat("_Cull",0);
                 mat.SetFloat("_AlphaClip",1);
-                mat.SetFloat("_Cutoff",.32f);
+                mat.SetFloat("_Cutoff",.24f);
                 mat.EnableKeyword("_ALPHATEST_ON");
                 mat.SetOverrideTag("RenderType","TransparentCutout");
                 mat.renderQueue=2450;
@@ -148,7 +159,7 @@ namespace Club
                 driver.eyes[i]=bones[14+i]=Group(driver.head,"Eye"+side,
                     new Vector3((2*i-1)*.02931f,.03887f,.08344f));
             }
-            var mesh=Pilot();
+            var mesh=Pilot(style==0?"Driver":style==1?"Rider":"Coach");
             var rest=mesh.bindposes;
             for(int i=0;i<2;i++)
             {
@@ -166,6 +177,7 @@ namespace Club
                 }
             }
             driver.headphones=Headset(driver.head);
+            if(style==2) Spectacles(driver.head);
             driver.Stride(0);
             var skin=person.gameObject.AddComponent<SkinnedMeshRenderer>();
             driver.face=skin;
@@ -175,12 +187,16 @@ namespace Club
             skin.quality=SkinQuality.Bone4;
             skin.localBounds=new Bounds(Vector3.up*.94f,new Vector3(1.6f,2.1f,2.3f));
             skin.sharedMaterials=new[] {
-                Costume("young_lightskinned_male_diffuse",style==0?"FFE5D3":style==1?"B37D62":"FFEFE5",.24f),
-                Costume("male_casualsuit01_diffuse",style==0?"F3F8FF":style==1?"92BDB6":"F2B4A8",.13f,normal:true),
+                Costume(style==0?"young_lightskinned_male_diffuse":
+                    style==1?"young_darkskinned_male_diffuse":"middleage_lightskinned_male_diffuse",
+                    style==1?"FFF5F0":"F3D8C7",.17f),
+                Costume(style==0?"male_casualsuit01_diffuse":
+                    style==1?"male_casualsuit03_diffuse":"male_casualsuit05_diffuse","F3F8FF",.16f,normal:true),
                 Costume("shoes04_diffuse","CCCCCC",.33f,normal:true),
-                Costume("short02_diffuse",style==2?"E7AF84":"9B7E71",.18f,true),
-                Costume("eyebrow001","755743",.11f,true),
-                Costume("brown_eye","FFFFFF",.56f)
+                Costume(style==0?"short02_diffuse":style==1?"short01_diffuse":"short04_diffuse",
+                    style==2?"E2C9B7":"A28A80",.12f,true),
+                Costume(style==0?"eyebrow001":"eyebrow002",style==2?"BFAD98":"9D806D",.11f,true),
+                Costume("brown_eye",style==1?"C3B9AB":"DED3C9",.47f)
             };
             return person;
         }

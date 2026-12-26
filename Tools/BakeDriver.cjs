@@ -2,6 +2,12 @@
 // Supply the MakeHuman hm08 OBJ, target, rig and system clothing listed in ART-CREDITS.md.
 const fs=require("node:fs");
 const read=p=>fs.readFileSync(p,"utf8").trim().split(/\r?\n/);
+const variant=Number(process.argv[2]??0);
+const [out,suit,hair,brow]=[
+    ["Driver","male_casualsuit01","short02","eyebrow001"],
+    ["Rider","male_casualsuit03","short01","eyebrow002"],
+    ["Coach","male_casualsuit05","short04","eyebrow002"]
+][variant];
 const base=read("base.obj");
 const verts=base.filter(s=>s.startsWith("v ")).map(s=>s.trim().split(/\s+/).slice(1,4).map(Number));
 for(const line of read("caucasian-male-young.target")) if(/^\d/.test(line)){
@@ -52,6 +58,22 @@ const weights=verts.map(()=>new Float64Array(bind.length));
 for(const [name,pairs] of Object.entries(JSON.parse(fs.readFileSync("default_weights.mhw")).weights))
     for(const [v,w] of pairs) weights[v][bone(name)]+=w;
 
+// Sculpt in decimetres around the head pivot before wrapping hair and brows.
+// The eyes, neck seam and rig pivots remain in the same space for every driver.
+if(variant){
+    const bell=t=>Math.exp(-t*t);
+    for(const p of verts){
+        const [x,y,z]=diff(p,bind[1][0]);
+        if(y< -1.05 || y>.8 || z<.05 || Math.abs(x)>1) continue;
+        const front=Math.min(1,(z-.05)*2);
+        const jaw=bell((y+.42)/.35)*front;
+        const cheeks=bell((y-.03)/.22)*bell((Math.abs(x)-.46)/.28)*front;
+        const nose=bell(x/.15)*bell((y-.08)/.19)*front;
+        p[0]+=x*(variant===1?.062*jaw+.06*cheeks+.21*nose:.125*jaw-.028*cheeks);
+        p[1]+=jaw*(variant===1?.035:-.031);
+        p[2]+=variant===1?.029*jaw-.046*nose:.067*jaw+.026*nose;
+    }
+}
 const hidden=new Set();
 function fit(name){
     const lines=read(name+".mhclo").map(s=>s.trim().split(/\s+/));
@@ -80,7 +102,7 @@ function fit(name){
             p=sum(p,mul(verts[id],factor));
             weights[id].forEach((v,k)=>w[k]+=factor*v);
         }
-        if(name==="low-poly"||name==="short02"||name==="eyebrow001"){
+        if(name==="low-poly"||name===hair||name===brow){
             w.fill(0);
             w[name==="low-poly"?(p[0]<0?14:15):1]=1;
         }
@@ -89,7 +111,7 @@ function fit(name){
     }
     return {source:read(name+".obj"),positions,influences,name};
 }
-const parts=["male_casualsuit01","shoes04","short02","eyebrow001","low-poly"].map(fit);
+const parts=[suit,"shoes04",hair,brow,"low-poly"].map(fit);
 parts.unshift({source:base.slice(0,base.indexOf("g helper-tights")),positions:verts,influences:weights,name:"skin"});
 const output=Buffer.alloc(8000000);
 let at=0;
@@ -136,4 +158,4 @@ for(const {source,positions,influences,name} of parts){
     int(triangles.length);
     for(const i of triangles) int(i);
 }
-fs.writeFileSync("../../Assets/Club/Resources/Pilot/Driver.bytes",output.subarray(0,at));
+fs.writeFileSync("../../Assets/Club/Resources/Pilot/"+out+".bytes",output.subarray(0,at));

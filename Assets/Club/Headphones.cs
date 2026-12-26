@@ -5,6 +5,41 @@ namespace Club
     public sealed partial class ClubRoom
     {
         Transform headsetPrototype;
+        Transform framesPrototype;
+
+        void Spectacles(Transform head)
+        {
+            if(framesPrototype)
+            {
+                Object.Instantiate(framesPrototype,head,false);
+                return;
+            }
+            var frames=Group(head,"Spectacles",Vector3.zero);
+            // Soft rectangular acetate rims, swept back from the bridge to clear the temples.
+            foreach(int side in new[]{-1,1})
+            {
+                var loop=new Vector3[41];
+                for(int i=0;i<loop.Length;i++)
+                {
+                    float angle=i*Mathf.PI/20;
+                    float RoundCorner(float v)=>Mathf.Sign(v)*Mathf.Pow(Mathf.Abs(v),.68f);
+                    float u=RoundCorner(Mathf.Cos(angle)), v=RoundCorner(Mathf.Sin(angle));
+                    loop[i]=new Vector3(side*(.0355f+.0263f*u),.036f+.017f*v,
+                        .109f-.005f*u+.0022f*v);
+                }
+                Cord(frames,"Acetate "+side,Dark,.00165f,loop);
+                Cord(frames,"Temple "+side,Dark,.0019f,new(.0605f*side,.048f,.105f),
+                    new(.066f*side,.048f,.103f),new(.069f*side,.047f,.094f),
+                    new(.077f*side,.038f,.026f),new(.079f*side,.034f,-.002f),
+                    new(.079f*side,.016f,-.026f));
+                Detail(frames,"Rivet",.0675f*side,.048f,.101f,.002f,.0022f,.0036f,Alloy,.0005f);
+            }
+            Cord(frames,"Nose bridge",Dark,.00165f,new(-.01f,.044f,.115f),
+                new(-.005f,.046f,.117f),new(0,.0465f,.117f),
+                new(.005f,.046f,.117f),new(.01f,.044f,.115f));
+            Batch(frames,"Spectacles");
+            framesPrototype=frames;
+        }
 
         // Cross sections along X form the ear cushions, hard shells and inset control discs.
         void Ear(Transform parent,string name,string finish,int sign,float a,float b,float width,float height)
