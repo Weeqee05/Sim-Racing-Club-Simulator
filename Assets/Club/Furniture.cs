@@ -49,27 +49,8 @@ namespace Club
             item.gameObject.AddComponent<MeshRenderer>().sharedMaterial=material;
         }
 
-        Texture2D daylight;
-
         void EntryDoor()
         {
-            const string pane="627385";
-            // A satin privacy pane diffuses the exterior. Sky above, shaded street below.
-            var glass=Paint(pane);
-            daylight=new Texture2D(4,64,TextureFormat.RGBA32,true,true)
-                {name="Transmitted daylight",wrapMode=TextureWrapMode.Clamp};
-            for(int row=0;row<64;row++)
-            {
-                float h=row/63f;
-                var tint=Color.Lerp(Tint("897A6B").linear,Tint("B3CDE3").linear,
-                    Mathf.SmoothStep(0,1,Mathf.InverseLerp(.34f,.83f,h)));
-                for(int x=0;x<4;x++) daylight.SetPixel(x,row,tint*(.46f+.83f*h));
-            }
-            daylight.Apply(true,true);
-            glass.EnableKeyword("_EMISSION");
-            glass.SetTexture("_EmissionMap",daylight);
-            glass.SetColor("_EmissionColor",Color.white);
-            glass.SetFloat("_Smoothness",.55f);
             // The customer entrance slides in front of the wall on a top track.
             // The manager's collision plane stays at the property boundary.
             slidingDoor=Group(root,"Automatic door",Vector3.zero);
@@ -80,9 +61,14 @@ namespace Club
             Detail(root,"Sensor",-1.1f,2.202f,-2.318f,.143f,.053f,.053f,Rubber,.012f);
             Detail(root,"Sensor lamp",-1.1f,2.19f,-2.289f,.02f,.006f,.006f,Ice);
             Detail(root,"Threshold",-1.1f,.006f,-2.497f,1.144f,.012f,.188f,Alloy,.003f);
-            Detail(slidingDoor,"Door leaf",-1.1f,1.081f,-2.434f,1.096f,2.137f,.031f,Frame,.007f);
-            Detail(slidingDoor,"Glazing gasket",-1.1f,1.228f,-2.412f,.956f,1.739f,.014f,Rubber,.005f);
-            Detail(slidingDoor,"Frosted glass",-1.1f,1.228f,-2.401f,.936f,1.72f,.009f,pane);
+            foreach(float x in new[]{-1.611f,-.589f})
+            {
+                Detail(slidingDoor,"Stile",x,1.081f,-2.434f,.074f,2.137f,.04f,Frame,.006f);
+                Detail(slidingDoor,"Glazing gasket",x< -1 ? x+.038f:x-.038f,1.228f,-2.419f,.016f,1.739f,.018f,Rubber,.004f);
+            }
+            Detail(slidingDoor,"Top rail",-1.1f,2.116f,-2.434f,.96f,.067f,.04f,Frame,.005f);
+            Detail(slidingDoor,"Bottom rail",-1.1f,.188f,-2.434f,.96f,.35f,.04f,Frame,.005f);
+            Detail(slidingDoor,"Clear safety glass",-1.1f,1.222f,-2.422f,.939f,1.73f,.01f,Glazing);
             Detail(slidingDoor,"Mid rail",-1.1f,.921f,-2.392f,.95f,.058f,.032f,Frame,.004f);
             Detail(slidingDoor,"Kick plate",-1.1f,.173f,-2.412f,1.042f,.276f,.011f,Alloy,.004f);
             Detail(slidingDoor,"Edge seal",-1.651f,1.075f,-2.428f,.018f,2.124f,.04f,Rubber,.005f);
@@ -91,27 +77,7 @@ namespace Club
                     i==-1 ? Accent : Porcelain,.001f,0,15);
             Batch(slidingDoor,"Sliding pane");
 
-            // A shallow, recessed vestibule keeps the first and last steps out of sight.
-            Detail(root,"Lobby lintel",-1.56f,2.58f,-2.6f,4.88f,.84f,.2f,Wall);
-            Detail(root,"Lobby left",-2.82f,1.08f,-2.6f,2.36f,2.16f,.2f,Wall);
-            Detail(root,"Lobby right",.16f,1.08f,-2.6f,1.44f,2.16f,.2f,Wall);
-            Detail(root,"Vestibule floor",-1.1f,-.051f,-3.62f,4.8f,.1f,2.25f,Tile);
-            Detail(root,"Vestibule mat",-1.1f,.003f,-3.34f,1.345f,.007f,1.51f,Felt);
-            Detail(root,"Vestibule soffit",-1.1f,2.45f,-3.62f,4.8f,.1f,2.25f,Cloth);
-            foreach(float x in new[]{-3.475f,1.275f})
-                Detail(root,"Return wall",x,1.2f,-3.62f,.05f,2.4f,2.25f,Wall);
-            Detail(root,"Lobby masonry",-1.1f,1.2f,-4.7f,4.8f,2.4f,.084f,Brick);
-            Detail(root,"Lobby skirting",-1.1f,.09f,-4.64f,4.8f,.18f,.043f,Frame);
-            Detail(root,"Lobby cove",-1.1f,2.37f,-4.41f,4.64f,.05f,.051f,Warm);
-            Detail(root,"Lobby bumper",-1.1f,.746f,-4.637f,4.8f,.105f,.047f,Oak,.005f);
-            // Grazing light picks up the panel relief and catches the approaching face.
-            Detail(root,"Entry baseboard",-2.82f,.068f,-2.479f,2.36f,.136f,.042f,Frame,.005f);
-            Detail(root,"Entry lining",-2.823f,1.236f,-2.483f,2.292f,2.182f,.034f,Counter,.008f);
-            Detail(root,"Entry valance",-2.832f,2.357f,-2.417f,2.326f,.067f,.168f,Dark,.005f);
-            Detail(root,"Entry strip",-2.832f,2.318f,-2.366f,2.273f,.012f,.026f,Warm);
-            Spot("Entry wash",new Vector3(-2.78f,2.265f,-2.232f),new Vector3(-2.78f,.91f,-2.477f),"FFDFC1",1.62f,124,false);
-            Spot("Lobby wash",new Vector3(-1.1f,2.326f,-4.11f),new Vector3(-1.1f,.9f,-4.65f),"FFE5CB",3.8f,115,false);
-            Spot("Lobby fill",new Vector3(-1.43f,2.165f,-2.19f),new Vector3(-1.1f,1.12f,-3.42f),"F8E8DB",1.72f,110,false);
+            Shopfront();
         }
 
         Transform slidingDoor;

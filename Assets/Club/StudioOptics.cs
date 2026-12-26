@@ -44,16 +44,24 @@ namespace Club
         void StudioReflections()
         {
             // Capture fixed architecture once. Avoid baking temporary title rigs into chrome.
-            var p=Group(root,"Studio reflections",new Vector3(1.23f,1.52f,.36f))
+            CaptureRoom("Studio reflections",new Vector3(1.23f,1.52f,.36f),
+                new Vector3(5.4f,3,5),new Vector3(.07f,-.02f,-.36f),1.05f);
+            CaptureRoom("Shop window reflections",new Vector3(-1.88f,1.49f,-2.26f),
+                new Vector3(4.8f,3,3.1f),new Vector3(.28f,.01f,1.07f),1.38f);
+        }
+
+        void CaptureRoom(string label,Vector3 position,Vector3 size,Vector3 center,float intensity)
+        {
+            var p=Group(root,label,position)
                 .gameObject.AddComponent<ReflectionProbe>();
             p.mode=ReflectionProbeMode.Realtime;
             p.refreshMode=ReflectionProbeRefreshMode.ViaScripting;
             p.timeSlicingMode=ReflectionProbeTimeSlicingMode.NoTimeSlicing;
             p.boxProjection=true;
-            p.size=new Vector3(5.4f,3,5);
-            p.center=new Vector3(.07f,-.02f,-.36f);
+            p.size=size;
+            p.center=center;
             p.resolution=128;
-            p.intensity=1.05f;
+            p.intensity=intensity;
             p.hdr=true;
             p.nearClipPlane=.08f;
             p.farClipPlane=10;

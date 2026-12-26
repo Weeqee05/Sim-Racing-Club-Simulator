@@ -8,6 +8,8 @@ namespace Club
     {
         internal static readonly Vector3 Entry = new Vector3(-1.1f,0,-2.27f);
         static readonly Vector3 Vestibule = new Vector3(-1.1f,0,-3.78f);
+        // The alley behind the brick return hides creation and retirement through clear glazing.
+        static readonly Vector3 Alley = new Vector3(.31f,0,-3.78f);
         readonly Queue<Vector3> arrivalPath=new();
         static readonly Vector3 Desk = new Vector3(-2.05f,0,-1.52f);
         static readonly Vector3 Aisle = new Vector3(-1f,0,-1.75f);
@@ -41,7 +43,7 @@ namespace Club
             customers.Clear();
             routes.Clear();
             departure.Clear();
-            delay = 2;
+            delay = 1;
             int ordinal=state.paidVisits-state.visits.Count;
             foreach (var visit in state.visits)
             {
@@ -66,7 +68,7 @@ namespace Club
         internal void Tick(float dt)
         {
             if (dt <= 0 || state == null) return;
-            bool sensor=arriving && arriving.position.z<-1.88f;
+            bool sensor=arriving && arriving.position.z<-1.88f && arriving.position.x<Entry.x+.38f;
             foreach(var exit in leaving)
             {
                 var p=exit.actor.transform.position;
@@ -88,7 +90,7 @@ namespace Club
                         var reverse=new Queue<Vector3>(new Stack<Vector3>(exitPath));
                         reverse.Enqueue(Entry);
                         reverse.Enqueue(Vestibule);
-                        reverse.Enqueue(new Vector3(-2.8f,0,-3.78f));
+                        reverse.Enqueue(Alley);
                         pair.Value.name="Departing visitor";
                         leaving.Add(new ExitWalk {actor=driver,rig=room.Mount(index),path=reverse});
                     }
@@ -125,9 +127,10 @@ namespace Club
                 // The one-person threshold is shared by both directions. Wait until
                 // the preceding guest has turned off the mat in the vestibule.
                 foreach(var exit in leaving)
-                    if(exit.actor.transform.position.z>-3.65f || exit.actor.transform.position.x>Entry.x-.48f) return;
-                arriving=room.Customer(Vestibule,state.paidVisits);
-                arriving.rotation=Quaternion.identity;
+                    if(exit.actor.transform.position.z>-3.65f || exit.actor.transform.position.x<Entry.x+.48f) return;
+                arriving=room.Customer(Alley,state.paidVisits);
+                arriving.rotation=Quaternion.LookRotation(Vector3.left);
+                arrivalPath.Enqueue(Vestibule);
                 arrivalPath.Enqueue(Entry);
                 arrivalPath.Enqueue(Desk);
                 return;

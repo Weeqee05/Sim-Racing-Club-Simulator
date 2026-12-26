@@ -74,3 +74,12 @@ into a premultiplied sRGB atlas. Leave alpha transparency processing off on impo
 Both families are distributed unmodified under the SIL Open Font License 1.1.
 The original notices and licenses accompany the fonts in `Assets/Club/Resources/Desk`.
 The six product images were rendered in Unity from the game's own rig assemblies.
+
+## Street outside reception
+
+[Modern Evening Street](https://polyhaven.com/a/modern_evening_street) by Grzegorz Wronkowski,
+[Poly Haven CC0](https://polyhaven.com/license). The far buildings and cycle lane use a
+native-resolution section of the tonemapped panorama. The shopfront, sidewalk, canopy
+and bicycle furniture are original geometry. To reproduce the texture, place the
+8192 × 4096 tonemapped JPG in `Logs/ArtSource/modern_evening_street.jpg` and run
+`./Tools/BakeAvenue.ps1` from the project on Windows.

@@ -49,9 +49,9 @@ namespace Club
 
         void Studio()
         {
-            // The entry and the lounge share a continuous timber dado and a strip of cove light.
-            Detail(root,"Lounge trim",1.795f,1.124f,-2.442f,4.29f,.053f,.048f,Frame,.006f);
-            Detail(root,"Lounge glow",1.795f,1.144f,-2.415f,4.29f,.008f,.012f,Warm);
+            // Leave the last 60 cm of the door pocket clear when the leaf retracts.
+            Detail(root,"Lounge trim",2.286f,1.124f,-2.442f,3.308f,.053f,.048f,Frame,.006f);
+            Detail(root,"Lounge glow",2.286f,1.144f,-2.415f,3.308f,.008f,.012f,Warm);
             Detail(root,"Shadow gap",1.795f,2.725f,-2.411f,4.29f,.084f,.092f,Dark,.011f);
             Detail(root,"Recess",1.795f,2.689f,-2.359f,4.29f,.011f,.008f,Warm);
             for(int i=0;i<17;i++)

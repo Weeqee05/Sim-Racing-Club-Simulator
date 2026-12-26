@@ -199,6 +199,11 @@ namespace Club.Tests
                 var door=GameObject.Find("Automatic door").transform;
                 Assert.IsFalse(GameObject.Find("Entry").GetComponent<Renderer>().enabled);
                 Assert.IsTrue(GameObject.Find("Entry").GetComponent<BoxCollider>().enabled);
+                var street=GameObject.Find("Evening avenue").GetComponent<MeshRenderer>();
+                Assert.AreEqual(4096,street.sharedMaterial.GetTexture("_EmissionMap").width);
+                Assert.IsNull(street.GetComponent<Collider>());
+                Assert.Greater(GameObject.Find("Sliding pane 8BAFBE").GetComponent<MeshRenderer>()
+                    .sharedMaterial.renderQueue,2500);
                 for (int n=0;n<110 && !game.Current.IsBusy(0);n++)
                 {
                     flow.Tick(.05f);
@@ -232,6 +237,12 @@ namespace Club.Tests
                     flow.enabled=false;
                     var pose=actor.GetComponent<DriverPose>();
                     pose.Drive(pose.wheel.parent,1.25f);
+                    Aim(camera,new Vector3(-.56f,.02f,.18f),new Vector3(-1.76f,1.25f,-2.6f));
+                    game.Act(0,false,false);
+                    yield return Capture("Frontage");
+                    Aim(camera,new Vector3(-2.73f,.02f,-1.56f),new Vector3(-2.36f,1.34f,-6.8f));
+                    game.Act(0,false,false);
+                    yield return Capture("Street");
                     Aim(camera,new Vector3(-.755f,.03f,-1.076f),new Vector3(1.235f,.972f,.46f));
                     game.Act(0,false,false);
                     yield return Capture("Session");
