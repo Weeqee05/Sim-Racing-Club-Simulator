@@ -78,13 +78,43 @@ namespace Club.Tests
             try
             {
                 Press(root,"new");
+                var eye=Camera.main;
+                var from=eye.transform.position;
+                var look=eye.transform.rotation;
+                float fov=eye.fieldOfView;
                 game.Act(0,true,false);
+                yield return null;
+                yield return null;
+                var display=root.Q("computer").worldBound;
+                var screen=eye.WorldToViewportPoint(ClubRoom.ScreenCentre+Vector3.right*ClubRoom.ScreenHalfWidth);
+                Assert.That(screen.x,Is.EqualTo(display.xMax/root.worldBound.width).Within(.002f));
+                Assert.That(screen.y,Is.EqualTo(.5f).Within(.002f));
+                Assert.IsTrue(root.Q<Button>("seat").ClassListContains("current"));
+                float right=display.xMin;
+                foreach(string id in new [] {"seat","parts","floor","day","report"})
+                {
+                    var tab=root.Q<Button>(id);
+                    Assert.GreaterOrEqual(tab.worldBound.xMin,right-.01f,id);
+                    Assert.GreaterOrEqual(tab.contentRect.width,tab.MeasureTextSize(tab.text,0,
+                        VisualElement.MeasureMode.Undefined,0,VisualElement.MeasureMode.Undefined).x-1,id);
+                    right=tab.worldBound.xMax;
+                }
+                Assert.LessOrEqual(right,display.xMax);
+                Assert.IsFalse(root.Q<Button>("floor").enabledInHierarchy);
                 Press(root,"report");
+                Assert.IsTrue(root.Q<Button>("report").ClassListContains("current"));
+                Press(root,"day");
+                Assert.IsNotNull(root.Q<Button>("close-day"));
+                Press(root,"parts");
+                Assert.IsNotNull(root.Q<Button>("basic"));
                 game.Escape();
                 Assert.AreEqual("$2000",root.Q<Label>("order-price").text);
                 game.Escape();
                 Assert.AreEqual(ClubState.Budget,game.Current.money);
                 Assert.AreEqual(Delivery.None,game.Current.delivery);
+                Assert.AreEqual(from,eye.transform.position);
+                Assert.Less(Quaternion.Angle(look,eye.transform.rotation),.02f);
+                Assert.AreEqual(fov,eye.fieldOfView);
                 game.Act(0,true,false);
                 Press(root,"order");
                 yield return null;
@@ -1502,7 +1532,7 @@ namespace Club.Tests
                             var p=camera.WorldToScreenPoint(new Vector3(-2.7f+.38f*(286/640f-1),1.29f-.38f*(567-360)/640f,-.687f));
                             sample.ReadPixels(new Rect(Mathf.Round(p.x)-2,Mathf.Round(p.y)-2,5,5),0,0,false);
                             float mean=0;
-                            foreach(var pixel in sample.GetPixels32()) mean+=pixel.r/(255f*25);
+                            foreach(var pixel in sample.GetPixels32()) mean+=pixel.b/(255f*25); // The action strip is now blue.
                             darkest=Mathf.Min(darkest,mean);
                             brightest=Mathf.Max(brightest,mean);
                         }
@@ -1513,8 +1543,9 @@ namespace Club.Tests
                 finally { Object.Destroy(sample); }
                 if (!Application.isBatchMode)
                 {
-                    Debug.Log($"Club walk 90 frames, action strip red channel {darkest:F3} to {brightest:F3}");
+                    Debug.Log($"Club walk 90 frames, action strip blue channel {darkest:F3} to {brightest:F3}");
                     Assert.Greater(darkest,.55f);
+                    Assert.Less(brightest-darkest,.10f,"Terminal action strip flicker");
                 }
                 game.enabled=true;
             }

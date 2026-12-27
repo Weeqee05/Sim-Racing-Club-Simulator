@@ -183,12 +183,14 @@ namespace Club
         }
 
         UnityEngine.UIElements.Image product;
+        internal static readonly Vector3 ScreenCentre=new(-2.7f,1.29f,-.687f);
+        internal const float ScreenHalfWidth=.38f;
         void BuildTerminal()
         {
             terminal=DisplayPanel("Reception screen",1280,720);
             deskSettings=terminal.panelSettings;
             var view=terminal.rootVisualElement;
-            view.style.backgroundColor=Tint("131B23");
+            view.style.backgroundColor=Tint("F8FAFC");
 
             void Place(VisualElement item,int x,int y,int w,int h)
             {
@@ -209,8 +211,9 @@ namespace Club
             Label Text(string value,int size,int x,int y,int w,string color,bool bold=false)
             {
                 var item=new Label(value);
+                item.style.unityFontDefinition=FontDefinition.FromFont(Resources.Load<Font>(bold?"Desk/PT_Sans-Web-Bold":"Desk/PT_Sans-Web-Regular"));
                 item.style.fontSize=size;
-                item.style.unityFontStyleAndWeight=bold ? FontStyle.Bold : FontStyle.Normal;
+
                 item.style.color=Tint(color);
                 item.style.unityTextAlign=TextAnchor.MiddleLeft;
                 item.style.whiteSpace=WhiteSpace.NoWrap;
@@ -218,24 +221,22 @@ namespace Club
                 return item;
             }
 
-            Block(0,0,1280,118,"101821");
-            for (int i=0;i<3;i++) Block(55+21*i,38,14,42,i==2?"FF764A":"EFF4F8");
-            Text("SIM CLUB",45,128,19,380,"F6FAFF",true);
-            category=Text("",41,650,21,568,"CCD9E5");
-            category.style.unityTextAlign=TextAnchor.MiddleRight;
-            Block(58,192,88,9,"FF6437");
-            model=Text("S1",106,50,201,502,"F6FAFF");
-            model.style.unityFontDefinition=FontDefinition.FromFont(Resources.Load<Font>("Desk/RussoOne-Regular"));
-            contents=Text("",47,54,326,561,"C6D8E6");
+            Block(0,0,1280,110,"203B62");
+            var cart=ClubView.Mark(view,"cart",62,Color.white);
+            cart.style.marginLeft=48;
+            cart.style.marginTop=24;
+            category=Text("",50,134,12,1030,"FFFFFF",true);
+            model=Text("S1",94,55,149,525,"192F4A",true);
+            contents=Text("",46,58,278,550,"3E5468");
             contents.name="desk-state";
-            cost=Text("",66,52,413,515,"FFFFFF",true);
+            cost=Text("",69,56,358,545,"176449",true);
             cost.name="desk-price";
-            Block(57,548,490,105,"FF764A");
-            prompt=Text("",42,60,561,478,"10171F",true);
+            Block(60,542,510,110,"176BCD");
+            prompt=Text("",43,60,561,510,"FFFFFF",true);
             prompt.name="desk-action";
             prompt.style.unityTextAlign=TextAnchor.MiddleCenter;
-            Block(606,118,674,602,"DEE5E8");
             product=new UnityEngine.UIElements.Image {scaleMode=ScaleMode.ScaleToFit};
+            Block(606,110,674,610,"DEE5E8");
             Place(product,606,154,660,516);
             // Share the existing 1280 × 720 render target. Refresh on state changes only.
             dayPanel=new VisualElement();
@@ -259,7 +260,7 @@ namespace Club
             palette.Add(finish.name,finish);
 
             // A single plane facing the player. No texture wrapping across the bezel.
-            const float x=.38f, y=x*9/16;
+            const float x=ScreenHalfWidth, y=x*9/16;
             var glass=new Mesh {name="Screen glass"};
             glass.vertices=new Vector3[]{new(-x,-y,0),new(-x,y,0),new(x,y,0),new(x,-y,0)};
             glass.uv=new[]{Vector2.zero,Vector2.up,Vector2.one,Vector2.right};
@@ -268,7 +269,7 @@ namespace Club
             glass.RecalculateTangents();
             models.Add(glass.name,glass);
             var display=Part(root,"Display",glass,Dark);
-            display.localPosition=new Vector3(-2.7f,1.29f,-.687f);
+            display.localPosition=ScreenCentre;
             display.GetComponent<Renderer>().sharedMaterial=finish;
         }
 
@@ -300,7 +301,7 @@ namespace Club
                 model.text=T("День ","Day ")+state.Day;
                 contents.text=T("На счёте","Available funds");
                 cost.text="$"+state.money;
-                cost.style.color=Tint("8EDFC4");
+                cost.style.color=Tint("176449");
                 daySales.text=T("Выручка","Revenue");
                 dayRevenue.text="$"+state.TodayRevenue;
                 daySessions.text=T("Сеансы","Sessions");
@@ -322,7 +323,7 @@ namespace Club
                         T("Руль и педали","Wheel and pedals") : T("ПК и монитор","PC and screen")
                 };
                 cost.text=ordered ? T("Оплачено","Paid") : "$"+ClubState.Cost(part);
-                cost.style.color=Tint(ordered ? "8EDFC4" : "FFFFFF");
+                cost.style.color=Tint(ordered ? "176449" : "172C45");
                 return;
             }
             bool upgrade=!ordered && state.NextUpgrade>=0;
@@ -335,7 +336,7 @@ namespace Club
                 _ => upgrade ? T("Прямой привод","Direct drive") : T("Полный комплект","Complete kit")
             };
             cost.text=ordered ? T("Оплачено","Paid") : "$"+(upgrade ? ClubState.UpgradePrice : ClubState.Price);
-            cost.style.color=Tint(ordered ? "8EDFC4" : "FFFFFF");
+            cost.style.color=Tint(ordered ? "176449" : "172C45");
         }
 
         static void DisposePanel(UIDocument document,PanelSettings settings)

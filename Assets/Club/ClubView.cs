@@ -9,7 +9,12 @@ namespace Club
         readonly VisualElement root,hud,menu,help,shade;
         readonly PanelSettings settings;
         readonly Texture2D fade;
-        readonly Label cash,occupancy,objective,note,goal,guest;
+        readonly Label cash,occupancy,objective,note,day,guest;
+        readonly VisualElement seats;
+        VisualElement taskbar;
+        string currentApp;
+        static readonly Color Ink=new Color32(26,50,76,255);
+        static readonly Color Blue=new Color32(13,87,162,255);
         readonly Font display=Resources.Load<Font>("Desk/RussoOne-Regular");
         readonly Font regular=Resources.Load<Font>("Desk/PT_Sans-Web-Regular");
         readonly Font bold=Resources.Load<Font>("Desk/PT_Sans-Web-Bold");
@@ -114,31 +119,26 @@ namespace Club
             root.styleSheets.Add(Resources.Load<StyleSheet>("Desk/ClubDesk"));
             root.AddToClassList("club");
             hud=Box(root,"layer middle");
-            var account=Box(hud,"row glass","account");
-            Mark(account,"seat",21,Color.white).style.marginRight=7;
-            occupancy=Write(account,"",16,"",bold);
-            occupancy.name="occupancy";
-            var divider=Box(account);
-            divider.style.width=1;
-            divider.style.height=21;
-            divider.style.backgroundColor=(Color)new Color32(83,106,120,255);
-            divider.style.marginLeft=divider.style.marginRight=15;
-            Mark(account,"funds",20,new Color32(141,230,191,255)).style.marginRight=7;
-            cash=Write(account,"",21,"positive",display);
+            var account=Box(hud,"","account");
+            cash=Write(account,"",26,"",bold);
             cash.name="balance";
-            var mission=Box(hud,"glass","objective");
-            var head=Box(mission,"row");
-            Mark(head,"goal",15,Orange).style.marginRight=5;
-            goal=Write(head,"",13,"accent",bold);
-            goal.style.letterSpacing=1;
-            objective=Write(mission,"",17,"",bold);
+            var info=Box(account,"row");
+            day=Write(info,"",17,"",bold);
+            day.name="shift-day";
+            var clock=Write(info,"",17,"",bold);
+            clock.style.marginLeft=12;
+            Clock(clock);
+            seats=Box(account,"row");
+            Mark(seats,"seat",19,Color.white).style.marginRight=5;
+            occupancy=Write(seats,"",16,"",bold);
+            occupancy.name="occupancy";
+            var mission=Box(hud,"","objective");
+            objective=Write(mission,"",18,"",bold);
             objective.name="session-lines";
-            objective.style.marginTop=2;
-            guest=Write(mission,"",16,"accent",bold);
+            guest=Write(mission,"",17,"",bold);
             guest.name="guest-request";
-            guest.style.marginTop=4;
             guest.style.display=DisplayStyle.None;
-            help=Box(hud,"row glass","keys");
+            help=Box(hud,"row","keys");
             Box(hud,"","reticle");
             shade=Box(root,"layer");
             fade=new Texture2D(256,1,TextureFormat.RGBA32,false){wrapMode=TextureWrapMode.Clamp};
@@ -154,6 +154,14 @@ namespace Club
             note.name="notice";
         }
 
+        // Show the PC's wall clock. A shift has no artificial time limit.
+        static void Clock(Label clock)
+        {
+            void Tick()=>clock.text=DateTime.Now.ToString("HH:mm");
+            Tick();
+            clock.schedule.Execute(Tick).Every(1000);
+        }
+
         public void Message(string value)
         {
             note.text=value;
@@ -163,7 +171,7 @@ namespace Club
         void Reset(bool play=false,bool side=false)
         {
             first=null;
-            rail=workspace=front=null;
+            rail=workspace=front=taskbar=null;
             Message("");
             menu.Clear();
             hud.style.display=play?DisplayStyle.Flex:DisplayStyle.None;
@@ -176,7 +184,7 @@ namespace Club
         {
             english=en;
             lastHint=null;
-            goal.text=T("ЗАДАЧА","OBJECTIVE");
+
         }
 
         public void Screen(string title,string detail)
@@ -186,22 +194,16 @@ namespace Club
             front=Box(menu,"","front");
             if(title=="Sim Racing Club Simulator")
             {
-                Mark(front,"brand",55,Color.white);
-                var word=Write(front,"SIM RACING",58,"word",display);
-                word.style.height=66;
-                var club=Write(front,"CLUB",85,"accent",display);
-                club.style.height=83;
-                club.style.letterSpacing=-2;
-                var sub=Write(front,"SIMULATOR",21,"",display);
-                sub.style.letterSpacing=7;
-                sub.style.marginBottom=38;
+                Write(front,"SIM RACING",38,"word",display);
+                Write(front,"CLUB",88,"word",display);
+                var line=Box(front,"row");
+                Mark(line,"brand",34,Color.white).style.marginRight=9;
+                Write(line,"SIMULATOR",21,"",display).style.letterSpacing=3;
+                line.style.marginBottom=44;
             }
             else
             {
-                var brand=Box(front,"row");
-                Mark(brand,"brand",32,Color.white).style.marginRight=9;
-                Write(brand,"SIM CLUB",17,"",display);
-                Write(front,title,37,"",display).style.marginTop=12;
+                Write(front,title,36,"",bold);
                 Write(front,detail,18,"sub");
             }
         }
@@ -212,14 +214,16 @@ namespace Club
             if(enabled && hot)b.AddToClassList("hot");
             if(icon!=null)
             {
-                var symbol=Mark(b,icon,20,!enabled?new Color32(134,151,164,255):hot?Navy:Color.white);
+                bool tab=parent==rail;
+                var symbol=Mark(b,icon,21,!enabled?new Color32(128,142,154,255):
+                    tab?(id==currentApp?Blue:Ink):Color.white);
                 symbol.style.position=Position.Absolute;
-                symbol.style.left=parent==front?17:9;
-                symbol.style.top=parent==front?14:12;
+                symbol.style.left=tab?13:9;
+                symbol.style.top=tab?13:11;
             }
             parent.Add(b);
             b.SetEnabled(enabled);
-            if(enabled && first==null)
+            if(enabled && first==null && parent!=rail && id!="return")
             {
                 first=b;
                 b.schedule.Execute(()=>{if(first==b && b.panel!=null)b.Focus();});
@@ -237,98 +241,103 @@ namespace Club
         {
             if(rail!=null)
             {
-                if(id=="back")Spacer(rail);
-                var action=AddButton(rail,id,text,callback,available,false,id);
-                if(id=="back")Shortcut(action);
+                bool bottom=id=="back" || id=="return-floor" || id=="return";
+                var action=AddButton(bottom?taskbar:rail,id,text,callback,available,false,bottom?null:id);
+                if(id==currentApp) action.AddToClassList("current");
+                if(id=="back")
+                {
+                    taskbar.Insert(0,action);
+                    Shortcut(action);
+                    Spacer(taskbar);
+                    Clock(Write(taskbar,"",17,"",bold));
+                }
                 if(id=="return")action.AddToClassList("danger");
                 return;
             }
-            AddButton(front,id,text,callback,available,id=="resume"||id=="keep"||id=="new"||id=="cancel",id);
+            var button=AddButton(front,id,text,callback,available);
+            Mark(button,"play",17,Orange).AddToClassList("pointer");
         }
 
         static void Spacer(VisualElement parent)=>Box(parent).style.flexGrow=1;
 
-        public VisualElement Catalogue(string title,string funds,string summary,string section)
+        VisualElement Display(string title,string funds,string icon)
         {
             Reset();
+            shade.style.display=DisplayStyle.None;
             var desk=Box(menu,"","computer");
             var bar=Box(desk,"row","bar");
-            Mark(bar,"brand",35,Color.white).style.marginRight=9;
-            Write(bar,"SIM CLUB",21,"",display);
+            Mark(bar,icon,25,Color.white).style.marginRight=11;
+            Write(bar,title,21,"",bold);
             Spacer(bar);
-            Mark(bar,"funds",21,new Color32(141,230,191,255)).style.marginRight=9;
-            Write(bar,funds,23,"positive",display);
-            var body=Box(desk,"row");
-            body.style.flexGrow=1;
-            rail=Box(body,"","rail");
-            Write(rail,T("УПРАВЛЕНИЕ","MANAGEMENT"),13,"muted",bold).style.marginLeft=14;
-            var tab=Box(rail,"row current");
-            var icon=Mark(tab,section,20,Orange);
-            icon.style.position=Position.Absolute;
-            icon.style.left=9;
-            Write(tab,section=="day"?T("Смена","Shift"):section=="floor"?T("План зала","Floor plan"):section=="seat"?T("Оборудование","Equipment"):section=="parts"?T("Сборка","Assembly"):T("Отчёт клуба","Club report"),16,"",bold);
-            workspace=Box(body,"","workspace");
-            workspace.style.width=833;
-            Write(workspace,title,26,"",display);
-            Write(workspace,summary,16,"summary");
-            return Box(workspace,"row between");
+            Write(bar,T("На счёте","Balance"),16,"muted").style.marginRight=10;
+            Write(bar,funds,22,"",bold).name="funds";
+            return desk;
+        }
+
+        public VisualElement Catalogue(string title,string funds,string summary,string section)
+        {
+            currentApp=section;
+            var desk=Display(T("Администратор","Front desk"),funds,"seat");
+            rail=Box(desk,"row","rail");
+            workspace=Box(desk,"","workspace");
+            var head=Box(workspace,"row","section");
+            Write(head,title,22,"",bold);
+            Write(head,summary,16,"summary");
+            taskbar=Box(desk,"row","taskbar");
+            return Box(workspace,"row between","spread");
         }
 
         public void Offer(VisualElement row,string model,string title,string detail,string rate,
             string balance,string id,string caption,Action callback,bool available,int price,int shot,
             Action<string,string,string,int,Action,int> review=null,bool paid=false)
         {
-            var card=Box(row,"card");
-            var picture=Box(card);
-            picture.style.width=390;
-            picture.style.height=195;
-            picture.style.backgroundColor=(Color)new Color32(222,229,232,255);
-            var image=new Image {image=Resources.Load<Texture2D>("Desk/"+model+shot),scaleMode=ScaleMode.ScaleToFit};
-            image.style.height=195;
-            image.style.width=390;
-            picture.Add(image);
-            var tag=Write(picture,model,19,"",display);
-            tag.style.position=Position.Absolute;
-            tag.style.left=13;
-            tag.style.top=10;
-            var text=Box(card);
-            text.style.paddingLeft=text.style.paddingRight=16;
-            text.style.paddingTop=10;
-            var line=Box(text,"row between");
-            Write(line,title,20,"",bold);
-            Write(line,"$"+price,22,"",display).name=id+"-price";
-            Write(text,detail,16,"spec");
-            Write(text,rate,18,"rate",bold).style.marginTop=6;
-            var status=Write(text,balance,16,available?"status":paid?"shipment":"issue",paid?bold:regular);
+            var product=Box(row,"listing");
+            if(row.childCount==2) product.AddToClassList("second");
+            var line=Box(product,"row");
+            Write(line,model,23,"model",bold);
+            Write(line,title,21,"",bold);
+            var preview=new Image {image=Resources.Load<Texture2D>("Desk/"+model+shot),scaleMode=ScaleMode.ScaleToFit};
+            preview.AddToClassList("photo");
+            product.Add(preview);
+            Write(product,detail,17,"spec");
+            var amount=Box(product,"row between price-line");
+            Write(amount,"$"+price,26,"",bold).name=id+"-price";
+            Write(amount,rate,17,"rate",bold);
+            var order=Box(product,"row between");
+            var status=Write(order,balance,16,available?"status":paid?"shipment":"issue",paid?bold:regular);
             status.name=id+"-status";
-            status.style.height=29;
-            AddButton(text,id,caption,review==null ? callback :
+            AddButton(order,id,caption,review==null ? callback :
                 ()=>review(model,title,detail,price,callback,shot),available,true);
         }
 
         public void Basket(string model,string title,string detail,int price,int balance,int shot,Action accept,Action cancel)
         {
-            Reset();
-            var bill=Box(menu,"","bill");
-            var heading=Box(bill,"row");
-            Mark(heading,"cart",26,Orange).style.marginRight=10;
-            Write(heading,T("Корзина","Cart"),28,"",display);
+            var desk=Display(T("Оформление заказа","Checkout"),"$"+balance,"cart");
+            var bill=Box(desk,"","bill");
+            Write(bill,T("Корзина","Cart"),28,"",bold);
+            var heading=Box(bill,"row table-head");
+            Write(heading,T("Товар","Item"),17,"",bold).style.width=660;
+            Write(heading,T("Количество","Quantity"),17,"",bold);
             Spacer(heading);
-            Write(heading,T("1 позиция","1 item"),16,"muted");
-            var item=Box(bill,"row between","checkout-item");
-            var image=new Image {image=Resources.Load<Texture2D>("Desk/"+model+shot),scaleMode=ScaleMode.ScaleToFit,name="product"};
-            item.Add(image);
+            Write(heading,T("Сумма","Amount"),17,"",bold);
+            var item=Box(bill,"row","checkout-item");
+            item.Add(new Image {image=Resources.Load<Texture2D>("Desk/"+model+shot),scaleMode=ScaleMode.ScaleToFit,name="product"});
             var copy=Box(item);
-            copy.style.width=424;
-            var line=Box(copy,"row between");
-            Write(line,model+"   /   "+title,22,"",bold);
-            Write(line,"$"+price,22,"",display);
+            copy.style.width=400;
+            Write(copy,model+"   "+title,21,"",bold);
             Write(copy,detail,17,"sub");
-            var after=Box(bill,"row between");
-            Write(after,T("Останется на счёте","Remaining funds"),18,"muted");
-            Write(after,"$"+(balance-price),20,"total",display).name="projected";
+            Write(item,"1",20,"",bold).style.marginLeft=34;
+            Spacer(item);
+            Write(item,"$"+price,23,"",bold);
+            var dest=Box(bill,"row between");
+            Write(dest,T("Останется на счёте","Remaining funds"),18,"sub");
+            Write(dest,"$"+(balance-price),20,"",bold).name="projected";
+            var total=Box(bill,"row between");
+            total.style.marginTop=16;
+            Write(total,T("К оплате","Order total"),22,"",bold);
+            Write(total,"$"+price,26,"rate",bold);
+            Spacer(bill);
             var actions=Box(bill,"row between");
-            actions.style.marginTop=28;
             Shortcut(AddButton(actions,"edit",T("Назад","Back"),cancel,true));
             AddButton(actions,"pay",T("Оплатить   $","Pay   $")+price,accept,true,true);
         }
@@ -338,14 +347,14 @@ namespace Club
             var row=Catalogue(T("План зала","Floor plan"),funds,
                 T("Выберите место для проверки или улучшения.","Select a rig to check its status or upgrade it."),"floor");
             var site=Box(row,"middle","site");
-            Write(site,"SIM CLUB",14,"muted",display);
+            Write(site,T("Зал","Hall"),16,"muted",bold);
             // One quarter metre in the placement grid equals 24 panel points.
             var map=Box(site,"","layout");
             map.generateVisualContent+=ctx=>
             {
                 var pen=ctx.painter2D;
                 pen.lineWidth=1;
-                pen.strokeColor=new Color32(63,80,95,255);
+                pen.strokeColor=new Color32(181,199,214,255);
                 pen.BeginPath();
                 for(int x=0;x<=18;x+=2)
                 {
@@ -359,7 +368,7 @@ namespace Club
                 }
                 pen.Stroke();
             };
-            Write(site,T("ВХОД","ENTRANCE"),13,"muted",bold);
+            Write(site,T("Вход","Entrance"),15,"muted",bold);
             for(int i=0;i<state.stations.Count;i++)
             {
                 int index=i;
@@ -395,15 +404,16 @@ namespace Club
             bool busy=state.IsBusy(selected);
             bool pending=rig.equipment==Equipment.Pending;
             bool premium=rig.equipment==Equipment.DirectDrive;
-            Write(card,T("Место ","Rig ")+(selected+1),24,"",display).name="station-number";
+            Write(card,T("Место ","Rig ")+(selected+1),24,"",bold).name="station-number";
             var still=new Image{image=Resources.Load<Texture2D>(premium?"Desk/D10":"Desk/S10"),scaleMode=ScaleMode.ScaleToFit};
-            still.style.width=276;
-            still.style.height=129;
+            still.style.backgroundColor=(Color)new Color32(222,229,232,255);
+            still.style.width=448;
+            still.style.height=163;
             still.style.marginTop=6;
             still.style.marginBottom=8;
             card.Add(still);
             var header=Box(card,"row between");
-            Write(header,premium?"D1":"S1",20,"",display);
+            Write(header,premium?"D1":"S1",20,"",bold);
             Write(header,busy?T("Занято","Occupied"):rig.NeedsCleaning?T("Нужна уборка","Needs cleaning"):T("Свободно","Available"),17,"",bold);
             Write(card,"$"+state.Rate(selected)+T(" за сеанс"," per session"),18,"",bold).name="active-fee";
             int cost=ClubState.UpgradePrice;
@@ -431,9 +441,9 @@ namespace Club
             {
                 var line=Box(ledger,"row between shift-line");
                 Write(line,caption,18,"",strong?bold:regular);
-                Write(line,value,strong?22:19,"",display).name=id;
+                Write(line,value,strong?22:19,"",bold).name=id;
             }
-            Write(ledger,T("ДВИЖЕНИЕ СРЕДСТВ","CASH FLOW"),14,"shift-caption",bold);
+            Write(ledger,T("Движение средств","Cash flow"),21,"shift-caption",bold);
             Line("day-start",T("На начало дня","Opening funds"),"$"+(state.money-state.TodayNet));
             Line("day-sales",T("Выручка","Revenue"),Signed(state.TodayRevenue));
             Line("day-cost",T("Оборудование","Equipment"),Signed(-state.TodayCost));
@@ -441,24 +451,22 @@ namespace Club
             Spacer(ledger);
             var total=Box(ledger,"shift-total");
             Write(total,T("На счёте","Available funds"),18,"",bold);
-            Write(total,"$"+state.money,31,"positive",display).name="day-end";
+            Write(total,"$"+state.money,31,"positive",bold).name="day-end";
 
             var visitors=Box(row,"shift-sheet");
             var head=Box(visitors,"row between");
-            Write(head,T("ОПЛАЧЕНО СЕАНСОВ","PAID SESSIONS"),14,"shift-caption",bold);
-            Write(head,state.TodaySessions.ToString(),22,"",display).name="day-sessions";
-            void Tier(string label,int count,int rate,string tint)
+            Write(head,T("Оплаченные сеансы","Paid sessions"),21,"shift-caption",bold);
+            Write(head,state.TodaySessions.ToString(),22,"",bold).name="day-sessions";
+            void Tier(string label,int count,int rate)
             {
                 var caption=Box(visitors,"row between tier-caption");
-                Write(caption,label+"     × "+count,18,"",bold);
-                Write(caption,"$"+(long)count*rate,18,"",display);
-                var bar=Box(visitors,"tier-bar");
-                var amount=Box(bar,tint);
-                amount.style.width=Length.Percent(100f*count/Math.Max(state.TodaySessions,1));
-                amount.style.height=8;
+                Write(caption,label,19,"",bold).style.width=75;
+                Write(caption,count+" × $"+rate,18,"sub");
+                Spacer(caption);
+                Write(caption,"$"+(long)count*rate,19,"",bold);
             }
-            Tier("S1",state.TodaySessions-state.TodayDirect,ClubState.Fee,"standard-share");
-            Tier("D1",state.TodayDirect,ClubState.DirectFee,"direct-share");
+            Tier("S1",state.TodaySessions-state.TodayDirect,ClubState.Fee);
+            Tier("D1",state.TodayDirect,ClubState.DirectFee);
             void Count(string id,string text,long value)
             {
                 var caption=Box(visitors,"row between shift-count");
@@ -470,7 +478,7 @@ namespace Club
             Spacer(visitors);
             string id=state.closed?"open-day":"close-day";
             string action=state.closed?T("Начать новый день","Start next day"):T("Закрыть клуб","Close club");
-            AddButton(visitors,id,action,toggle,!closing,state.closed,id);
+            AddButton(visitors,id,action,toggle,!closing,true,id);
         }
 
         public void LedgerRow(string id,string title,string detail,string amount,bool highlight=false)
@@ -479,13 +487,7 @@ namespace Club
             Write(row,title,18,"",bold).style.width=270;
             Write(row,detail,16,"muted");
             Spacer(row);
-            Write(row,amount,20,highlight?"positive":"",display).name=id;
-        }
-
-        public void ShopFooter(string report,string close,Action show,Action back)
-        {
-            Action("report",report,show);
-            Action("back",close,back);
+            Write(row,amount,20,highlight?"positive":"",bold).name=id;
         }
 
         internal static string RequestText(GuestRequest request,bool english)
@@ -498,7 +500,7 @@ namespace Club
                 (english ? "Casual · prefers S1" : "Новичок · предпочитает S1");
         }
 
-        public void Status(string balance,string capacity,string task,string hint,string request)
+        public void Status(string balance,int number,bool closed,string capacity,string task,string hint,string request)
         {
             if(guest.text!=request)
             {
@@ -508,14 +510,13 @@ namespace Club
             cash.text=balance;
             occupancy.text=capacity;
             objective.text=task;
-            goal.text=task.StartsWith(T("Место ","Rig "),StringComparison.Ordinal) ?
-                (task.Contains("\n")?T("СЕАНСЫ","SESSIONS"):T("СЕАНС","SESSION")) :
-                request.StartsWith(T("Нужна уборка","Cleaning due"),StringComparison.Ordinal) ? T("ОБСЛУЖИВАНИЕ","MAINTENANCE") :
-                request.Length>0 ? T("РЕСЕПШЕН","RECEPTION") : T("ЗАДАЧА","OBJECTIVE");
+            seats.style.display=capacity=="0/0"?DisplayStyle.None:DisplayStyle.Flex;
+            day.text=T("День ","Day ")+number+(closed?T("  Закрыто","  Closed"):"");
             if (lastHint==hint)return;
             lastHint=hint;
             help.Clear();
             help.style.display=hint.Length>0?DisplayStyle.Flex:DisplayStyle.None;
+            help.EnableInClassList("context",hint.StartsWith("E    ",StringComparison.Ordinal));
             foreach(var binding in hint.Split(new[]{"      "},StringSplitOptions.RemoveEmptyEntries))
             {
                 int split=binding.IndexOf("    ",StringComparison.Ordinal);

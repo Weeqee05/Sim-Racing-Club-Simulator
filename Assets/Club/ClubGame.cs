@@ -91,8 +91,41 @@ namespace Club
             Navigate(Page.Playing);
         }
 
+        // Zoom just the eye onto the real monitor. The controller stays where the player stood.
+        Camera deskCamera;
+        Vector3 savedEye;
+        Quaternion savedLook;
+        float savedFov;
+        int viewportWidth,viewportHeight;
+
+        void FocusDesk(bool atDesk)
+        {
+            if (!atDesk)
+            {
+                if (!deskCamera) return;
+                transform.SetLocalPositionAndRotation(savedEye,savedLook);
+                deskCamera.fieldOfView=savedFov;
+                deskCamera=null;
+                return;
+            }
+            if (!deskCamera)
+            {
+                deskCamera=GetComponent<Camera>();
+                savedEye=transform.localPosition;
+                savedLook=transform.localRotation;
+                savedFov=deskCamera.fieldOfView;
+            }
+            viewportWidth=Screen.width;
+            viewportHeight=Screen.height;
+            const float distance=.53f;
+            transform.SetPositionAndRotation(ClubRoom.ScreenCentre-Vector3.forward*distance,Quaternion.identity);
+            float fraction=.85f*Mathf.Min(1f,deskCamera.aspect*9f/16f);
+            deskCamera.fieldOfView=2*Mathf.Rad2Deg*Mathf.Atan(ClubRoom.ScreenHalfWidth*9f/16f/(distance*fraction));
+        }
+
         void Navigate(Page next)
         {
+            FocusDesk(next==Page.Shop || next==Page.Floor || next==Page.Report || next==Page.Day || next==Page.Parts);
             ConfirmCheckout=null;
             bool title = next == Page.Title || next == Page.Confirm;
             ui.Localize(english);
@@ -131,43 +164,14 @@ namespace Club
                 });
                 return;
             }
-            if (next == Page.Floor)
+            if (deskCamera)
             {
-                ui.FloorPlan(funds,state,selectedRig,OpenPlan,()=>ReviewUpgrade(selectedRig));
-                ui.Action("back",T("Назад","Back"),()=>Navigate(Page.Shop));
-                return;
-            }
-            if(next==Page.Day)
-            {
-                DayReport(funds);
-                if(state.closed)
-                    ui.Action("return-floor",T("Вернуться в зал","Return to floor"),()=>Navigate(Page.Playing));
-                ui.Action("back",state.closed?T("К каталогу","Catalogue"):T("Назад","Back"),()=>Navigate(Page.Shop));
-                return;
-            }
-            if (next == Page.Report)
-            {
-                Report(funds);
-                ui.Action("back",T("Назад","Back"),()=>Navigate(Page.Shop));
-                return;
-            }
-            if (next == Page.Parts || (next == Page.Shop && state.Modular))
-            {
-                Parts(funds);
-                if (state.Modular)
-                    ui.Action("return",T("Отменить сборку и вернуть $","Cancel assembly and reclaim $")+state.PartsPaid,
-                        ()=>Navigate(Page.ReturnParts));
-                if (state.Modular) ShopFooter();
-                else ui.Action("back",T("Назад","Back"),()=>Navigate(Page.Shop));
-                return;
-            }
-            if (next == Page.Shop)
-            {
-                Catalogue(funds);
-                if(state.stations.Count>0) ui.Action("floor",T("План зала","Floor plan"),()=>OpenPlan(selectedRig));
-                ui.Action("parts",T("Собрать по частям","Build from parts"), () => Navigate(Page.Parts),
-                    state.delivery==Delivery.None);
-                ShopFooter();
+                if(next==Page.Floor) ui.FloorPlan(funds,state,selectedRig,OpenPlan,()=>ReviewUpgrade(selectedRig));
+                else if(next==Page.Day) DayReport(funds);
+                else if(next==Page.Report) Report(funds);
+                else if(next==Page.Parts || state.Modular) Parts(funds);
+                else Catalogue(funds);
+                DeskTabs();
                 return;
             }
             if (next == Page.Confirm)
@@ -200,12 +204,20 @@ namespace Club
             else if (!Application.isEditor) ui.Action("quit",T("Выход","Quit"), () => Application.Quit());
         }
 
-        void ShopFooter()
+        void DeskTabs()
         {
-            ui.Action("day",T("День ","Day ")+state.Day+(state.closed?T("   •   закрыто","   •   closed"):""),
-                ()=>Navigate(Page.Day));
-            ui.ShopFooter(T("Отчёт клуба","Club report"),T("Выйти","Exit"),
-                ()=>Navigate(Page.Report),()=>Navigate(Page.Playing));
+            ui.Action("seat",T("Кокпиты","Cockpits"),()=>Navigate(Page.Shop),!state.Modular);
+            ui.Action("parts",T("Комплектующие","Parts"),()=>Navigate(Page.Parts),
+                state.Modular || state.delivery==Delivery.None);
+            ui.Action("floor",T("План зала","Floor plan"),()=>OpenPlan(selectedRig),state.stations.Count>0);
+            ui.Action("day",T("Смена","Shift"),()=>Navigate(Page.Day));
+            ui.Action("report",T("Отчёт клуба","Club report"),()=>Navigate(Page.Report));
+            if (state.Modular && (page==Page.Shop || page==Page.Parts))
+                ui.Action("return",T("Отменить сборку и вернуть $","Cancel assembly and reclaim $")+state.PartsPaid,
+                    ()=>Navigate(Page.ReturnParts));
+            if (page==Page.Day && state.closed)
+                ui.Action("return-floor",T("Вернуться в зал","Return to floor"),()=>Navigate(Page.Playing));
+            ui.Action("back",page==Page.Shop?T("Выйти","Exit"):state.Modular?T("К сборке","Assembly"):T("К каталогу","Catalogue"),Escape);
         }
 
         void Review(string model,string title,string detail,int price,Action buy,int shot=0)
@@ -291,7 +303,7 @@ namespace Club
                 Delivery.Kit=>T("Распаковано   /   Установите в зале","Unpacked   /   Place in the hall"),
                 _=>Balance(ClubState.Price)
             };
-            ui.Offer(options,"S1",T("Новое место","New station"),
+            ui.Offer(options,"S1",T("Кокпит в сборе","Complete cockpit"),
                 T("Ременной привод, педали, кресло, ПК и монитор 31,5″. Заберите комплект на складе.",
                   "Belt drive, pedals, seat, PC and 31.5″ screen. Pick up the kit in storage."),
                 "$"+ClubState.Fee+rate,shipment,
@@ -306,7 +318,7 @@ namespace Club
             bool choose=installed && state.stations.Count>1;
             string timing=choose ? T("Выберите S1 на плане.","Choose an S1 on the plan.") : installed && state.IsBusy(index) ?
                 T("Замена после сеанса.","Fitted after this session.") : T("Замена на месте.","Fitted in place.");
-            ui.Offer(options,"D1",T("Улучшение","Upgrade"),
+            ui.Offer(options,"D1",T("Переход на прямой привод","Direct drive upgrade"),
                 T("Прямой привод, профильная рама и изогнутый экран. ","Direct drive, profile frame and curved screen. ")+timing,
                 "$"+ClubState.DirectFee+rate,status,installed ? "upgrade" : "locked",
                 choose ? T("Выбрать место","Choose a rig") :
@@ -441,7 +453,7 @@ namespace Club
             switch (state.delivery)
             {
                 case Delivery.InTransit: return T("Доставка на склад","Delivery to storage") + "  " + Mathf.CeilToInt(state.Remaining)+T(" с"," s");
-                case Delivery.Box: return T("Склад за стойкой  /  Распакуйте коробку","Storage behind desk  /  Unpack the box");
+                case Delivery.Box: return T("Распакуйте коробку на складе за стойкой","Unpack the box in storage behind the desk");
                 case Delivery.Kit when state.Building: return T("Установите детали на раму в зале","Fit the parts to the frame in the hall");
                 case Delivery.Kit when state.Modular: return T("Разместите раму в зале","Place the frame in the hall");
                 case Delivery.Kit: return T("Установите кокпит в зале", "Place the cockpit in the hall");
@@ -485,7 +497,7 @@ namespace Club
                     if(room.Approaching) return T("Гость идёт к стойке","Guest approaching");
                     if(room.LastMiss.HasValue) return T("Ждём следующего гостя","Waiting for next guest");
                     return state.stations.Count > 0 ? T("Ждём посетителя", "Waiting for a guest") :
-                    T("Закажите первое место", "Order your first rig");
+                    T("Закажите первый кокпит на ПК", "Order your first rig at the desk");
             }
         }
 
@@ -500,6 +512,7 @@ namespace Club
 
         void Update()
         {
+            if (deskCamera && (viewportWidth!=Screen.width || viewportHeight!=Screen.height)) FocusDesk(true);
             if (page==Page.Title) room.AnimateShowroom(Time.unscaledTime);
             if (Input.GetKeyDown(KeyCode.Escape))
             {
@@ -528,7 +541,7 @@ namespace Club
                 room.HidePreview();
             }
             string hint = placing ? Placement(install) : Interact(use);
-            ui.Status("$" + state.money, T("Места  ","Rigs  ") + state.visits.Count + "/" +
+            ui.Status("$" + state.money,state.Day,state.closed,state.visits.Count + "/" +
                 state.stations.Count, Objective(), hint, DeskStatus());
         }
 

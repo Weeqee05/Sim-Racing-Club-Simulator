@@ -1,10 +1,11 @@
 .club {
-    --night: #101821;
-    --slate: #1e2c38;
-    --accent: #ff6437;
-    --paper: #e9eef0;
-    --grey: #acbcc7;
-    --mint: #8de6bf;
+    --ink: #1a324c;
+    --blue: #155fae;
+    --line: #ced8e1;
+    --quiet: #46596d;
+    --pale: #edf3f8;
+    --green: #156647;
+    --orange: #ff7041;
     flex-grow: 1;
     align-items: center;
     justify-content: center;
@@ -12,110 +13,148 @@
     font-size: 17px;
 }
 .club Label { margin: 0; padding: 0; -unity-text-align: middle-left; }
-.club Button {
-    margin: 0;
-    border-width: 0;
-    border-radius: 2px;
-    border-left-width: 4px;
-    border-left-color: rgba(0,0,0,0);
-    background-image: none;
-    background-color: var(--slate);
-    padding: 0 16px;
-    height: 44px;
-    color: white;
-    -unity-text-align: middle-left;
-    font-size: 18px;
-    transition-property: background-color, border-left-color, color;
-    transition-duration: 0.10s;
-}
-.club Button:hover, .club Button:focus { background-color: #374956; border-left-color: var(--accent); }
-.club Button:active { background-color: #526775; }
-.club Button:disabled { background-color: #27323d; color: #95a4b0; opacity: 1; border-left-color: transparent; }
-.club Button.hot { background-color: var(--accent); color: #111820; }
-.club Button.hot:hover, .club Button.hot:focus { background-color: #ff8855; border-left-color: white; }
-.club Button.hot:active { background-color: #f65019; }
 .layer { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 .row { flex-direction: row; align-items: center; }
 .between { justify-content: space-between; }
 .middle { justify-content: center; align-items: center; }
-.glass { background-color: rgba(10,17,24,.92); border-radius: 3px; }
-.muted { color: var(--grey); }
-.accent { color: var(--accent); }
-.positive { color: var(--mint); }
-.club .eyebrow { letter-spacing: 1.4px; font-size: 13px; }
-#account { position: absolute; top: 20px; right: 22px; height: 47px; padding: 0 16px; }
-#objective { position: absolute; left: 22px; top: 20px; padding: 10px 15px 11px; border-left-width: 3px; border-left-color: var(--accent); }
-#keys { position: absolute; bottom: 29px; height: 42px; padding: 0 12px 0 2px; }
-.club .key { background-color: var(--paper); border-radius: 3px; padding: 0 7px; min-width: 24px; height: 24px; -unity-text-align: middle-center; color: var(--night); margin: 0 7px 0 10px; }
-#reticle { position: absolute; width: 4px; height: 4px; background-color: white; border-radius: 6px; }
-#notice { position: absolute; bottom: 19px; padding: 9px 24px; color: var(--mint); background-color: var(--night); }
-#front { position: absolute; left: 6%; width: 410px; }
-#front Button { height: 48px; margin-top: 5px; padding-left: 56px; font-size: 20px; width: 316px; background-color: rgba(20,30,40,.88); }
-#front Button:disabled { background-color: rgba(20,30,40,.65); }
-#front Button:hover, #front Button:focus { background-color: #364753; }
-#front Button.hot { background-color: var(--accent); }
-#front Button.hot:hover, #front Button.hot:focus { background-color: #ff8f61; }
-#front Button:active { background-color: #cc512a; }
-#front .sub { font-size: 18px; white-space: normal; margin: 10px 0 20px; max-width: 332px; color: #ccd6de; }
-#front .word { letter-spacing: -2px; }
-#computer { width: 1052px; height: 608px; background-color: var(--night); padding: 5px; border-radius: 9px; }
-#bar { height: 64px; padding: 0 24px; }
-#rail { width: 209px; height: 100%; padding: 18px 9px 12px; background-color: #18232d; }
-#rail Button { padding: 0 6px 0 40px; background-color: transparent; font-size: 16px; height: 45px; margin-top: 4px; }
-#rail Button:hover { background-color: #273643; border-left-color: transparent; }
-#rail Button:focus { background-color: #273643; border-left-color: #e9eef0; }
-#rail Button:disabled { color: #8596a6; }
-#rail .current { height: 45px; background-color: #30404e; border-left-width: 4px; border-left-color: var(--accent); margin-top: 4px; padding-left: 40px; }
-#rail .danger { color: #ff9d80; height: 64px; white-space: normal; }
-#workspace { flex-grow: 1; height: 100%; background-color: var(--paper); color: #14202a; padding: 14px 18px; }
-#workspace .summary { color: #475965; margin: 0 0 12px; height: 25px; }
-.card { width: 390px; background-color: white; height: 436px; }
-.card .spec { white-space: normal; color: #405261; height: 47px; }
-.card .rate { color: #12694c; }
-.card .status { color: #4b5b68; }
-.card .issue { color: #993e25; }
-.card Button { margin-top: 30px; -unity-text-align: middle-center; }
-.card Button:disabled { background-color: #dbe2e6; color: #56636e; }
-#bill { width: 746px; background-color: var(--night); padding: 24px; }
-#bill .total { color: var(--mint); }
-#bill .sub { white-space: normal; color: #c2ced9; margin-top: 6px; }
-#bill Button { width: 339px; -unity-text-align: middle-center; }
-.entry { height: 58px; margin-bottom: 3px; padding: 0 16px; background-color: white; }
-.entry .muted { color: #516576; }
-.entry .positive { color: #12694c; }
-#site { width: 468px; height: 406px; background-color: var(--slate); }
-#layout { width: 432px; height: 336px; margin: 5px 0; background-color: var(--night); }
-#layout .pin { position: absolute; border-width: 2px; border-color: #647889; background-color: #253543; padding: 0; -unity-text-align: middle-center; font-size: 16px; }
-#layout .pin:hover { background-color: #42596d; }
-#layout .chosen { background-color: #9b391d; border-color: var(--accent); }
-#layout .pin:focus { border-color: white; }
-#layout .pin:active { background-color: #bc4b29; }
-#layout .monitor { position: absolute; background-color: #dde8ed; }
-#inspection { width: 312px; height: 406px; background-color: white; padding: 18px; }
-.club .occupied { position: absolute; color: #ffc59c; left: 0; right: 0; -unity-text-align: middle-center; }
-#inspection .gain { color: #12694c; }
-#inspection .explanation { color: #475965; height: 43px; white-space: normal; margin-bottom: 10px; }
-#inspection Button { -unity-text-align: middle-center; }
-#inspection Button:disabled { background-color: #dbe2e6; color: #56636e; }
+.club Button {
+    margin: 0;
+    border-width: 0;
+    border-radius: 3px;
+    background-image: none;
+    background-color: #e1eaf1;
+    padding: 0 16px;
+    height: 44px;
+    color: var(--ink);
+    -unity-text-align: middle-center;
+    font-size: 18px;
+    transition-property: background-color, color;
+    transition-duration: 0.08s;
+}
+.club Button:hover, .club Button:focus { background-color: #cbdded; color: #0b4983; }
+.club Button:active { background-color: #b1cde4; }
+.club Button.hot { background-color: var(--blue); color: white; }
+.club Button.hot:hover, .club Button.hot:focus { background-color: #084b8c; }
+.club Button.hot:active { background-color: #123858; }
+.club Button:disabled { background-color: #e6ebef; color: #647384; opacity: 1; }
+#account, #objective, #keys {
+    position: absolute;
+    text-shadow: 1px 2px 3px rgba(0,0,0,0.95);
+    -unity-text-outline-width: 0.9px;
+    -unity-text-outline-color: rgba(9,16,22,0.9);
+}
+#account { top: 16px; right: 24px; align-items: flex-end; }
+#balance { color: #acffbe; height: 30px; }
+#objective { left: 24px; top: 23px; }
+#guest-request { color: #ffd397; margin-top: 3px; }
+#keys { bottom: 28px; height: 36px; padding-right: 10px; }
+#keys.context { bottom: auto; top: 59%; background-color: rgba(6,13,20,.78); border-radius: 3px; }
+.club .key {
+    background-color: #f6f9fc;
+    border-radius: 3px;
+    padding: 0 6px;
+    min-width: 24px;
+    height: 24px;
+    -unity-text-align: middle-center;
+    color: #131f2c;
+    margin: 0 7px 0 10px;
+    text-shadow: 0 0 0 transparent;
+    -unity-text-outline-width: 0;
+}
+#reticle { position: absolute; width: 6px; height: 6px; background-color: white; border-color: #232d36; border-width: 1px; border-radius: 6px; }
+#notice { position: absolute; bottom: 24px; padding: 9px 22px; color: white; background-color: #162833; }
+#front { position: absolute; left: 7%; width: 408px; }
+#front Button {
+    height: 46px;
+    padding-left: 31px;
+    width: 348px;
+    -unity-text-align: middle-left;
+    color: #e2e7ec;
+    font-size: 23px;
+    background-color: transparent;
+}
+#front Button:disabled { color: #8899aa; }
+#front Button:hover, #front Button:focus { color: #ff9666; }
+#front Button:active { color: white; }
+#front .pointer { opacity: 0; position: absolute; left: 1px; top: 14px; }
+#front Button:hover .pointer, #front Button:focus .pointer { opacity: 1; }
+#front .sub { white-space: normal; margin: 8px 0 28px; max-width: 350px; color: #d7e5f1; }
+#front .word { letter-spacing: -1px; margin-bottom: -8px; }
+#computer { width: 1088px; height: 612px; background-color: white; color: var(--ink); }
+#bar { height: 48px; background-color: #203b62; color: white; padding: 0 24px; }
+#bar .muted { color: #d9e6f5; }
+#rail { height: 50px; background-color: var(--pale); }
+#rail Button {
+    height: 50px;
+    padding: 0 20px 0 42px;
+    color: var(--ink);
+    font-size: 17px;
+    background-color: transparent;
+    border-radius: 0;
+    border-bottom-width: 3px;
+    border-bottom-color: transparent;
+}
+#rail #seat { width: 162px; }
+#rail #parts { width: 213px; }
+#rail #floor { width: 177px; }
+#rail #day { width: 134px; }
+#rail #report { width: 191px; }
+#rail .current { background-color: white; border-bottom-color: var(--blue); color: var(--blue); }
+#rail Button:hover, #rail Button:focus { background-color: #d7e6f5; border-bottom-color: #4180b8; }
+#rail Button:disabled { color: #718092; }
+#taskbar { height: 46px; background-color: #e9eff4; padding: 0 20px 0 8px; }
+#taskbar Button { background-color: transparent; padding: 0 14px; font-size: 17px; height: 40px; }
+#taskbar #back { padding-left: 58px; width: 167px; -unity-text-align: middle-left; }
+#taskbar #return-floor { width: 195px; }
+#taskbar #return { width: 345px; }
+#taskbar Button:hover, #taskbar Button:focus { background-color: #d2e0ea; }
+#taskbar .danger { color: #933621; }
 .club Button .shortcut {
-    position: absolute; right: 10px; top: 10px; height: 24px; width: 37px;
-    background-color: #e9eef0; color: #162430; border-radius: 3px;
+    position: absolute; left: 11px; top: 8px; height: 24px; width: 38px;
+    background-color: white; color: var(--ink); border-radius: 3px;
     -unity-text-align: middle-center;
 }
-#rail #back { background-color: #23333f; }
-#rail #back:hover, #rail #back:focus { background-color: #415564; }
-#checkout-item { margin: 18px 0; padding: 14px; background-color: #1d2c38; }
-#checkout-item #product { width: 224px; height: 112px; background-color: #dee5e8; }
-.card .shipment { color: #204966; background-color: #e4f1f7; padding-left: 8px; }
-
-.shift-sheet { width: 390px; height: 432px; background-color: white; padding: 20px; }
-.shift-sheet .shift-caption { color: #4a6070; height: 28px; letter-spacing: 1px; }
-.shift-line { height: 61px; border-bottom-color: #dce4e7; border-bottom-width: 1px; }
-.shift-total { height: 95px; justify-content: center; background-color: var(--slate); color: white; padding: 0 18px; }
-.tier-caption { height: 46px; margin-top: 8px; }
-.tier-bar { background-color: #e7edef; height: 8px; margin-bottom: 12px; }
-.standard-share { background-color: #276c63; }
-.direct-share { background-color: #dc5632; }
-.shift-count { height: 45px; border-bottom-color: #dce4e7; border-bottom-width: 1px; }
-.shift-sheet Button { height: 48px; padding-left: 50px; -unity-text-align: middle-left; }
-.shift-sheet Button:disabled { color: #516576; background-color: #dbe2e6; }
+#workspace { height: 468px; padding: 0 28px; }
+#section { height: 54px; border-bottom-width: 1px; border-bottom-color: var(--line); }
+#section .summary { color: var(--quiet); margin-left: 25px; white-space: normal; flex-shrink: 1; }
+#spread { align-items: flex-start; }
+.listing { width: 516px; height: 414px; padding: 12px 28px 12px 0; }
+.listing.second { padding: 12px 0 12px 28px; border-left-width: 1px; border-left-color: var(--line); }
+.listing .model { color: var(--blue); margin-right: 12px; }
+.listing .photo { width: 486px; height: 206px; background-color: #dee5e8; margin: 5px 0 4px; }
+.listing .spec { white-space: normal; color: var(--quiet); height: 48px; }
+.listing .price-line { height: 47px; }
+#computer .rate, #computer .positive { color: var(--green); }
+.listing .status, .listing .shipment, .listing .issue { width: 265px; white-space: normal; }
+.listing .status { color: var(--quiet); }
+.listing .issue { color: #8c4327; }
+.listing .shipment { color: var(--blue); }
+.listing Button { width: 212px; }
+#bill { height: 564px; padding: 28px 64px 36px; }
+#bill .table-head { height: 42px; margin-top: 24px; background-color: var(--pale); padding: 0 16px; }
+#checkout-item { height: 168px; padding: 0 16px; margin-bottom: 16px; border-bottom-width: 1px; border-bottom-color: var(--line); }
+#checkout-item #product { background-color: #dee5e8; width: 236px; height: 138px; margin-right: 24px; }
+#bill .sub { white-space: normal; color: var(--quiet); margin-top: 5px; }
+#bill Button { width: 220px; height: 48px; }
+#bill #edit { padding-left: 50px; width: 158px; }
+#bill .shortcut { top: 12px; }
+.entry { height: 56px; border-bottom-width: 1px; border-bottom-color: var(--line); padding: 0 8px; }
+.entry .muted { color: var(--quiet); }
+#site { width: 538px; height: 409px; color: var(--quiet); }
+#layout { width: 432px; height: 336px; margin: 7px 0; background-color: #e6eef5; }
+#layout .pin { position: absolute; border-width: 2px; border-color: #8ca5bb; background-color: #f8fbff; padding: 0; font-size: 16px; }
+#layout .pin:hover { background-color: #c7dcef; }
+#layout .chosen { background-color: #b5dafa; border-color: var(--blue); }
+#layout .pin:focus { border-color: #0c4b88; }
+#layout .pin:active { background-color: #96c4ea; }
+#layout .monitor { position: absolute; background-color: #2c546f; }
+.club .occupied { position: absolute; color: #933621; left: 0; right: 0; -unity-text-align: middle-center; }
+#inspection { width: 494px; height: 404px; padding: 12px 14px 12px 32px; border-left-width: 1px; border-left-color: var(--line); }
+#inspection .gain { color: var(--green); }
+#inspection .explanation { color: var(--quiet); height: 43px; white-space: normal; margin-bottom: 6px; }
+.shift-sheet { width: 492px; height: 410px; padding: 14px 0 20px; }
+.shift-caption { height: 36px; }
+.shift-line, .tier-caption, .shift-count { height: 63px; border-bottom-color: var(--line); border-bottom-width: 1px; }
+.shift-total { flex-direction: row; height: 48px; align-items: center; justify-content: space-between; }
+.shift-sheet Button { height: 46px; padding-left: 45px; -unity-text-align: middle-left; align-self: flex-end; min-width: 240px; }
+.shift-sheet .sub { color: var(--quiet); }
