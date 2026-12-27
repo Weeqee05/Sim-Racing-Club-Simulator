@@ -353,6 +353,9 @@ namespace Club.Tests
                 var seated=departing.transform.position;
                 for(int n=0;n<25;n++) flow.Tick(.05f);
                 Assert.Greater(Vector3.Distance(seated,departing.transform.position),.45f);
+                // Reload retires the old visitor through Object.Destroy at frame end.
+                // Flush it before querying the next arrival, even without screenshots.
+                yield return null;
                 if (System.IO.File.Exists("Logs/ClubShots.request"))
                 {
                     game.enabled=false;
