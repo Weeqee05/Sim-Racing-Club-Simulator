@@ -35,6 +35,7 @@
 .club Button:active { background-color: #b1cde4; }
 .club Button.hot { background-color: var(--blue); color: white; }
 .club Button.hot:hover, .club Button.hot:focus { background-color: #084b8c; }
+.club Button.hot:focus { border-width: 2px; border-color: #06294b; background-color: #0c569f; }
 .club Button.hot:active { background-color: #123858; }
 .club Button:disabled { background-color: #e6ebef; color: #647384; opacity: 1; }
 #account, #objective, #keys {
@@ -81,10 +82,12 @@
     background-color: transparent;
 }
 #front Button:disabled { color: #8899aa; }
-#front Button:hover, #front Button:focus { color: #ff9666; }
+#front Button:hover { color: #ffd6bb; }
+#front Button:focus { color: #ff9666; }
+#front Button .shortcut { right: 20px; left: auto; top: 12px; color: #dbe6f1; background-color: #293949; }
 #front Button:active { color: white; }
 #front .pointer { opacity: 0; position: absolute; left: 1px; top: 14px; }
-#front Button:hover .pointer, #front Button:focus .pointer { opacity: 1; }
+#front Button:focus .pointer { opacity: 1; }
 #front .sub { white-space: normal; margin: 8px 0 28px; max-width: 350px; color: #d7e5f1; }
 #front .word { letter-spacing: -1px; margin-bottom: -8px; }
 #computer { width: 1088px; height: 612px; background-color: white; color: var(--ink); }
@@ -107,7 +110,8 @@
 #rail #day { width: 134px; }
 #rail #report { width: 191px; }
 #rail .current { background-color: white; border-bottom-color: var(--blue); color: var(--blue); }
-#rail Button:hover, #rail Button:focus { background-color: #d7e6f5; border-bottom-color: #4180b8; }
+#rail Button:hover { background-color: #d7e6f5; }
+#rail Button:focus { background-color: #c9dff6; border-bottom-color: #104783; }
 #rail Button:disabled { color: #718092; }
 #taskbar { height: 46px; background-color: #e9eff4; padding: 0 20px 0 8px; }
 #taskbar Button { background-color: transparent; padding: 0 14px; font-size: 17px; height: 40px; }
@@ -123,7 +127,7 @@
 }
 #workspace { height: 468px; padding: 0 28px; }
 #section { height: 54px; border-bottom-width: 1px; border-bottom-color: var(--line); }
-#section .summary { color: var(--quiet); margin-left: 25px; white-space: normal; flex-shrink: 1; }
+#section .summary { color: var(--ink); margin-left: 0; white-space: normal; flex-shrink: 1; }
 #spread { align-items: flex-start; }
 .listing { width: 516px; height: 414px; padding: 12px 28px 12px 0; }
 .listing.second { padding: 12px 0 12px 28px; border-left-width: 1px; border-left-color: var(--line); }
@@ -142,6 +146,7 @@
 .listing .thumb Image { width: 83px; height: 60px; }
 .listing .thumb:hover, .listing .thumb:focus { border-color: #5593c9; }
 .listing .thumb.selected { border-color: var(--blue); }
+.listing .thumb:focus { border-color: #0a325e; background-color: #ccdeee; }
 .listing .spec { white-space: normal; color: var(--quiet); height: 48px; }
 .listing .price-line { height: 47px; }
 #computer .rate, #computer .positive { color: var(--green); }
@@ -160,6 +165,7 @@
 #bill .shortcut { top: 12px; }
 #bill .estimate { margin-top: 12px; height: 38px; border-top-width: 1px; border-top-color: var(--line); }
 .entry { height: 50px; border-bottom-width: 1px; border-bottom-color: var(--line); padding: 0 8px; }
+.entry.subtotal { background-color: var(--pale); }
 .entry .muted { color: var(--quiet); }
 #site { width: 538px; height: 409px; color: var(--quiet); }
 #layout { width: 432px; height: 336px; margin: 7px 0; background-color: #e6eef5; }

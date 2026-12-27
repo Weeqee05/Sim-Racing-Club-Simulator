@@ -16,6 +16,7 @@ namespace Club
         ClubView ui;
         CharacterController body;
         Page page,returnPage;
+        string checkoutSource;
         internal Action ConfirmCheckout { get; private set; }
         float tutorialUntil,cleanNoticeUntil;
         int cleanedRig=-1;
@@ -86,7 +87,8 @@ namespace Club
             state = next;
             selectedRig=0;
             cleanedRig=-1;
-            tutorialUntil=Time.time+8;
+            tutorialUntil=state.stations.Count==0 && state.delivery==Delivery.None && !state.Modular ?
+                Time.time+6 : 0;
             turns = 0;
             placing = state.ReadyToPlace;
             Spawn();
@@ -177,6 +179,7 @@ namespace Club
                 else if(next==Page.Parts || state.Modular) Parts(funds);
                 else Catalogue(funds);
                 DeskTabs();
+                if(next==Page.Day || next==Page.Report) ui.FocusControl(next==Page.Day?"day":"report");
                 return;
             }
             if (next == Page.Confirm)
@@ -185,6 +188,7 @@ namespace Club
                     T("Новая игра заменит сохранение только при записи.", "Your old save remains until you save again."));
                 ui.Action("confirm",T("Начать","Start"), () => Begin(ClubState.NewGame()));
                 ui.Action("cancel",T("Назад","Back"), () => Navigate(Page.Title));
+                ui.FocusControl("cancel");
                 return;
             }
             if (next == Page.Title)
@@ -198,7 +202,8 @@ namespace Club
             }
             else
             {
-                ui.Screen(T("Пауза","Paused"),funds + "    /    " + Objective());
+                string task=Objective();
+                ui.Screen(T("Пауза","Paused"),task.Length==0?funds:funds+"    /    "+task);
                 ui.Action("resume",T("Продолжить","Resume"), () => Navigate(Page.Playing));
                 ui.Action("save",T("Сохранить","Save"), Save);
             }
@@ -227,6 +232,9 @@ namespace Club
 
         void Review(string model,string title,string detail,int price,Action buy,int shot=0)
         {
+            checkoutSource=page==Page.Floor?"fit":
+                page==Page.Parts || state.Modular ? (model=="S1"?"basic":"pro"):
+                model=="S1"?"order":"upgrade";
             returnPage=page;
             page=Page.Cart;
             // A second submit can be queued before the old button leaves the panel.
@@ -283,7 +291,7 @@ namespace Club
                 (state.EquipmentPaid>0?"−$":"$")+state.EquipmentPaid);
             long margin=state.EquipmentMargin;
             ui.LedgerRow("coverage",margin<0?T("До окупаемости","Left to break even"):T("Сверх затрат","Above break-even"),
-                T("Выручка за вычетом оборудования","Session revenue less equipment costs"),
+                margin<0?T("Осталось покрыть выручкой","Still to recover from sessions"):T("Выручка минус стоимость оборудования","Session revenue less equipment costs"),
                 (margin>0?"+$":"$")+Math.Abs(margin),margin>=0);
             ui.LedgerRow("available",T("На счёте","Available funds"),"",funds,true);
             ui.LedgerRow("walkouts",T("Ушли без сеанса","Guests lost"),
@@ -509,15 +517,24 @@ namespace Club
                         return T("Подойдите к кокпиту и нажмите E","Approach the rig and press E");
                     if(room.Approaching) return T("Гость идёт к стойке","Guest approaching");
                     if(room.LastMiss.HasValue) return T("Ждём следующего гостя","Waiting for next guest");
-                    return state.stations.Count > 0 ? T("Ждём посетителя", "Waiting for a guest") :
+                    return state.stations.Count > 0 ? "" :
                     T("Закажите первый кокпит на ПК", "Order your first rig at the desk");
             }
         }
 
         internal void Escape()
         {
-            if (page==Page.Cart) Navigate(returnPage);
-            else if (page==Page.Floor || page==Page.Parts || page==Page.ReturnParts || page==Page.Report || page==Page.Day) Navigate(Page.Shop);
+            if (page==Page.Cart)
+            {
+                Navigate(returnPage);
+                ui.FocusControl(checkoutSource);
+            }
+            else if (page==Page.Floor || page==Page.Parts || page==Page.ReturnParts || page==Page.Report || page==Page.Day)
+            {
+                var source=page;
+                Navigate(Page.Shop);
+                if(source!=Page.ReturnParts) ui.FocusControl(source.ToString().ToLowerInvariant());
+            }
             else if (page == Page.Paused || page == Page.Shop) Navigate(Page.Playing);
             else if (page == Page.Playing) Navigate(Page.Paused);
             else if (page == Page.Confirm) Navigate(Page.Title);
@@ -624,12 +641,12 @@ namespace Club
             StopWipe();
             if (hit.collider && room.actions.TryGetValue(hit.collider, out var target))
             {
-                if (use) target.Use();
+                if (use) { tutorialUntil=0; target.Use(); }
                 if(target==computer && state.closed) return T("E    Итоги дня","E    Day summary");
                 return "E    " + target.Prompt(english);
             }
             if (state.ReadyToPlace) return T("B    Разместить", "B    Place");
-            return Time.time<tutorialUntil ? T("WASD    Ходьба      E    Действие      Esc    Пауза",
+            return Time.time<tutorialUntil && state.stations.Count==0 ? T("WASD    Ходьба      E    Действие      Esc    Пауза",
                 "WASD    Walk      E    Use      Esc    Pause") : "";
         }
 

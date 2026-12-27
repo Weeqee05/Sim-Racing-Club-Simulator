@@ -237,6 +237,14 @@ namespace Club
             return b;
         }
 
+        public void FocusControl(string id)
+        {
+            var button=menu.Q<Button>(id);
+            if(button==null || !button.enabledInHierarchy) return;
+            first=button;
+            button.schedule.Execute(()=>{if(first==button && button.panel!=null) button.Focus();});
+        }
+
         void Shortcut(Button button)
         {
             var key=Write(button,"Esc",14,"shortcut",bold);
@@ -262,6 +270,7 @@ namespace Club
                 return;
             }
             var button=AddButton(front,id,text,callback,available);
+            if(id=="resume" || id=="cancel" || id=="keep") Shortcut(button);
             Mark(button,"play",17,Orange).AddToClassList("pointer");
         }
 
@@ -284,12 +293,11 @@ namespace Club
         public VisualElement Catalogue(string title,string funds,string summary,string section)
         {
             currentApp=section;
-            var desk=Display(T("Администратор","Front desk"),funds,"seat");
+            var desk=Display(title,funds,section);
             rail=Box(desk,"row","rail");
             workspace=Box(desk,"","workspace");
             var head=Box(workspace,"row","section");
-            Write(head,title,22,"",bold);
-            Write(head,summary,16,"summary");
+            Write(head,summary,18,"summary");
             taskbar=Box(desk,"row","taskbar");
             return Box(workspace,"row between","spread");
         }
@@ -530,6 +538,7 @@ namespace Club
         public void LedgerRow(string id,string title,string detail,string amount,bool highlight=false)
         {
             var row=Box(workspace,"row entry");
+            if(id=="available" || id=="total") row.AddToClassList("subtotal");
             Write(row,title,18,"",bold).style.width=270;
             Write(row,detail,17,"muted");
             Spacer(row);
@@ -564,6 +573,8 @@ namespace Club
             cash.text=balance;
             occupancy.text=capacity;
             objective.text=task;
+            objective.style.display=task.Length>0?DisplayStyle.Flex:DisplayStyle.None;
+            objective.parent.style.display=task.Length+request.Length>0?DisplayStyle.Flex:DisplayStyle.None;
             seats.style.display=capacity=="0/0"?DisplayStyle.None:DisplayStyle.Flex;
             day.text=T("День ","Day ")+number+(closed?T("   Закрыто","   Closed"):"");
             if (lastHint==hint)return;

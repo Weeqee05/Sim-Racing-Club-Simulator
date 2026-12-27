@@ -105,6 +105,14 @@ namespace Club.Tests
                 Assert.IsTrue(root.Q<Button>("report").ClassListContains("current"));
                 Press(root,"day");
                 Assert.IsNotNull(root.Q<Button>("close-day"));
+                yield return null;
+                yield return null;
+                Assert.AreSame(root.Q<Button>("day"),root.focusController.focusedElement);
+                game.Escape();
+                yield return null;
+                yield return null;
+                Assert.AreSame(root.Q<Button>("day"),root.focusController.focusedElement);
+                Assert.IsFalse(game.Current.closed);
                 Press(root,"parts");
                 Assert.IsNotNull(root.Q<Button>("basic"));
                 game.Escape();
@@ -124,6 +132,9 @@ namespace Club.Tests
                 var cancelled=game.ConfirmCheckout;
                 game.Escape();
                 Assert.IsNull(game.ConfirmCheckout);
+                yield return null;
+                yield return null;
+                Assert.AreSame(root.Q<Button>("order"),root.focusController.focusedElement);
                 Press(root,"order");
                 cancelled();
                 Assert.AreEqual(ClubState.Budget,game.Current.money);
@@ -1133,6 +1144,7 @@ namespace Club.Tests
                 Assert.AreEqual(2,lines.Length);
                 StringAssert.Contains("D1   ·   $175",lines[0]);
                 StringAssert.Contains("S1   ·   $100",lines[1]);
+                Assert.AreEqual(DisplayStyle.None,root.Q("keys").style.display.value);
                 yield return Capture("Mixed");
                 Aim(Camera.main,new Vector3(-2.7f,.03f,-2.05f),new Vector3(-2.7f,1.29f,-.65f));
                 game.Act(0,true,false);
