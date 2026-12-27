@@ -65,6 +65,10 @@
     -unity-text-outline-width: 0;
 }
 #reticle { position: absolute; width: 6px; height: 6px; background-color: white; border-color: #232d36; border-width: 1px; border-radius: 6px; }
+#cleaning { position: absolute; top: 59%; width: 196px; background-color: rgba(6,13,20,.84); padding: 7px 12px 11px; }
+#cleaning #wipe-stage { -unity-text-align: middle-center; }
+#track { margin-top: 6px; height: 4px; background-color: #53616c; }
+#wipe-progress { height: 4px; background-color: #ff9666; }
 #notice { position: absolute; bottom: 24px; padding: 9px 22px; color: white; background-color: #162833; }
 #front { position: absolute; left: 7%; width: 408px; }
 #front Button {

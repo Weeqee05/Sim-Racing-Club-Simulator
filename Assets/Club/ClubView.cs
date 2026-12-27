@@ -10,7 +10,8 @@ namespace Club
         readonly PanelSettings settings;
         readonly Texture2D fade;
         readonly Label cash,occupancy,objective,note,day,guest;
-        readonly VisualElement seats;
+        readonly VisualElement seats,cleaning,progress;
+        readonly Label wipeStage;
         VisualElement taskbar;
         string currentApp;
         static readonly Color Ink=new Color32(26,50,76,255);
@@ -140,6 +141,11 @@ namespace Club
             guest.style.display=DisplayStyle.None;
             help=Box(hud,"row","keys");
             Box(hud,"","reticle");
+            cleaning=Box(hud,"","cleaning");
+            wipeStage=Write(cleaning,"",17,"",bold);
+            wipeStage.name="wipe-stage";
+            progress=Box(Box(cleaning,"","track"),"","wipe-progress");
+            Wiping(-1);
             shade=Box(root,"layer");
             fade=new Texture2D(256,1,TextureFormat.RGBA32,false){wrapMode=TextureWrapMode.Clamp};
             for(int x=0;x<256;x++)
@@ -525,6 +531,14 @@ namespace Club
             return request.preference==ClubState.DirectFee ?
                 (english ? "Enthusiast · prefers D1" : "Энтузиаст · предпочитает D1") :
                 (english ? "Casual · prefers S1" : "Новичок · предпочитает S1");
+        }
+
+        public void Wiping(float fraction)
+        {
+            cleaning.style.display=fraction<0?DisplayStyle.None:DisplayStyle.Flex;
+            if(fraction<0) return;
+            wipeStage.text=fraction<.45f?T("Протираем руль","Wiping wheel"):T("Чистим кресло","Cleaning seat");
+            progress.style.width=Length.Percent(Mathf.Clamp01(fraction)*100);
         }
 
         public void Status(string balance,int number,bool closed,string capacity,string task,string hint,string request)

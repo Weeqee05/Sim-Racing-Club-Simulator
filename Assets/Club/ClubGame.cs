@@ -19,6 +19,9 @@ namespace Club
         internal Action ConfirmCheckout { get; private set; }
         float tutorialUntil,cleanNoticeUntil;
         int cleanedRig=-1;
+        const float WipeSeconds=1.2f;
+        int wiping=-1;
+        float wipeElapsed;
         float pitch, yaw, speedY;
         bool english, placing;
         int turns, selectedRig;
@@ -125,6 +128,8 @@ namespace Club
 
         void Navigate(Page next)
         {
+            // An interrupted wipe is never serialized as completed.
+            StopWipe();
             FocusDesk(next==Page.Shop || next==Page.Floor || next==Page.Report || next==Page.Day || next==Page.Parts);
             ConfirmCheckout=null;
             bool title = next == Page.Title || next == Page.Confirm;
@@ -541,9 +546,12 @@ namespace Club
                 placing = !placing;
                 room.HidePreview();
             }
-            string hint = placing ? Placement(install) : Interact(use);
+            if(placing) StopWipe();
+            string hint = placing ? Placement(install) : Interact(dt,use);
+            if(page!=Page.Playing) return;
             ui.Status("$" + state.money,state.Day,state.closed,state.visits.Count + "/" +
-                state.stations.Count, Objective(), hint, DeskStatus());
+                state.stations.Count, wiping>=0 ? T("Обслуживание места ","Servicing rig ")+(wiping+1) : Objective(),
+                hint,wiping>=0?"":DeskStatus());
         }
 
         string DeskStatus()
@@ -560,25 +568,53 @@ namespace Club
             return room.Approaching ? ClubView.RequestText(state.NextGuest,english) : "";
         }
 
-        string Interact(bool use)
+        void StopWipe()
+        {
+            if(wiping<0) return;
+            wiping=-1;
+            wipeElapsed=0;
+            ui.Wiping(-1);
+        }
+
+        string Wipe(int index,bool use,float dt)
+        {
+            if(!room.Vacated(index))
+            {
+                StopWipe();
+                return T("Подождите, пока гость встанет","Wait for the guest to leave");
+            }
+            if(wiping!=index)
+            {
+                StopWipe();
+                if(!use) return T("E    Протереть руль и кресло","E    Wipe wheel and seat");
+                wiping=index;
+            }
+            else wipeElapsed+=Mathf.Max(0,dt);
+
+            if(wipeElapsed<WipeSeconds)
+            {
+                ui.Wiping(wipeElapsed/WipeSeconds);
+                return "";
+            }
+            StopWipe();
+            if(!state.Clean(index)) return "";
+            cleanedRig=index;
+            cleanNoticeUntil=Time.time+1.8f;
+            return T("Кокпит готов","Rig ready");
+        }
+
+        string Interact(float dt,bool use)
         {
             if(Physics.Raycast(transform.position,transform.forward,out var hit,2.4f))
             {
                 int index=room.HitRig(hit.collider);
                 if(index>=0 && state.stations[index].NeedsCleaning)
-                {
-                    if(!room.Vacated(index)) return T("Подождите, пока гость встанет","Wait for the guest to leave");
-                    if(use && state.Clean(index))
-                    {
-                        cleanedRig=index;
-                        cleanNoticeUntil=Time.time+1.8f;
-                        return T("Кокпит готов","Rig ready");
-                    }
-                    return T("E    Протереть руль и кресло","E    Wipe wheel and seat");
-                }
+                    return Wipe(index,use,dt);
+                StopWipe();
                 if(index>=0 && index==cleanedRig && Time.time<cleanNoticeUntil && state.Available(index))
                     return T("Кокпит готов","Rig ready");
             }
+            StopWipe();
             if (hit.collider && room.actions.TryGetValue(hit.collider, out var target))
             {
                 if (use) target.Use();
