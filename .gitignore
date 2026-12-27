@@ -30,3 +30,16 @@ Thumbs.db
 /Assets/StreamingAssets/aa*
 /Assets/AddressableAssetsData/*/buildlayout*
 /Assets/AddressableAssetsData/*/link.xml*
+
+# Machine-local credentials, test reports, save slots and repository backups
+.env
+.env.*
+!.env.example
+*.pfx
+*.pem
+*.key
+*.bundle
+*.sav
+club-v1.xml*
+*.userprefs
+/TestResults*.xml

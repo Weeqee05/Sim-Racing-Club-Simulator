@@ -45,6 +45,14 @@ namespace Club
         void Start()
         {
             slot = Path.Combine(Application.persistentDataPath, "club-v1.xml");
+#if UNITY_EDITOR
+            var temporary = UnityEditor.SessionState.GetString("Club.TemporarySlot", "");
+            if (Guid.TryParseExact(temporary, "N", out var id))
+            {
+                slot = Path.GetFullPath(Path.Combine("Logs", "Manual-" + id.ToString("N") + ".xml"));
+                Debug.Log("Club disposable slot active");
+            }
+#endif
             state = ClubState.NewGame();
             computer=new Target("Каталог","Catalogue",()=>Navigate(state.closed?Page.Day:Page.Shop));
             room = new ClubRoom(lit,

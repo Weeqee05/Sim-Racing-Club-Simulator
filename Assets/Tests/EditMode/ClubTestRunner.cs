@@ -19,6 +19,32 @@ namespace Club.Tests
         {
             TestRunnerApi.RegisterTestCallback(new ClubTestRunner());
             EditorApplication.update += Check;
+            EditorApplication.playModeStateChanged += state =>
+            {
+                if (state == PlayModeStateChange.EnteredEditMode)
+                    SessionState.EraseString("Club.TemporarySlot");
+            };
+        }
+
+        [MenuItem("Tools/Club/Play in temporary slot", true)]
+        static bool CanPlayTemporary() => !EditorApplication.isPlayingOrWillChangePlaymode &&
+            !EditorApplication.isCompiling && !EditorApplication.isUpdating &&
+            SessionState.GetString(Phase, "") == "" && SceneManager.sceneCount == 1 &&
+            SceneManager.GetActiveScene().path == "Assets/Scenes/Club.unity" &&
+            !SceneManager.GetActiveScene().isDirty;
+
+        [MenuItem("Tools/Club/Play in temporary slot")]
+        static void PlayTemporary()
+        {
+            if (!CanPlayTemporary()) return;
+            Directory.CreateDirectory("Logs");
+            SessionState.SetString("Club.TemporarySlot", Guid.NewGuid().ToString("N"));
+            EditorApplication.EnterPlaymode();
+            EditorApplication.delayCall += () =>
+            {
+                if (!EditorApplication.isPlayingOrWillChangePlaymode)
+                    SessionState.EraseString("Club.TemporarySlot");
+            };
         }
 
         [MenuItem("Tools/Club/Run all tests")]
