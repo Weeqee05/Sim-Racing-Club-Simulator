@@ -71,30 +71,100 @@ namespace Club
         PanelSettings waybillSettings;
         Label manifest, packNumber;
         Transform sticker;
+        const string PackingBand="234A40";
+
+        // Two ink stencils on the kraft flap. The print lies in the XZ plane and
+        // batches with the grip inserts, without a second texture or a decal projector.
+        void HandlingMarks(Transform box)
+        {
+            var points=new System.Collections.Generic.List<Vector3>();
+            var indices=new System.Collections.Generic.List<int>();
+            void Strip(float y,float left,float right,float bottom,float lo,float hi)
+            {
+                int n=points.Count;
+                Vector3 Ink(float u,float v)=>new(.075f+v*.00225f,.501f,-.339f+u*.00124f);
+                points.Add(Ink(left,y));
+                points.Add(Ink(right,y));
+                points.Add(Ink(hi,bottom));
+                points.Add(Ink(lo,bottom));
+                indices.AddRange(new[]{n,n+1,n+2,n,n+2,n+3});
+            }
+            void Bar(float x,float y,float w,float h)=>Strip(y,x,x+w,y+h,x,x+w);
+            foreach(int x in new[]{0,110})
+            {
+                Bar(x,0,100,5);
+                Bar(x,95,100,5);
+                Bar(x,5,5,90);
+                Bar(x+95,5,5,90);
+            }
+            // Fragile glass with a broken rim.
+            Strip(16,22,42,33,25,36);
+            Strip(16,50,78,33,40,75);
+            Strip(33,25,45,48,32,39);
+            Strip(33,51,75,48,41,68);
+            Strip(48,32,68,59,46,54);
+            Bar(46,59,8,18);
+            Bar(30,77,40,7);
+            // Keep dry. Raindrops and a solid umbrella with a hooked handle.
+            for(int x=138;x<=182;x+=22) Strip(12,x,x+6,22,x-5,x+1);
+            Strip(28,151,169,36,135,185);
+            Strip(36,135,185,51,125,195);
+            Bar(156,51,8,26);
+            Strip(77,137,164,84,143,158);
+            Bar(137,70,7,7);
+            var mesh=new Mesh {name="Carton stencils"};
+            mesh.SetVertices(points);
+            mesh.SetUVs(0,points.ConvertAll(p=>new Vector2(p.z,p.x)));
+            mesh.SetTriangles(indices,0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateTangents();
+            models.Add(mesh.name,mesh);
+            Part(box,mesh.name,mesh,Rubber);
+        }
 
         GameObject ShippingCarton()
         {
             var box=Group(root,"Delivery",Vector3.zero);
             box.gameObject.AddComponent<BoxCollider>();
-            const string kraft="B68552";
-            Surface(Paint(kraft),"scuba_suede",kraft,new Vector2(2,2),.12f,false);
+            const string kraft="B68552", liner="916545", tape="CFA87D";
+            // Fine grain on the matte kraft liner, satin tape over the flap joint.
+            Surface(Paint(kraft),"brushed_concrete_03","FFD193",Vector2.one*.82f,.13f);
+            Paint(kraft).SetFloat("_Smoothness",.08f);
+            Paint(tape).SetFloat("_Smoothness",.51f);
+            Paint(PackingBand).SetFloat("_Smoothness",.36f);
             Detail(box,"Carton",0,-.004f,0,1,.988f,1,kraft,.009f);
             for(int side=-1;side<=1;side+=2)
             {
                 Detail(box,"Lid flap",0,.494f,side*.251f,.997f,.012f,.497f,kraft,.004f);
-                Detail(box,"Sealing tape",side*.501f,.435f,0,.003f,.131f,.079f,"CFA87D");
+                Detail(box,"Sealing tape",side*.501f,.435f,0,.003f,.131f,.079f,tape);
+                Detail(box,"Handle patch",0,.25f,side*.501f,.294f,.139f,.005f,liner,.002f);
+                Detail(box,"Handhold",0,.25f,side*.504f,.213f,.061f,.004f,Rubber,.0018f);
+                Detail(box,"Rolled lip",0,.279f,side*.505f,.218f,.016f,.013f,kraft,.006f);
                 var z=side*.391f;
-                Detail(box,"Band",0,.504f,z,1.005f,.006f,.021f,Rubber,.002f);
+                Detail(box,"Band",0,.509f,z,1.019f,.004f,.021f,PackingBand,.0018f);
                 foreach(int end in new[]{-1,1})
                 {
-                    Detail(box,"Edge guard",end*.47f,.502f,z,.062f,.004f,.062f,"916545");
-                    Detail(box,"End guard",end*.502f,.47f,z,.004f,.063f,.062f,"916545");
-                    Detail(box,"Band",end*.505f,.003f,z,.004f,1.008f,.021f,Rubber,.001f);
+                    // Double-wall corner pads spread tension at both bends of the strap.
+                    foreach(int level in new[]{-1,1})
+                    {
+                        float edge=level==1?.5f:-.487f;
+                        Detail(box,"Edge guard",end*.458f,edge+level*.003f,z,.098f,.007f,.105f,liner,.003f);
+                        Detail(box,"End guard",end*.503f,edge-level*.044f,z,.008f,.092f,.105f,liner,.003f);
+                        foreach(int lip in new[]{-1,1})
+                            Detail(box,"Guide rib",end*.466f,edge+level*.009f,z+lip*.018f,.068f,.007f,.006f,liner,.002f);
+                    }
+                    Detail(box,"Band",end*.509f,.005f,z,.004f,1.009f,.021f,PackingBand,.001f);
+                    Detail(box,"Corner return",end*.501f,-.008f,side*.475f,.005f,.982f,.055f,liner,.002f);
+                    Detail(box,"Corner spine",end*.475f,-.008f,side*.501f,.055f,.982f,.005f,liner,.002f);
                 }
-                Detail(box,"Buckle",-.18f,.51f,z,.043f,.01f,.028f,Frame,.003f);
+                Detail(box,"Overlap",-.175f,.512f,z,.116f,.003f,.021f,PackingBand);
+                Detail(box,"Crimp seal",-.18f,.515f,z,.056f,.009f,.033f,Alloy,.003f);
+                for(int i=-1;i<=1;i++)
+                    Detail(box,"Compression groove",-.18f+i*.014f,.520f,z,.005f,.002f,.025f,Rubber);
             }
-            Detail(box,"Tape",0,.501f,0,1.003f,.002f,.079f,"CFA87D");
+            Detail(box,"Tape",0,.501f,0,1.003f,.002f,.079f,tape);
             Detail(box,"Fold",0,.5025f,0,.989f,.001f,.003f,"896647");
+            HandlingMarks(box);
             Batch(box,"Kraft");
 
             waybill=DisplayPanel("Packing slip",768,384);
@@ -175,6 +245,8 @@ namespace Club
                 controls?new Vector3(.56f,.396f,.717f) : new Vector3(.64f,.626f,d1?1.09f:.885f);
             parcel.transform.localPosition=new Vector3(-2.72f,.153f+size.y*.5f,1.33f);
             parcel.transform.localScale=size;
+            // Dedicated PET strapping distinguishes frame, controls and display cartons.
+            Paint(PackingBand).color=Tint(full?"23282B":frame?PackingBand:controls?"255882":"AD4A26");
             sticker.localScale=new Vector3(1,.21f/size.y,.42f/size.z);
             packNumber.text=tier+"   "+(full?"1 / 1":frame?"1 / 3":controls?"2 / 3":"3 / 3");
             manifest.text=full?T("Полный комплект","Complete kit"):
