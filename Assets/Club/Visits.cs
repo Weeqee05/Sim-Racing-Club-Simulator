@@ -41,6 +41,8 @@ namespace Club
         public long startLost;
         public bool closed;
         public int Day => completedDays+1;
+        // Regulars arrive sooner when another rig is free. Only past shifts count.
+        public float AdmissionDelaySeconds => 7f - Math.Min(3, startPaid / 3);
         public int TodaySessions => paidVisits-startPaid;
         public int TodayDirect => premiumVisits-startPremium;
         public long TodayLost => Walkouts-startLost;
