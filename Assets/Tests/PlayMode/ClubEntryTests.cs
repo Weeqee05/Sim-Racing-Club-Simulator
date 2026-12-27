@@ -91,7 +91,7 @@ namespace Club.Tests
                 Assert.That(screen.y,Is.EqualTo(.5f).Within(.002f));
                 Assert.IsTrue(root.Q<Button>("seat").ClassListContains("current"));
                 float right=display.xMin;
-                foreach(string id in new [] {"seat","parts","floor","day","report"})
+                foreach(string id in new [] {"seat","parts","floor","day","report","prices"})
                 {
                     var tab=root.Q<Button>(id);
                     Assert.GreaterOrEqual(tab.worldBound.xMin,right-.01f,id);
@@ -804,6 +804,88 @@ namespace Club.Tests
                 }
                 state.Advance(ClubState.SessionLength);
                 if(state.stations[0].NeedsCleaning) Assert.IsTrue(state.Clean(0));
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ChangePricesFromDeskAndKeepPaidReceipts()
+        {
+            yield return SceneManager.LoadSceneAsync("Club");
+            yield return null;
+            var camera=Camera.main;
+            var game=camera.GetComponent<ClubGame>();
+            var root=game.GetComponent<UIDocument>().rootVisualElement;
+            var flow=Object.FindAnyObjectByType<VisitorFlow>();
+            game.enabled=flow.enabled=false;
+            game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
+                "club-rates-"+System.Guid.NewGuid().ToString("N")+".xml");
+            void Desk()
+            {
+                Aim(camera,new Vector3(-2.7f,.03f,-2.05f),new Vector3(-2.7f,1.29f,-.65f));
+                game.Act(0,true,false);
+                Press(root,"prices");
+            }
+            try
+            {
+                Press(root,"new");
+                Desk();
+                Assert.IsFalse(root.Q<Button>("apply-prices").enabledInHierarchy);
+                Press(root,"s1-90");
+                game.Escape();
+                yield return null;
+                yield return null;
+                Assert.AreSame(root.Q<Button>("prices"),root.focusController.focusedElement);
+                Assert.AreEqual(100,game.Current.StandardPrice);
+                Press(root,"prices");
+                Press(root,"s1-120");
+                Press(root,"d1-200");
+                yield return Capture("Rates");
+                Press(root,"apply-prices");
+                Assert.AreEqual(5000,game.Current.money);
+                Press(root,"order");
+                StringAssert.Contains("17",root.Q<Label>("break-even").text);
+                Press(root,"pay");
+                game.Act(3.1f,false,false);
+                Aim(camera,new Vector3(-1.15f,.03f,1),GameObject.Find("Delivery").transform.position);
+                game.Act(0,true,false);
+                Aim(camera,new Vector3(-1,.03f,-1),new Vector3(1,0,.5f));
+                game.Act(0,false,true);
+                flow.enabled=false;
+                for(int i=0;i<220;i++) flow.Tick(.05f);
+                Assert.AreEqual(3120,game.Current.money);
+                Desk();
+                Press(root,"s1-90");
+                Press(root,"apply-prices");
+                game.Escape();
+                game.Pause();
+                Press(root,"save");
+                Press(root,"language");
+                Press(root,"load");
+                flow.enabled=false;
+                Assert.AreEqual(90,game.Current.Rate(0));
+                Assert.AreEqual(200,game.Current.PremiumPrice);
+                game.Act(0,false,false);
+                StringAssert.Contains("S1   ·   $120",root.Q<Label>("session-lines").text);
+                Desk();
+                Assert.IsTrue(root.Q<Button>("s1-90").ClassListContains("selected"));
+                Press(root,"d1-150");
+                yield return Capture("RatesEN");
+                Press(root,"cancel-prices");
+                Assert.AreEqual(200,game.Current.PremiumPrice);
+                game.Escape();
+                for(int i=0;i<1150 && game.Current.paidVisits<2;i++) flow.Tick(.05f);
+                Assert.AreEqual(3210,game.Current.money);
+                Desk();
+                Press(root,"report");
+                Assert.AreEqual("$210",root.Q<Label>("s1-takings").text);
+                Press(root,"day");
+                Assert.AreEqual("+$210",root.Q<Label>("day-sales").text);
+                yield return Capture("RatesShift");
+            }
+            finally
+            {
+                System.IO.File.Delete(game.slot);
+                System.IO.File.Delete(game.slot+".bak");
             }
         }
 

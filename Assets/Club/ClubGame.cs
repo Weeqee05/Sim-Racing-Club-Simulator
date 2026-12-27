@@ -8,7 +8,7 @@ namespace Club
 {
     public sealed class ClubGame : MonoBehaviour
     {
-        enum Page { Title, Playing, Paused, Shop, Cart, Floor, Report, Day, Parts, ReturnParts, Confirm }
+        enum Page { Title, Playing, Paused, Shop, Cart, Floor, Report, Prices, Day, Parts, ReturnParts, Confirm }
         [SerializeField] Shader lit = null;
         ClubState state;
         ClubRoom room;
@@ -141,7 +141,8 @@ namespace Club
         {
             // An interrupted wipe is never serialized as completed.
             StopWipe();
-            FocusDesk(next==Page.Shop || next==Page.Floor || next==Page.Report || next==Page.Day || next==Page.Parts);
+            FocusDesk(next==Page.Shop || next==Page.Floor || next==Page.Report || next==Page.Day ||
+                next==Page.Parts || next==Page.Prices);
             ConfirmCheckout=null;
             bool title = next == Page.Title || next == Page.Confirm;
             ui.Localize(english);
@@ -182,7 +183,10 @@ namespace Club
             }
             if (deskCamera)
             {
-                if(next==Page.Floor) ui.FloorPlan(funds,state,selectedRig,OpenPlan,()=>ReviewUpgrade(selectedRig));
+                if(next==Page.Floor) ui.FloorPlan(funds,state,selectedRig,OpenPlan,()=>ReviewUpgrade(selectedRig),
+                    state.StandardPrice,state.PremiumPrice);
+                else if(next==Page.Prices) ui.Prices(funds,state.StandardPrice,state.PremiumPrice,
+                    ApplyPrices,Escape,state.PreviewDelay);
                 else if(next==Page.Day) DayReport(funds);
                 else if(next==Page.Report) Report(funds);
                 else if(next==Page.Parts || state.Modular) Parts(funds);
@@ -231,12 +235,19 @@ namespace Club
             ui.Action("floor",T("План зала","Floor plan"),()=>OpenPlan(selectedRig),state.stations.Count>0);
             ui.Action("day",T("Смена","Shift"),()=>Navigate(Page.Day));
             ui.Action("report",T("Отчёт клуба","Club report"),()=>Navigate(Page.Report));
+            ui.Action("prices",T("Тарифы","Rates"),()=>Navigate(Page.Prices));
             if (state.Modular && (page==Page.Shop || page==Page.Parts))
                 ui.Action("return",T("Отменить сборку и вернуть $","Cancel assembly and reclaim $")+state.PartsPaid,
                     ()=>Navigate(Page.ReturnParts));
             if (page==Page.Day && state.closed)
                 ui.Action("return-floor",T("Вернуться в зал","Return to floor"),()=>Navigate(Page.Playing));
             ui.Action("back",page==Page.Shop?T("Выйти","Exit"):state.Modular?T("К сборке","Assembly"):T("К каталогу","Catalogue"),Escape);
+        }
+
+        void ApplyPrices(int standard,int premium)
+        {
+            if(page!=Page.Prices || !state.SetPrices(standard,premium)) return;
+            Escape();
         }
 
         void Review(string model,string title,string detail,int price,Action buy,int shot=0)
@@ -256,7 +267,8 @@ namespace Club
             }
             ConfirmCheckout=Pay;
             bool fullOrder=returnPage==Page.Floor || (returnPage==Page.Shop && !state.Modular);
-            ui.Basket(model,title,detail,price,state.money,shot,Pay,Escape,fullOrder);
+            ui.Basket(model,title,detail,price,state.money,shot,Pay,Escape,fullOrder,
+                state.StandardPrice,state.PremiumPrice);
         }
 
         void DayReport(string funds)
@@ -277,7 +289,7 @@ namespace Club
             {
                 if(page!=Page.Day || opening!=state.closed) return;
                 if(opening?state.StartNextDay():state.EndAdmissions()) Navigate(Page.Playing);
-            });
+            },state.TodayStandardRevenue,state.TodayPremiumRevenue);
         }
 
         void Report(string funds)
@@ -290,8 +302,8 @@ namespace Club
                 state.AdmissionDelaySeconds+T(" с"," s"),"report");
             ui.LedgerRow("opening",T("Стартовый капитал","Starting funds"),"","$"+ClubState.Budget);
             ui.LedgerRow("s1-takings","S1    /    "+T("Сеансы","Sessions"),
-                (state.paidVisits-state.premiumVisits)+" × $"+ClubState.Fee,"$"+state.StandardRevenue);
-            string directDetail=state.premiumVisits+" × $"+ClubState.DirectFee;
+                (state.paidVisits-state.premiumVisits)+T("    Тариф сейчас   $","    Current rate   $")+state.StandardPrice,"$"+state.StandardRevenue);
+            string directDetail=state.premiumVisits+T("    Тариф сейчас   $","    Current rate   $")+state.PremiumPrice;
             if(state.premiumVisits>0)
                 directDetail+=T("    На $","    $")+state.DirectUplift+T(" больше тарифа S1"," above the S1 rate");
             ui.LedgerRow("d1-takings","D1    /    "+T("Сеансы","Sessions"),directDetail,"$"+state.PremiumRevenue);
@@ -338,7 +350,7 @@ namespace Club
             ui.Offer(options,"S1",T("Кокпит в сборе","Complete cockpit"),
                 T("Ременной привод, педали, кресло, ПК и монитор 31,5″. Самостоятельная установка.",
                   "Belt drive, pedals, seat, PC and 31.5″ screen. Set up the kit yourself."),
-                "$"+ClubState.Fee+rate,shipment,
+                "$"+state.StandardPrice+rate,shipment,
                 "order",ordered ? T("Заказ оплачен","Order paid") :
                     T("Купить S1","Buy S1"),Buy,state.CanOrder,ClubState.Price,0,Review,ordered);
 
@@ -352,7 +364,7 @@ namespace Club
                 T("Замена после сеанса.","Fitted after this session.") : T("Замена на месте.","Fitted in place.");
             ui.Offer(options,"D1",T("Переход на прямой привод","Direct drive upgrade"),
                 T("Профильная рама, мощная рулевая база и изогнутый экран. ","Profile frame, high-torque wheelbase and curved screen. ")+timing,
-                "$"+ClubState.DirectFee+rate,status,installed ? "upgrade" : "locked",
+                "$"+state.PremiumPrice+rate,status,installed ? "upgrade" : "locked",
                 choose ? T("Выбрать место","Choose a rig") :
                 installed ? T("Улучшить место ","Upgrade rig ")+(index+1) : T("Недоступно","Unavailable"),
                 ()=>{if(choose) OpenPlan(index); else ReviewUpgrade(index);},
@@ -372,7 +384,7 @@ namespace Club
             Review("D1",T("Место ","Rig ")+(index+1),
                 (busy ? T("Замена после текущего сеанса.","Fitting after this session.") :
                     T("Замена сразу после оплаты.","Fitting immediately after payment."))+
-                T(" Новый тариф   $"," New rate   $")+ClubState.DirectFee+T(" за сеанс."," per session."),
+                T(" Новый тариф   $"," New rate   $")+state.PremiumPrice+T(" за сеанс."," per session."),
                 ClubState.UpgradePrice,()=>ApplyUpgrade(index));
         }
 
@@ -417,9 +429,9 @@ namespace Club
             if (step==1)
             {
                 Option(false,ComponentPack.Steel,T("Стальная рама","Steel frame"),
-                    T("Под ременной привод и плоский экран. Сеанс $100.","Belt drive and flat display. Earn $100 per session."));
+                    T("Под ременной привод и плоский экран. Сеанс $","Belt drive and flat display. Session fee $")+state.StandardPrice);
                 Option(true,ComponentPack.Profile,T("Профильная рама","Profile frame"),
-                    T("Под прямой привод и широкий экран. Сеанс $175.","Direct drive and ultrawide display. Earn $175 per session."));
+                    T("Под прямой привод и широкий экран. Сеанс $","Direct drive and ultrawide display. Session fee $")+state.PremiumPrice);
             }
             else if (controls)
             {
@@ -501,10 +513,10 @@ namespace Club
                         string Line(int i)
                         {
                             var visit=state.visits[i];
-                            int rate=state.Rate(visit.station);
+                            int rate=state.ChargedRate(visit);
                             string status=visit.stage==VisitStage.Walking ? T("Идёт к месту","Walking to rig") :
                                 Mathf.CeilToInt(visit.remaining)+T(" с"," s");
-                            return T("Место ","Rig ")+(visit.station+1)+(rate==ClubState.DirectFee?"   D1":"   S1")+
+                            return T("Место ","Rig ")+(visit.station+1)+(state.IsDirect(visit.station)?"   D1":"   S1")+
                                 "   ·   $"+rate+"   ·   "+status;
                         }
                         if(state.visits.Count==1) return Line(0);
@@ -540,7 +552,8 @@ namespace Club
                 Navigate(returnPage);
                 ui.FocusControl(checkoutSource);
             }
-            else if (page==Page.Floor || page==Page.Parts || page==Page.ReturnParts || page==Page.Report || page==Page.Day)
+            else if (page==Page.Floor || page==Page.Parts || page==Page.ReturnParts || page==Page.Report ||
+                page==Page.Day || page==Page.Prices)
             {
                 var source=page;
                 Navigate(Page.Shop);
