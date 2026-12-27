@@ -161,6 +161,52 @@ namespace Club
             }
         }
 
+        void GTInstrument(Transform w)
+        {
+            Detail(w,"Instrument recess",0,.032f,-.03f,.113f,.07f,.01f,Rubber,.005f);
+            Detail(w,"LCD",0,.032f,-.036f,.102f,.056f,.005f,Dark,.002f);
+
+            // A fixed D1 manufacturer mark, not simulated speed or gear data.
+            // Trace the two contours of the D clockwise in millimetres, facing the driver.
+            const string key="D1 face mark";
+            if(!models.TryGetValue(key,out var mark))
+            {
+                var vertices=new Vector3[]{
+                    new(-21,16,0),new(-4,16,0),new(3,9,0),new(3,-9,0),new(-4,-16,0),new(-21,-16,0),
+                    new(-15,10,0),new(-6,10,0),new(-3,7,0),new(-3,-7,0),new(-6,-10,0),new(-15,-10,0),
+                    new(8,9,0),new(15,16,0),new(21,16,0),new(21,-16,0),new(15,-16,0),new(15,9,0)
+                };
+                var uv=new Vector2[vertices.Length];
+                for(int i=0;i<vertices.Length;i++)
+                {
+                    vertices[i].x+=vertices[i].y*.12f;
+                    vertices[i]*=.001f;
+                    uv[i]=vertices[i];
+                }
+                mark=new Mesh {name=key,vertices=vertices,uv=uv};
+                mark.triangles=new[]{
+                    0,1,6, 6,1,7, 1,2,7, 7,2,8, 2,3,8, 8,3,9,
+                    3,4,9, 9,4,10, 4,5,10, 10,5,11, 5,0,11, 11,0,6,
+                    12,13,17, 13,14,17, 17,14,15, 17,15,16
+                };
+                mark.RecalculateNormals();
+                mark.RecalculateTangents();
+                models.Add(key,mark);
+            }
+            Part(w,key,mark,Ice).localPosition=new Vector3(0,.032f,-.0394f);
+            for(int side=-1;side<=1;side+=2)
+            {
+                for(int j=0;j<6;j++)
+                {
+                    float length=.018f-j*.002f;
+                    Detail(w,"Level",side*(.046f-length*.5f),.0145f+j*.007f,-.039f,
+                        length,.004f,.001f,j<3?Ice:j==3?Trim:Frame);
+                }
+                foreach(float y in new[]{.001f,.063f})
+                    Round(w,"Bezel fastener",side*.052f,y,-.035f,.004f,.002f,Alloy);
+            }
+        }
+
         void GTWheel(Transform w)
         {
             // Closed thumb loops and a continuous faceplate, joining the two hand centres
@@ -182,8 +228,7 @@ namespace Club
                     new(side*.167f,-.046f,-.017f),new(side*.167f,-.01f,-.022f),
                     new(side*.167f,.035f,-.03f),new(side*.167f,.067f,-.023f));
             }
-            Detail(w,"Instrument recess",0,.032f,-.03f,.113f,.07f,.01f,Rubber,.005f);
-            Detail(w,"LCD",0,.032f,-.036f,.102f,.056f,.005f,Dark,.002f);
+            GTInstrument(w);
             for(int j=-7;j<=7;j++)
                 Detail(w,"Shift light",j*.009f,.073f,-.029f,.0065f,.005f,.005f,
                     j<0?Ice:j<4?Trim:Rubber,.001f);
@@ -208,12 +253,16 @@ namespace Club
                     Round(w,"Tactile switch",bx,by,-.035f,.014f,.01f,j==0?Trim:j==1?Stitch:Ice);
                 }
                 Round(w,"Hat switch",s*.083f,.005f,-.036f,.022f,.021f,Rubber);
+                Round(w,"Hat cap",s*.083f,.005f,-.047f,.017f,.004f,Frame);
+                for(int k=-1;k<=1;k+=2)
+                {
+                    Detail(w,"Hat detent",s*.083f+k*.005f,.005f,-.0495f,.004f,.002f,.0015f,Stitch);
+                    Detail(w,"Hat detent",s*.083f,.005f+k*.005f,-.0495f,.002f,.004f,.0015f,Stitch);
+                }
                 Detail(w,"Thumb scroll",s*.107f,.009f,-.031f,.016f,.038f,.015f,Trim,.006f);
                 for(int j=-2;j<=2;j++)
                     Detail(w,"Scroll ridge",s*.107f,.009f+.005f*j,-.039f,.013f,.002f,.002f,Rubber);
                 Round(w,"Lock screw",s*.066f,-.052f,-.027f,.008f,.005f,Alloy);
-                for(int j=1;j<=4;j++)
-                    Detail(w,"LCD trace",s*.034f,.06f-j*.009f,-.039f,.028f-.004f*j,.003f,.001f,j==1?Ice:Alloy);
             }
             for(int i=-1;i<=1;i++)
             {
