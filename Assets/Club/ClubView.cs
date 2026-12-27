@@ -101,6 +101,8 @@ namespace Club
                     case "close-day":Path(false,5,10,19,10,19,21,5,21,5,10);Path(false,8,10,8,7,10,4,14,4,16,7,16,10);Path(false,12,15,12,17);break;
                     case "open-day":Path(false,5,10,19,10,19,21,5,21,5,10);Path(false,8,10,8,7,10,4,14,4,16,7);Path(false,12,15,12,17);break;
                     case "report":Path(false,3,3,3,21,21,21);Path(false,8,16,8,11);Path(false,13,16,13,5);Path(false,18,16,18,8);break;
+                    case "prices":Path(false,3,3,12,3,22,13,13,22,3,12,3,3);Path(false,7,7,8,7,8,8,7,8,7,7);break;
+                    case "check":Path(false,3,12,9,18,21,5);break;
                     case "parts":Path(false,3,7,12,3,21,7,21,17,12,21,3,17,3,7,12,11,21,7);Path(false,12,11,12,21);Path(false,8,5,16,9);break;
                     case "cart":Path(false,2,4,5,4,8,15,19,15,22,7,6,7);Path(false,10,19,10,20);Path(false,18,19,18,20);break;
                     case "refund": case "return": case "back": case "cancel": case "title": case "quit":
@@ -371,7 +373,8 @@ namespace Club
             }
         }
 
-        public void Basket(string model,string title,string detail,int price,int balance,int shot,Action accept,Action cancel,bool fullOrder)
+        public void Basket(string model,string title,string detail,int price,int balance,int shot,Action accept,Action cancel,
+            bool fullOrder,int standard=ClubState.Fee,int premiumRate=ClubState.DirectFee)
         {
             var desk=Display(T("Оформление заказа","Checkout"),"$"+balance,"cart");
             var bill=Box(desk,"","bill");
@@ -408,15 +411,15 @@ namespace Club
             if(fullOrder)
             {
                 bool direct=model=="D1";
-                int rate=direct?ClubState.DirectFee-ClubState.Fee:ClubState.Fee;
+                int rate=direct?premiumRate-standard:standard;
                 string comparison=direct?
                     T("за счёт доплаты $","at an extra $")+rate+T(" к тарифу S1"," over S1"):
                     T("по $","at $")+rate;
                 var estimate=Box(bill,"row between estimate");
-                Write(estimate,T("Окупаемость","Break-even"),18,"",bold);
-                Write(estimate,ClubState.PaybackSessions(direct)+T(" сеансов "," sessions ")+comparison,18,"",bold).name="break-even";
+                Write(estimate,T("Сеансов до окупаемости","Sessions to break even"),18,"",bold);
+                Write(estimate,(price+rate-1)/rate+" "+comparison,18,"",bold).name="break-even";
                 if(direct)
-                    Write(bill,T("Гости с бюджетом $100 не смогут выбрать D1.","Guests with a $100 budget cannot use D1."),16,"sub");
+                    Write(bill,T("Для D1 нужен бюджет от $","D1 requires a budget of at least $")+premiumRate+".",16,"sub");
             }
             Spacer(bill);
             var actions=Box(bill,"row between");
@@ -424,7 +427,8 @@ namespace Club
             AddButton(actions,"pay",T("Оплатить   $","Pay   $")+price,accept,true,true);
         }
 
-        public void FloorPlan(string funds,ClubState state,int selected,Action<int> pick,Action review)
+        public void FloorPlan(string funds,ClubState state,int selected,Action<int> pick,Action review,
+            int standard=ClubState.Fee,int premiumRate=ClubState.DirectFee)
         {
             var row=Catalogue(T("План зала","Floor plan"),funds,
                 T("Выберите место для проверки или улучшения.","Select a rig to check its status or upgrade it."),"floor");
@@ -501,7 +505,7 @@ namespace Club
             int cost=ClubState.UpgradePrice;
             if(!premium&&!pending)
             {
-                int gain=ClubState.DirectFee-ClubState.Fee;
+                int gain=premiumRate-standard;
                 Write(card,"D1   +$"+gain+T(" за сеанс"," per session"),17,"gain",bold).name="uplift";
             }
             Spacer(card);
@@ -515,7 +519,83 @@ namespace Club
                 T("Улучшить до D1   $","Upgrade to D1   $")+cost,review,!pending&&!premium&&state.money>=cost,true);
         }
 
-        public void Shift(VisualElement row,ClubState state,bool closing,Action toggle)
+        public void Prices(string funds,int standard,int premium,Action<int,int> apply,Action cancel,
+            Func<int,int,int> delay=null)
+        {
+            var row=Catalogue(T("Тарифы за сеанс","Session rates"),funds,
+                T("Новые цены действуют со следующей оплаты. Уже оплаченные сеансы не изменятся.",
+                    "New rates apply at the next check-in. Paid sessions keep their original price."),"prices");
+            var sheet=Box(row,"","price-list");
+            var head=Box(sheet,"row price-head");
+            Write(head,T("Кокпит","Rig"),17,"price-rig",bold);
+            Write(head,T("Скидка","Discount"),17,"price-column",bold);
+            Write(head,T("Базовая","Base"),17,"price-column",bold);
+            Write(head,T("Повышенная","High"),17,"price-column",bold);
+            Write(head,T("Спрос","Demand"),17,"price-impact",bold);
+
+            // Keep the draft in this panel. Back, Esc and switching tabs all discard it.
+            int s1=standard,d1=premium;
+            Button save=null;
+            Label forecast=null;
+            void Preview()
+            {
+                bool changed=s1!=standard || d1!=premium;
+                save.SetEnabled(changed);
+                save.EnableInClassList("hot",changed);
+                if(delay==null) return;
+                int current=delay(standard,premium), next=delay(s1,d1);
+                string unit=T(" с"," s");
+                forecast.text=T("Пауза после оплаты   ","After check-in   ")+next+unit+
+                    (current==next?"":T("   (сейчас ","   (currently ")+current+unit+")");
+            }
+            void Tier(string model,int current,int low,int normal,int high)
+            {
+                var line=Box(sheet,"row price-row");
+                var rig=Box(line,"row price-rig");
+                rig.Add(new Image {image=Resources.Load<Texture2D>("Desk/"+model+"0"),
+                    scaleMode=ScaleMode.ScaleToFit,pickingMode=PickingMode.Ignore});
+                var title=Box(rig);
+                Write(title,model,22,"",bold);
+                Write(title,T("Сейчас $","Now $")+current,17,"price-now");
+                var options=Box(line,"row");
+                string prefix=model.ToLowerInvariant()+"-";
+                var effect=Write(line,"",18,"price-impact");
+                effect.name=prefix+"effect";
+                void Select(int amount)
+                {
+                    if(model=="S1") s1=amount; else d1=amount;
+                    foreach(var item in options.Children())
+                        item.EnableInClassList("selected",item.name==prefix+amount);
+                    effect.EnableInClassList("price-warning",amount==high);
+                    effect.text=amount==low ?
+                        T("Гости приходят быстрее, если в зале есть ","Guests arrive sooner with an installed ")+model+"." :
+                        amount==normal ? T("Доступно при бюджете от $","Available to guests with at least $")+amount+"." :
+                        T("Гости с бюджетом $","Guests with a $")+normal+
+                            T(" не смогут выбрать "," budget cannot choose ")+model+".";
+                }
+                foreach(int amount in new[]{low,normal,high})
+                {
+                    var price=AddButton(options,prefix+amount,"$"+amount,()=>{Select(amount);Preview();},true);
+                    Mark(price,"check",17,Color.white).AddToClassList("tick");
+                }
+                Select(current);
+            }
+            Tier("S1",standard,90,ClubState.Fee,120);
+            Tier("D1",premium,150,ClubState.DirectFee,200);
+            Write(sheet,T("Скидка на каждый тип кокпита в зале сокращает паузу после оплаты на 1 с. Минимальная пауза — 2 с.",
+                "Each discounted rig type installed in the club cuts the wait after check-in by 1 s, down to a minimum of 2 s."),17,"price-rule");
+            var actions=Box(sheet,"row price-actions");
+            forecast=Write(actions,"",19,"",bold);
+            forecast.name="price-delay";
+            Spacer(actions);
+            AddButton(actions,"cancel-prices",T("Отмена","Cancel"),cancel,true);
+            save=AddButton(actions,"apply-prices",T("Применить","Apply"),()=>apply(s1,d1),false);
+            Preview();
+            FocusControl("s1-"+standard);
+        }
+
+        public void Shift(VisualElement row,ClubState state,bool closing,Action toggle,
+            long? standardRevenue=null,long? directRevenue=null)
         {
             var ledger=Box(row,"shift-sheet");
             string Signed(long n)=>(n<0?"−$":n>0?"+$":"$")+Math.Abs(n);
@@ -539,16 +619,17 @@ namespace Club
             var head=Box(visitors,"row between");
             Write(head,T("Оплаченные сеансы","Paid sessions"),21,"shift-caption",bold);
             Write(head,state.TodaySessions.ToString(),22,"",bold).name="day-sessions";
-            void Tier(string label,int count,int rate)
+            void Tier(string label,int count,long revenue)
             {
                 var caption=Box(visitors,"row between tier-caption");
                 Write(caption,label,19,"",bold).style.width=75;
-                Write(caption,count+" × $"+rate,18,"sub");
+                Write(caption,T("Сеансов   ","Sessions   ")+count,18,"sub");
                 Spacer(caption);
-                Write(caption,"$"+(long)count*rate,19,"",bold);
+                Write(caption,"$"+revenue,19,"",bold).name="day-"+label.ToLowerInvariant();
             }
-            Tier("S1",state.TodaySessions-state.TodayDirect,ClubState.Fee);
-            Tier("D1",state.TodayDirect,ClubState.DirectFee);
+            int basicCount=state.TodaySessions-state.TodayDirect;
+            Tier("S1",basicCount,standardRevenue??(long)basicCount*ClubState.Fee);
+            Tier("D1",state.TodayDirect,directRevenue??(long)state.TodayDirect*ClubState.DirectFee);
             void Count(string id,string text,long value)
             {
                 var caption=Box(visitors,"row between shift-count");
