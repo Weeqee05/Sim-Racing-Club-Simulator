@@ -70,7 +70,8 @@ namespace Club
             body.skinWidth = .035f;
             transform.SetParent(body.transform);
             transform.localPosition = Vector3.up * 1.59f;
-            room.StudioCamera(GetComponent<Camera>());
+            playerCamera=GetComponent<Camera>();
+            room.StudioCamera(playerCamera);
             GetComponent<Camera>().nearClipPlane = .045f;
             GetComponent<Camera>().fieldOfView = 68;
             ui = new ClubView(gameObject);
@@ -105,7 +106,7 @@ namespace Club
         }
 
         // Zoom just the eye onto the real monitor. The controller stays where the player stood.
-        Camera deskCamera;
+        Camera deskCamera,playerCamera;
         Vector3 savedEye;
         Quaternion savedLook;
         float savedFov;
@@ -583,9 +584,32 @@ namespace Club
             if(placing) StopWipe();
             string hint = placing ? Placement(install) : Interact(dt,use);
             if(page!=Page.Playing) return;
+            MarkCleaning();
             ui.Status("$" + state.money,state.Day,state.closed,state.visits.Count + "/" +
                 state.stations.Count, wiping>=0 ? T("Обслуживание места ","Servicing rig ")+(wiping+1) : Objective(),
                 hint,wiping>=0?"":DeskStatus());
+        }
+
+        void MarkCleaning()
+        {
+            // One marker, in the same priority order as the service request.
+            if(!placing && wiping<0)
+                for(int i=0;i<state.stations.Count;i++)
+                {
+                    var rig=state.stations[i];
+                    if(!rig.NeedsCleaning) continue;
+                    var point=new Vector3(rig.x*.25f,1.58f,rig.z*.25f);
+                    var uv=playerCamera.WorldToViewportPoint(point);
+                    if(uv.z>playerCamera.nearClipPlane && uv.x>.05f && uv.x<.95f && uv.y>.08f && uv.y<.87f &&
+                        (!Physics.Linecast(transform.position,point,out var hit,Physics.DefaultRaycastLayers,
+                            QueryTriggerInteraction.Ignore) || room.HitRig(hit.collider)==i))
+                    {
+                        ui.ServiceMarker(i+1,uv);
+                        return;
+                    }
+                    break;
+                }
+            ui.ServiceMarker(0,default);
         }
 
         string DeskStatus()

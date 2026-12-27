@@ -14,7 +14,8 @@ namespace Club
         readonly Texture2D fade;
         readonly Label cash,occupancy,objective,note,day,guest;
         readonly VisualElement seats,cleaning,progress;
-        readonly Label wipeStage;
+        readonly Label wipeStage,serviceMarker;
+        int markedRig;
         VisualElement taskbar;
         string currentApp;
         static readonly Color Ink=new Color32(26,50,76,255);
@@ -145,6 +146,9 @@ namespace Club
             guest.style.display=DisplayStyle.None;
             help=Box(hud,"row","keys");
             Box(hud,"","reticle");
+            serviceMarker=Write(hud,"",15,"",bold);
+            serviceMarker.name="service-marker";
+            serviceMarker.style.display=DisplayStyle.None;
             cleaning=Box(hud,"","cleaning");
             wipeStage=Write(cleaning,"",17,"",bold);
             wipeStage.name="wipe-stage";
@@ -193,6 +197,8 @@ namespace Club
         public void Localize(bool en)
         {
             english=en;
+            markedRig=-1;
+            ServiceMarker(0,default);
             lastHint=null;
 
         }
@@ -575,6 +581,19 @@ namespace Club
             return request.preference==ClubState.DirectFee ?
                 (english ? "Enthusiast · prefers D1" : "Энтузиаст · предпочитает D1") :
                 (english ? "Casual · prefers S1" : "Новичок · предпочитает S1");
+        }
+
+        public void ServiceMarker(int number,Vector3 uv)
+        {
+            if(markedRig!=number)
+            {
+                markedRig=number;
+                serviceMarker.style.display=number==0?DisplayStyle.None:DisplayStyle.Flex;
+                if(number>0) serviceMarker.text=number+T("  Уборка","  Clean");
+            }
+            if(number==0) return;
+            serviceMarker.style.left=Length.Percent(100*uv.x);
+            serviceMarker.style.top=Length.Percent(100*(1-uv.y));
         }
 
         public void Wiping(float fraction)

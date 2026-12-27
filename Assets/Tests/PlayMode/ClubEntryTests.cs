@@ -962,13 +962,18 @@ namespace Club.Tests
                 Aim(camera,new Vector3(-.65f,.02f,-.36f),new Vector3(1,.89f,.5f));
                 game.Act(0,false,false);
                 StringAssert.Contains("уборка",root.Q<Label>("guest-request").text);
+                var marker=root.Q<Label>("service-marker");
+                Assert.AreEqual(DisplayStyle.Flex,marker.style.display.value);
+                Assert.AreEqual("1  Уборка",marker.text);
                 yield return Capture("Cleaning");
                 game.Act(0,true,false);
+                Assert.AreEqual(DisplayStyle.None,marker.style.display.value);
                 game.Act(.4f,false,false);
                 Assert.IsTrue(game.Current.stations[0].NeedsCleaning);
                 StringAssert.Contains("руль",root.Q<Label>("wipe-stage").text);
                 Aim(camera,new Vector3(-.65f,.02f,-.36f),new Vector3(-1,2,-1));
                 game.Act(1.5f,false,false);
+                Assert.AreEqual(DisplayStyle.None,marker.style.display.value);
                 Assert.IsTrue(game.Current.stations[0].NeedsCleaning);
                 Assert.AreEqual(DisplayStyle.None,root.Q("cleaning").style.display.value);
                 Aim(camera,new Vector3(-.65f,.02f,-.36f),new Vector3(1,.89f,.5f));
@@ -982,6 +987,7 @@ namespace Club.Tests
                 Press(root,"resume");
                 game.Act(0,false,false);
                 StringAssert.Contains("Cleaning due",root.Q<Label>("guest-request").text);
+                Assert.AreEqual("1  Clean",marker.text);
                 Assert.AreEqual(DisplayStyle.None,root.Q("cleaning").style.display.value);
                 game.Act(0,true,false);
                 game.Act(.48f,true,false);
@@ -994,6 +1000,7 @@ namespace Club.Tests
                 Assert.IsFalse(game.Current.TryCheckIn(0));
                 yield return Capture("WipingEN");
                 game.Act(.42f,false,false);
+                Assert.AreEqual(DisplayStyle.None,marker.style.display.value);
                 Assert.AreEqual(DisplayStyle.None,root.Q("cleaning").style.display.value);
                 Assert.IsTrue(game.Current.Available(0));
                 game.Act(0,true,false);

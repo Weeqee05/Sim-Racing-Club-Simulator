@@ -51,6 +51,14 @@
 #balance { color: #acffbe; height: 30px; }
 #objective { left: 17px; top: 17px; }
 #guest-request { color: #ffd397; margin-top: 3px; }
+#hud #service-marker {
+    position: absolute;
+    translate: -50% -100%;
+    padding: 2px 7px;
+    color: #ffd397;
+    background-color: rgba(6,13,20,.82);
+    border-radius: 3px;
+}
 #keys { bottom: 28px; height: 36px; padding-right: 10px; }
 #keys.context { bottom: auto; top: 62%; background-color: rgba(6,13,20,.78); border-radius: 3px; }
 .club .key {
