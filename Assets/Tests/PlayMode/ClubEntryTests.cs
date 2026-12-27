@@ -1234,6 +1234,74 @@ namespace Club.Tests
         }
 
         [UnityTest]
+        public IEnumerator CompareRigTiersAtTheSameStation()
+        {
+            yield return SceneManager.LoadSceneAsync("Club");
+            yield return null;
+            var camera=Camera.main;
+            var game=camera.GetComponent<ClubGame>();
+            var root=game.GetComponent<UIDocument>().rootVisualElement;
+            var flow=Object.FindAnyObjectByType<VisitorFlow>();
+            game.enabled=false;
+            game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
+                "club-showcase-"+System.Guid.NewGuid().ToString("N")+".xml");
+            Press(root,"new");
+            game.Act(0,true,false);
+            Press(root,"order");
+            Press(root,"pay");
+            game.Act(3.1f,false,false);
+            Aim(camera,new Vector3(-1.15f,.03f,1),GameObject.Find("Delivery").transform.position);
+            game.Act(0,true,false);
+            Aim(camera,new Vector3(-1,.03f,-1),new Vector3(1,0,.5f));
+            game.Act(0,false,true);
+            flow.enabled=false;
+            var rig=GameObject.Find("Station").transform;
+            var pipeline=UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline;
+            Assert.AreEqual("UniversalRenderPipelineAsset",pipeline.GetType().Name);
+            foreach(var tier in new[]{"S1","D1"})
+            {
+                if(tier=="D1")
+                {
+                    Aim(camera,new Vector3(-2.7f,.03f,-2.05f),new Vector3(-2.7f,1.29f,-.65f));
+                    game.Act(0,true,false);
+                    Press(root,"upgrade");
+                    Press(root,"pay");
+                    Press(root,"back");
+                    flow.enabled=false;
+                    Assert.AreEqual(1200,game.Current.money);
+                }
+                Assert.IsTrue(rig.Find(tier).gameObject.activeInHierarchy);
+                var renderers=rig.GetComponentsInChildren<MeshRenderer>();
+                int triangles=0;
+                foreach(var r in renderers)
+                {
+                    Assert.IsNotNull(r.sharedMaterial);
+                    Assert.AreNotEqual("Default-Material",r.sharedMaterial.name);
+                    Assert.IsTrue(r.sharedMaterial.shader.isSupported,r.name);
+                    var mesh=r.GetComponent<MeshFilter>().sharedMesh;
+                    triangles+=(int)mesh.GetIndexCount(0)/3;
+                    Assert.Greater(mesh.vertexCount,0,r.name);
+                }
+                Debug.Log($"Club spec {tier} {renderers.Length} batches, {triangles} triangles, FOV {camera.fieldOfView}, {pipeline.name}");
+                float fov=camera.fieldOfView;
+                Aim(camera,new Vector3(-.17f,.02f,.038f),new Vector3(.995f,.814f,.673f));
+                game.Act(0,false,false);
+                yield return Capture(tier+"Rig");
+                Aim(camera,new Vector3(2.13f,.02f,1.34f),new Vector3(1,.778f,.244f));
+                yield return Capture(tier+"Seat");
+                Aim(camera,new Vector3(-.04f,.02f,-.585f),new Vector3(1,.803f,.6f));
+                yield return Capture(tier+"Rear");
+                // Inspection camera for manufacturing details, separate from the standing view.
+                camera.fieldOfView=44;
+                Aim(camera,new Vector3(.77f,-.416f,-.075f),new Vector3(1,.93f,.45f));
+                yield return Capture(tier+"Wheel");
+                Aim(camera,new Vector3(.42f,-.964f,.855f),new Vector3(1,.375f,1.18f));
+                yield return Capture(tier+"Pedals");
+                camera.fieldOfView=fov;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator UpgradeFromCatalogueBetweenSessions()
         {
             yield return SceneManager.LoadSceneAsync("Club");
