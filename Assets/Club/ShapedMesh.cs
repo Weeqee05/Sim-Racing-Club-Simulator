@@ -56,7 +56,11 @@ namespace Club
                         float x=Curve(Mathf.Sin(rad),power);
                         vertices[a]=new Vector3(p.radiusX*x,p.y,
                             p.z+p.radiusZ*Curve(Mathf.Cos(rad),power)+p.wing*x*x);
-                        uv[a]=new Vector2((float)j/count,(float)k/(length-1));
+                        // A closed top cap has no vertical span in perimeter coordinates.
+                        // Lay out the cushion cloth across the seat instead of pinching it at the seam.
+                        uv[a]=finish==SeatWeave ? new Vector2(vertices[a].x+.5f,
+                            (vertices[a].z+vertices[a].y)*1.6f) :
+                            new Vector2((float)j/count,(float)k/(length-1));
                         if (j==0 || k==0) continue;
                         faces.AddRange(new[]{a-stride-1,a-stride,a,a-stride-1,a,a-1});
                     }

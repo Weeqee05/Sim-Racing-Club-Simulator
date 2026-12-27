@@ -1263,6 +1263,59 @@ namespace Club.Tests
             }
         }
 
+#if UNITY_EDITOR
+        // Optional product photography, never written into Resources by a test.
+        // Isolate the installed rig without changing the player's camera or world lighting.
+        static void CataloguePhotos(Transform rig,string tier)
+        {
+            if(!System.IO.File.Exists("Logs/ClubProducts.request")) return;
+            var pieces=rig.GetComponentsInChildren<MeshRenderer>();
+            var layers=System.Array.ConvertAll(pieces,p=>p.gameObject.layer);
+            var studio=new GameObject("Product camera");
+            var camera=studio.AddComponent<Camera>();
+            camera.enabled=false;
+            camera.clearFlags=CameraClearFlags.SolidColor;
+            camera.backgroundColor=new Color32(222,229,232,255);
+            camera.cullingMask=1<<30;
+            camera.orthographic=true;
+            camera.nearClipPlane=.05f;
+            camera.farClipPlane=12;
+            var rt=RenderTexture.GetTemporary(960,540,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB,4);
+            var old=RenderTexture.active;
+            var photo=new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
+            try
+            {
+                camera.targetTexture=rt;
+                foreach(var renderer in pieces) renderer.gameObject.layer=30;
+                void Take(int index,Vector3 target,Vector3 offset,float scale)
+                {
+                    var centre=rig.TransformPoint(target);
+                    camera.transform.position=centre+rig.TransformDirection(offset);
+                    camera.transform.LookAt(centre);
+                    camera.orthographicSize=scale;
+                    camera.nearClipPlane=index==0?.05f:offset.magnitude-(index==1?.29f:.42f);
+                    camera.Render();
+                    RenderTexture.active=rt;
+                    photo.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
+                    photo.Apply();
+                    System.IO.File.WriteAllBytes("Logs/Product-"+tier+index+".png",photo.EncodeToPNG());
+                }
+                Take(0,new(0,.681f,0),new(3.6f,1.35f,-2.1f),.995f);
+                Take(1,new(.027f,.922f,.068f),new(.327f,.183f,-.61f),.224f);
+                Take(2,new(0,1.218f,.46f),new(.236f,.168f,-.93f),.316f);
+            }
+            finally
+            {
+                for(int i=0;i<pieces.Length;i++) pieces[i].gameObject.layer=layers[i];
+                camera.targetTexture=null;
+                RenderTexture.active=old;
+                RenderTexture.ReleaseTemporary(rt);
+                Object.Destroy(photo);
+                Object.Destroy(studio);
+            }
+        }
+#endif
+
         [UnityTest]
         public IEnumerator CompareRigTiersAtTheSameStation()
         {
@@ -1323,6 +1376,9 @@ namespace Club.Tests
                 yield return Capture(tier+"Seat");
                 Aim(camera,new Vector3(-.04f,.02f,-.585f),new Vector3(1,.803f,.6f));
                 yield return Capture(tier+"Rear");
+#if UNITY_EDITOR
+                CataloguePhotos(rig,tier);
+#endif
                 // Inspection camera for manufacturing details, separate from the standing view.
                 camera.fieldOfView=44;
                 Aim(camera,new Vector3(.77f,-.416f,-.075f),new Vector3(1,.93f,.45f));

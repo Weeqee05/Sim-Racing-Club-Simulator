@@ -80,6 +80,12 @@ namespace Club
                 foreach(float z in new[]{-.78f,.78f})
                     c.Patch(x,.0204f,z,.087f,.087f,.0435f,.06f,.83f);
             }
+            foreach(float z in new[]{-.78f,-.26f,.75f})
+                c.Patch(0,.0204f,z,.518f,.061f,.029f,.093f,.32f);
+            // Under the sliding rails and between the pedals and tower, away from the mat edge.
+            foreach(float x in new[]{-.194f,.194f})
+                c.Patch(x,.0204f,-.47f,.046f,.51f,.02f,.12f,.36f);
+            c.Patch(.304f,.0204f,.683f,.155f,.411f,.052f,.09f,.54f);
             PlaceContacts(rig,"Station contacts",c);
         }
 

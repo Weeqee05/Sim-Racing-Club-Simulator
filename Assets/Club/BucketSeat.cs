@@ -172,6 +172,16 @@ namespace Club
                 S(-.069f,.151f,.007f,-.024f),S(-.02f,.212f,.007f,-.024f),
                 S(.05f,.232f,.007f,-.024f),S(.072f,.219f,.007f,-.024f),
                 S(.078f,.14f,.007f,-.024f));
+            // Cast shoulders capture both loops, instead of ending a round tube on the face.
+            for(int side=-1;side<=1;side+=2)
+            {
+                Detail(w,"Grip ferrule",side*.111f,.071f,0,.024f,.043f,.046f,Shell,.009f,0,side*5);
+                Detail(w,"Ferrule band",side*.122f,.072f,0,.005f,.042f,.044f,Trim,.002f,0,side*5);
+                Detail(w,"Return ferrule",side*.088f,-.081f,0,.025f,.035f,.038f,Shell,.007f,0,-side*19);
+                Cord(w,"Grip reveal "+side,Leather,.0018f,new(side*.167f,-.085f,-.019f),
+                    new(side*.167f,-.046f,-.017f),new(side*.167f,-.01f,-.022f),
+                    new(side*.167f,.035f,-.03f),new(side*.167f,.067f,-.023f));
+            }
             Detail(w,"Instrument recess",0,.032f,-.03f,.113f,.07f,.01f,Rubber,.005f);
             Detail(w,"LCD",0,.032f,-.036f,.102f,.056f,.005f,Dark,.002f);
             for(int j=-7;j<=7;j++)
@@ -185,9 +195,9 @@ namespace Club
                     S(.07f,.045f,.047f,0),S(.081f,.027f,.034f,0));
                 grip.localPosition=Vector3.right*(s*.161f);
                 Cord(w,"Upper grip "+s,Suede,.021f,new(.161f*s,.052f,0),
-                    new(.15f*s,.069f,0),new(.13f*s,.075f,0),new(.093f*s,.072f,0));
+                    new(.15f*s,.069f,0),new(.13f*s,.075f,0),new(.108f*s,.072f,0));
                 Cord(w,"Lower grip "+s,Suede,.017f,new(.161f*s,-.075f,0),
-                    new(.153f*s,-.093f,0),new(.133f*s,-.099f,0),new(.063f*s,-.071f,0));
+                    new(.153f*s,-.093f,0),new(.133f*s,-.099f,0),new(.081f*s,-.079f,0));
                 Detail(w,"Paddle pivot",s*.077f,.012f,.027f,.069f,.032f,.038f,Rubber,.005f);
                 Detail(w,"Shift paddle",s*.112f,.017f,.045f,.04f,.105f,.009f,Alloy,.004f,0,-s*11);
                 Detail(w,"Clutch paddle",s*.089f,-.046f,.043f,.076f,.023f,.008f,Frame,.004f,0,s*12);
