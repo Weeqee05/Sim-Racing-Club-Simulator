@@ -178,7 +178,7 @@ namespace Club
                 customers.Add(i,arriving);
                 routes.Add(i,route);
                 arriving = null;
-                delay = 7;
+                delay = state.AdmissionDelaySeconds;
                 return;
             }
             if(mismatch)

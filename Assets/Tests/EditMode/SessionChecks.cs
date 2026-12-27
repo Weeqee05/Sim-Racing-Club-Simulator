@@ -93,6 +93,50 @@ namespace Club.Tests
         }
 
         [NUnit.Framework.Test]
+        public void RegularsCountOnlyPaidVisitsFromPreviousShifts()
+        {
+            var s=ClubState.NewGame();
+            Check(s.Order() && s.Receive() && s.Unpack() && s.Place(new Station(4,2,0)));
+            for(int i=0;i<3;i++) Check(s.EndAdmissions() && s.StartNextDay());
+            Check(s.AdmissionDelaySeconds==7f);
+            void FinishSession()
+            {
+                Check(s.TryCheckIn(0) && !s.TryCheckIn(0) && s.Seat(0));
+                s.Advance(ClubState.SessionLength);
+            }
+            FinishSession();
+            FinishSession();
+            Check(s.EndAdmissions() && s.StartNextDay());
+            Check(s.startPaid==2 && s.AdmissionDelaySeconds==7f);
+            FinishSession();
+            Check(s.EndAdmissions() && s.AdmissionDelaySeconds==7f);
+            Check(s.StartNextDay() && s.AdmissionDelaySeconds==6f);
+            using var stream=new MemoryStream();
+            SaveSlot.Write(stream,s);
+            stream.Position=0;
+            var restored=SaveSlot.Read(stream);
+            Check(restored.startPaid==3 && restored.AdmissionDelaySeconds==6f);
+            Check(restored.EndAdmissions() && restored.StartNextDay() && restored.AdmissionDelaySeconds==6f);
+        }
+
+        [NUnit.Framework.Test]
+        public void RegularsReduceAdmissionDelayByAtMostThreeSeconds()
+        {
+            var s=ClubState.NewGame();
+            Check(s.Order() && s.Receive() && s.Unpack() && s.Place(new Station(4,2,0)));
+            foreach(float delay in new[]{6f,5f,4f,4f})
+            {
+                for(int i=0;i<3;i++)
+                {
+                    Check(s.TryCheckIn(0) && s.Seat(0));
+                    s.Advance(ClubState.SessionLength);
+                }
+                Check(s.Clean(0) && s.EndAdmissions() && s.StartNextDay() && s.Valid());
+                Check(s.AdmissionDelaySeconds==delay);
+            }
+        }
+
+        [NUnit.Framework.Test]
         public void CleaningBlocksOnlyTheUsedRig()
         {
             var s=ClubState.NewGame();
