@@ -4,6 +4,110 @@ namespace Club.Tests
     public class SessionChecks
     {
         static void Check(bool ok) { if (!ok) throw new System.Exception("Session invariant"); }
+
+        static ClubState ReloadPrices(ClubState state)
+        {
+            using var stream=new MemoryStream();
+            SaveSlot.Write(stream,state);
+            stream.Position=0;
+            return SaveSlot.Read(stream);
+        }
+
+        [NUnit.Framework.Test]
+        public void PricesChangeTogetherAndOnlyInstalledTiersBoostDemand()
+        {
+            var s=ClubState.NewGame();
+            Check(!s.SetPrices(90,180) && !s.SetPrices(110,150));
+            Check(s.StandardPrice==100 && s.PremiumPrice==175);
+            Check(s.SetPrices(90,150) && s.AdmissionDelaySeconds==7);
+            foreach(int x in new[]{3,10})
+                Check(s.Order() && s.Receive() && s.Unpack() && s.Place(new Station(x,2,0)));
+            Check(s.AdmissionDelaySeconds==6 && s.PreviewDelay(100,150)==7 && s.Rate(0)==90);
+            Check(s.CurrentPaybackSessions(false)==23 && s.CurrentPaybackSessions(true)==30);
+            for(int i=0;i<9;i++)
+            {
+                Check(s.TryCheckIn(0) && s.Seat(0));
+                s.Advance(ClubState.SessionLength);
+                if(s.stations[0].NeedsCleaning) Check(s.Clean(0));
+            }
+            Check(s.Upgrade(1) && s.AdmissionDelaySeconds==5 && s.EndAdmissions());
+            Check(s.SetPrices(120,200) && !s.TryCheckIn(0) && s.TodayRevenue==810);
+            s=ReloadPrices(s);
+            Check(s.closed && s.Rate(0)==120 && s.Rate(1)==200 && s.StartNextDay());
+            Check(s.AdmissionDelaySeconds==4 && s.PreviewDelay(90,150)==2);
+            Check(s.SetPrices(90,150) && s.AdmissionDelaySeconds==2 && s.TodayNet==0);
+        }
+
+        [NUnit.Framework.Test]
+        public void ActiveReceiptsAndMixedShiftTotalsSurviveRepricingAndReload()
+        {
+            var s=ClubState.NewGame();
+            Check(s.Order() && s.Receive() && s.Unpack() && s.Place(new Station(4,2,0)));
+            Check(s.SetPrices(120,175) && s.TryCheckIn(0) && s.SetPrices(90,150));
+            Check(s.ChargedRate(s.visits[0])==120 && s.Rate(0)==90 && s.Seat(0));
+            s.Advance(30);
+            Check(s.TryCheckIn(0) && s.Upgrade(0) && s.Seat(0) && !s.IsDirect(0));
+            s=ReloadPrices(s);
+            Check(s.ChargedRate(s.visits[0])==90 && s.TodayStandardRevenue==210);
+            s.Advance(30);
+            Check(s.IsDirect(0) && s.TryCheckIn(0) && !s.TryCheckIn(0) && s.Seat(0));
+            Check(s.SetPrices(120,200) && s.EndAdmissions());
+            s=ReloadPrices(s);
+            Check(s.ChargedRate(s.visits[0])==150 && s.Rate(0)==200 && s.DirectUplift==60);
+            Check(s.TodayPremiumRevenue==150 && s.TodayRevenue==360 && s.money==1560);
+            s.Advance(30);
+            Check(s.Clean(0) && s.StartNextDay() && s.TryCheckIn(0));
+            s=ReloadPrices(s);
+            Check(s.TodayStandardRevenue==0 && s.TodayPremiumRevenue==200 && s.TodayNet==200);
+            Check(s.StandardRevenue==210 && s.PremiumRevenue==350 && s.DirectUplift==140);
+            Check(s.EquipmentMargin==-3240 && s.money==1760);
+        }
+
+        [NUnit.Framework.Test]
+        public void AHighDirectOnlyPriceStillHasThreePayingGuestsPerCycle()
+        {
+            var s=ClubState.NewGame();
+            Check(s.Order() && s.Receive() && s.Unpack() && s.Place(new Station(4,2,0)));
+            Check(s.Upgrade(0) && s.SetPrices(120,200));
+            int[] budgets={200,175,200,100,175,200};
+            for(int i=0;i<budgets.Length;i++)
+            {
+                var guest=s.NextGuest;
+                Check(guest.budget==budgets[i] && guest.PrefersDirect==(i==2 || i==5));
+                Check(guest.Accepts(120,false)==(i!=3 && i!=5));
+                Check(guest.Accepts(150,true)==(i!=3));
+                if(guest.Accepts(s.Rate(0),s.IsDirect(0)))
+                {
+                    Check(s.TryCheckIn(0) && s.Seat(0));
+                    s.Advance(30);
+                }
+                else s.overBudget++;
+                if(i==4) Check(s.paidVisits==2 && s.Walkouts==3 && s.EndAdmissions() && s.StartNextDay());
+                s=ReloadPrices(s);
+            }
+            Check(s.overBudget==3 && s.missingDirect==0 && s.premiumVisits==3);
+            Check(s.Revenue==600 && s.TodayRevenue==200 && s.NextGuest.Accepts(200));
+        }
+
+        [NUnit.Framework.Test]
+        public void RejectInvalidPriceBandsAndMismatchedActiveReceipts()
+        {
+            var s=ClubState.NewGame();
+            Check(s.Order() && s.Receive() && s.Unpack() && s.Place(new Station(4,2,0)));
+            Check(s.SetPrices(90,150) && s.TryCheckIn(0));
+            s.visits[0].charged=100;
+            Check(!s.Valid());
+            s.visits[0].charged=90;
+            s.standardTariff=91;
+            Check(!s.Valid());
+            Check(s.SetPrices(100,175) && s.Valid());
+            s.startStandardSales.discounted=1;
+            Check(!s.Valid());
+            s.startStandardSales.discounted=0;
+            s.premiumSales.raised=int.MaxValue;
+            Check(!s.Valid());
+        }
+
         [NUnit.Framework.Test]
         public void PaidSessionsCoverHardwareOnceAndPendingUpgradesRespectTheOldFare()
         {
@@ -279,6 +383,8 @@ namespace Club.Tests
                 File.WriteAllText(path,old);
                 var s=SaveSlot.Load(path);
                 Check(s.money==0 && s.IsBusy(0) && !s.TryCheckIn(0) && s.Revenue==800);
+                Check(s.StandardPrice==100 && s.PremiumPrice==175 && s.SetPrices(90,200));
+                Check(s.ChargedRate(s.visits[0])==100 && s.TodayStandardRevenue==800 && s.SetPrices(100,175));
                 Check(!s.Modular && s.EquipmentPaid==5800 && s.Remaining==3);
                 s.Advance(2);
                 Check(!s.AdvanceDelivery(2));
@@ -293,7 +399,9 @@ namespace Club.Tests
                 Check(s.money==0 && s.visits[0].remaining==4.5f && s.Remaining==1);
                 Check(s.AdvanceDelivery(1) && s.Rate(0)==100 && s.Unpack());
                 Check(s.Place(new Station(9,0,0)) && s.Valid());
+                var receipt=s.visits[0];
                 s.Advance(4.5f);
+                Check(s.ChargedRate(receipt)==100);
                 Check(!s.IsBusy(0) && s.Rate(0)==175 && s.TryCheckIn(0));
                 Check(s.premiumVisits==1 && s.money==175 && s.Valid());
             }

@@ -208,16 +208,18 @@ namespace Club
             return true;
         }
 
-        public long StandardRevenue => (long)(paidVisits-premiumVisits)*Fee;
-        public long PremiumRevenue => (long)premiumVisits*DirectFee;
+        public long StandardRevenue => (long)(paidVisits-premiumVisits)*Fee+standardSales.StandardDelta;
+        public long PremiumRevenue => (long)premiumVisits*DirectFee+premiumSales.PremiumDelta;
         public long Revenue => StandardRevenue + PremiumRevenue;
-        // No new save data. Pending purchases count once and refunds leave the total.
+        // Pending purchases count once and refunds leave the total.
         public long EquipmentMargin => Revenue-EquipmentPaid;
-        public long DirectUplift => (long)premiumVisits*(DirectFee-Fee);
-        public static int PaybackSessions(bool upgrade)
+        public long DirectUplift => PremiumRevenue-(long)premiumVisits*Fee-directAlternatives.StandardDelta;
+        public int CurrentPaybackSessions(bool upgrade) => PaybackSessions(upgrade,StandardPrice,PremiumPrice);
+        public static int PaybackSessions(bool upgrade) => PaybackSessions(upgrade,Fee,DirectFee);
+        static int PaybackSessions(bool upgrade,int standard,int premium)
         {
             int price=upgrade?UpgradePrice:Price;
-            int receipt=upgrade?DirectFee-Fee:Fee;
+            int receipt=upgrade?premium-standard:standard;
             return (price+receipt-1)/receipt;
         }
         public int EquipmentPaid
