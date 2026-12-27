@@ -157,6 +157,7 @@ namespace Club.Tests
                 yield return null;
                 CheckEscape("back");
                 Assert.IsFalse(root.Q<Button>("order").enabledInHierarchy);
+                StringAssert.Contains("оплачен",root.Q<Label>("section-summary").text);
                 StringAssert.Contains("Оплачено",root.Q<Label>("order-status").text);
                 yield return Capture("Paid");
                 game.Escape();
@@ -1559,6 +1560,13 @@ namespace Club.Tests
             Assert.AreEqual("dark_brick_wall_nor_gl_1k",masonry.GetTexture("_BumpMap").name);
             Assert.AreEqual(1f/1.05f,masonry.GetTextureScale("_BaseMap").x,.001f);
             game.Act(0,false,false);
+            var objective=root.Q<Label>("session-lines");
+            StringAssert.Contains("S1",objective.text);
+            StringAssert.Contains("$"+ClubState.Price,objective.text);
+            StringAssert.Contains("стойки",objective.text);
+            var prompt=root.Q("keys");
+            Assert.AreEqual("E",prompt.Q<Label>(className:"key").text);
+            Assert.AreEqual("Открыть каталог",((Label)prompt[1]).text);
             yield return Capture("Desk");
             StringAssert.Contains("0/0",root.Q<Label>("occupancy").text);
             game.Act(0,true,false);
@@ -1567,6 +1575,9 @@ namespace Club.Tests
             yield return null;
             var buy=root.Q<Button>("order");
             var locked=root.Q<Button>("locked");
+            Assert.AreSame(buy,root.focusController.focusedElement);
+            StringAssert.Contains("D1",root.Q<Label>("section-summary").text);
+            StringAssert.Contains("S1",root.Q<Label>("locked-status").text);
             Assert.IsFalse(locked.enabledInHierarchy);
             Assert.That(locked.worldBound.y,Is.EqualTo(buy.worldBound.y).Within(1f));
             Assert.LessOrEqual(buy.worldBound.xMax,locked.worldBound.xMin);
@@ -1599,6 +1610,8 @@ namespace Club.Tests
             Assert.AreEqual("S10",root.Q<Image>("product").image.name);
             Assert.AreEqual(ClubState.Budget,game.Current.money);
             Assert.AreEqual("$3000",root.Q<Label>("projected").text);
+            StringAssert.Contains("Склад за стойкой",root.Q<Label>("delivery-info").text);
+            StringAssert.Contains("$"+ClubState.Price,root.Q<Button>("pay").text);
             yield return null;
             yield return null;
             Assert.AreSame(root.Q<Button>("edit"),root.focusController.focusedElement);
@@ -1614,6 +1627,9 @@ namespace Club.Tests
             Press(root,"language");
             Press(root,"resume");
             StringAssert.Contains("Open",action.text);
+            game.Act(0,false,false);
+            StringAssert.Contains("front desk",objective.text);
+            Assert.AreEqual("Open catalogue",((Label)prompt[1]).text);
             yield return Capture("DeskEN");
             game.Act(0,true,false);
             StringAssert.Contains("Buy",root.Q<Button>("order").text);

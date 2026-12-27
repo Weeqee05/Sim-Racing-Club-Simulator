@@ -7,6 +7,9 @@ namespace Club
     public sealed class ClubView
     {
         readonly VisualElement root,hud,menu,help,shade;
+        readonly ClubGame game;
+        static readonly string FirstOrderRu="Закажите S1 за $"+ClubState.Price+" на ПК у стойки";
+        static readonly string FirstOrderEn="Order the $"+ClubState.Price+" S1 at the front desk PC";
         readonly PanelSettings settings;
         readonly Texture2D fade;
         readonly Label cash,occupancy,objective,note,day,guest;
@@ -109,6 +112,7 @@ namespace Club
 
         public ClubView(GameObject host)
         {
+            game=host.GetComponent<ClubGame>();
             settings=ScriptableObject.CreateInstance<PanelSettings>();
             settings.themeStyleSheet=Resources.Load<ThemeStyleSheet>("ClubTheme");
             settings.scaleMode=PanelScaleMode.ScaleWithScreenSize;
@@ -297,7 +301,16 @@ namespace Club
             rail=Box(desk,"row","rail");
             workspace=Box(desk,"","workspace");
             var head=Box(workspace,"row","section");
-            Write(head,summary,18,"summary");
+            if(section=="seat" && game.Current.stations.Count==0)
+            {
+                if(game.Current.CanOrder)
+                    summary=T("Начните с S1. Оплата в корзине. После установки можно перейти на D1.",
+                        "Start with S1 and pay in the cart. Upgrade to D1 once your rig is installed.");
+                else if(game.Current.delivery!=Delivery.None)
+                    summary=T("Заказ S1 оплачен. Нажмите Esc, чтобы вернуться в зал.",
+                        "S1 order paid. Press Esc to return to the club.");
+            }
+            Write(head,summary,18,"summary").name="section-summary";
             taskbar=Box(desk,"row","taskbar");
             return Box(workspace,"row between","spread");
         }
@@ -327,7 +340,8 @@ namespace Club
             var status=Write(order,balance,16,available?"status":paid?"shipment":"issue",paid?bold:regular);
             status.name=id+"-status";
             AddButton(order,id,caption,review==null ? callback :
-                ()=>review(model,title,detail,price,callback,shot),available,true);
+                ()=>review(model,title,detail,price,callback,shot),available,true,
+                id=="order" && available?"cart":null);
         }
 
         // Changing the photo must never change the item reviewed or billed.
@@ -355,7 +369,15 @@ namespace Club
         {
             var desk=Display(T("Оформление заказа","Checkout"),"$"+balance,"cart");
             var bill=Box(desk,"","bill");
-            Write(bill,T("Корзина","Cart"),28,"",bold);
+            var header=Box(bill,"row between");
+            Write(header,T("Корзина","Cart"),28,"",bold);
+            bool completeRig=fullOrder && model=="S1";
+            if(completeRig)
+            {
+                int seconds=Mathf.CeilToInt(ClubState.TransitSeconds);
+                Write(header,T("Склад за стойкой   ·   Доставка через ","Storage behind reception   ·   Delivery in ")+
+                    seconds+T(" с после оплаты"," s after payment"),17,"sub").name="delivery-info";
+            }
             var heading=Box(bill,"row table-head");
             Write(heading,T("Товар","Item"),17,"",bold).style.width=660;
             Write(heading,T("Количество","Quantity"),17,"",bold);
@@ -392,7 +414,7 @@ namespace Club
             }
             Spacer(bill);
             var actions=Box(bill,"row between");
-            Shortcut(AddButton(actions,"edit",T("Назад","Back"),cancel,true));
+            Shortcut(AddButton(actions,"edit",completeRig?T("К каталогу","Catalogue"):T("Назад","Back"),cancel,true));
             AddButton(actions,"pay",T("Оплатить   $","Pay   $")+price,accept,true,true);
         }
 
@@ -565,6 +587,13 @@ namespace Club
 
         public void Status(string balance,int number,bool closed,string capacity,string task,string hint,string request)
         {
+            if(!closed && game.Current.stations.Count==0 && game.Current.CanOrder)
+            {
+                task=T(FirstOrderRu,FirstOrderEn);
+                // Before the first order the PC is the only usable target.
+                if(hint.StartsWith("E    ",StringComparison.Ordinal))
+                    hint=T("E    Открыть каталог","E    Open catalogue");
+            }
             if(guest.text!=request)
             {
                 guest.text=request;
