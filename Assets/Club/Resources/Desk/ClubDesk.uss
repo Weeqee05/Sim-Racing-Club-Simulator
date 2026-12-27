@@ -161,7 +161,7 @@
 #checkout-item #product { background-color: #dee5e8; width: 236px; height: 138px; margin-right: 24px; }
 #bill .sub { white-space: normal; color: var(--quiet); margin-top: 5px; }
 #bill Button { width: 220px; height: 48px; }
-#bill #edit { padding-left: 50px; width: 158px; }
+#bill #edit { padding-left: 54px; width: 186px; }
 #bill .shortcut { top: 12px; }
 #bill .estimate { margin-top: 12px; height: 38px; border-top-width: 1px; border-top-color: var(--line); }
 .entry { height: 50px; border-bottom-width: 1px; border-bottom-color: var(--line); padding: 0 8px; }
