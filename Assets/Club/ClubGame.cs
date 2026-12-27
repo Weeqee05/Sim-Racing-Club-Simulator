@@ -284,7 +284,9 @@ namespace Club
             string next=ClubView.RequestText(state.NextGuest,english);
             ui.Catalogue(T("Отчёт клуба","Club report"),funds,
                 T("Занято мест   ","Occupied   ")+state.visits.Count+" / "+state.stations.Count+
-                T("   •   Далее — ","   •   Next — ")+next,"report");
+                T("   •   Далее — ","   •   Next — ")+next+
+                T("   •   Пауза после оплаты   ","   •   After check-in   ")+
+                state.AdmissionDelaySeconds+T(" с"," s"),"report");
             ui.LedgerRow("opening",T("Стартовый капитал","Starting funds"),"","$"+ClubState.Budget);
             ui.LedgerRow("s1-takings","S1    /    "+T("Сеансы","Sessions"),
                 (state.paidVisits-state.premiumVisits)+" × $"+ClubState.Fee,"$"+state.StandardRevenue);

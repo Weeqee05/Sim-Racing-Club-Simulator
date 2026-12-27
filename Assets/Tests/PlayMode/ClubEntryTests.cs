@@ -1122,6 +1122,7 @@ namespace Club.Tests
                 if(state.stations[0].NeedsCleaning) Assert.IsTrue(state.Clean(0));
             }
             Assert.IsTrue(state.Upgrade(1) && state.money==0);
+            Assert.IsTrue(state.EndAdmissions() && state.StartNextDay());
             game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
                 "club-choice-"+System.Guid.NewGuid().ToString("N")+".xml");
             try
@@ -1136,7 +1137,13 @@ namespace Club.Tests
                 Assert.IsFalse(live.IsBusy(0));
                 Assert.IsTrue(live.IsBusy(1));
                 Assert.AreEqual(175,live.money);
-                for(int n=0;n<240;n++) flow.Tick(.05f);
+                Assert.AreEqual(5f,live.AdmissionDelaySeconds);
+                for(int n=0;n<99;n++) flow.Tick(.05f);
+                Assert.IsFalse(flow.Approaching);
+                for(int n=0;n<2;n++) flow.Tick(.05f);
+                Assert.IsTrue(flow.Approaching);
+                Assert.AreEqual(175,live.money);
+                for(int n=0;n<139;n++) flow.Tick(.05f);
                 Assert.IsTrue(live.IsBusy(0) && live.IsBusy(1));
                 Assert.AreEqual(275,live.money);
                 Assert.AreEqual(1,live.premiumVisits);
@@ -1154,6 +1161,8 @@ namespace Club.Tests
                 game.Act(0,true,false);
                 Press(root,"report");
                 Assert.AreEqual("$900",root.Q<Label>("s1-takings").text);
+                StringAssert.Contains("Пауза после оплаты   "+live.AdmissionDelaySeconds+" с",
+                    root.Q<Label>("section-summary").text);
                 Assert.AreEqual("$175",root.Q<Label>("d1-takings").text);
                 Assert.AreEqual("$1075",root.Q<Label>("total").text);
                 Assert.AreEqual("−$5800",root.Q<Label>("outlay").text);
