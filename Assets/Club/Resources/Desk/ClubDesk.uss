@@ -117,6 +117,7 @@
 #rail #floor { width: 177px; }
 #rail #day { width: 134px; }
 #rail #report { width: 191px; }
+#rail #prices { width: 157px; }
 #rail .current { background-color: white; border-bottom-color: var(--blue); color: var(--blue); }
 #rail Button:hover { background-color: #d7e6f5; }
 #rail Button:focus { background-color: #c9dff6; border-bottom-color: #104783; }
@@ -187,6 +188,31 @@
 #inspection { width: 494px; height: 404px; padding: 12px 14px 12px 32px; border-left-width: 1px; border-left-color: var(--line); }
 #inspection .gain { color: var(--green); }
 #inspection .explanation { color: var(--quiet); height: 43px; white-space: normal; margin-bottom: 6px; }
+#price-list { width: 1032px; height: 414px; }
+.price-head { height: 46px; color: var(--quiet); }
+.price-row { height: 112px; border-bottom-width: 1px; border-bottom-color: var(--line); }
+#price-list .price-rig { width: 252px; }
+.price-rig Image { width: 126px; height: 78px; margin-right: 12px; background-color: #dee5e8; }
+.price-now, .price-rule { color: var(--quiet); }
+#price-list .price-column { width: 116px; -unity-text-align: middle-center; }
+#price-list .price-impact { width: 390px; margin-left: 28px; white-space: normal; }
+#price-list .price-warning { color: #8c4327; }
+.price-row Button {
+    width: 108px;
+    margin: 0 4px;
+    padding: 0;
+    border-width: 2px;
+    border-color: transparent;
+    font-size: 20px;
+}
+.price-row Button.selected { background-color: var(--blue); color: white; }
+.price-row Button.selected:hover { background-color: #084b8c; }
+.price-row Button:focus { border-color: #06294b; }
+.price-row .tick { position: absolute; left: 8px; top: 11px; opacity: 0; }
+.price-row .selected .tick { opacity: 1; }
+.price-rule { height: 62px; white-space: normal; }
+.price-actions { height: 72px; }
+.price-actions Button { width: 164px; margin-left: 12px; }
 .shift-sheet { width: 492px; height: 410px; padding: 14px 0 20px; }
 .shift-caption { height: 36px; }
 .shift-line, .tier-caption, .shift-count { height: 63px; border-bottom-color: var(--line); border-bottom-width: 1px; }
