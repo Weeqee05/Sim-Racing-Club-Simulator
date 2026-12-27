@@ -12,6 +12,29 @@ namespace Club
         public int appearance=-1; // v1 saves without an identity use the original arrival order.
         public VisitStage stage;
         public float remaining;
+        public int charged; // Zero in legacy XML: the original fixed rate for this rig.
+        public int standardAlternative=ClubState.Fee;
+    }
+
+    // Only count deviations from the original fixed rates. A legacy ledger with
+    // no such counters therefore has the correct revenue, even across shifts.
+    [Serializable]
+    public struct PriceBands
+    {
+        public int discounted, raised;
+        internal void Record(int rate,int normal)
+        {
+            if(rate<normal) discounted++;
+            if(rate>normal) raised++;
+        }
+
+        internal bool Fits(int count) => discounted>=0 && raised>=0 && (long)discounted+raised<=count;
+        internal PriceBands Except(PriceBands other) => new PriceBands
+        {
+            discounted=discounted-other.discounted, raised=raised-other.raised
+        };
+        internal long StandardDelta => raised*20L-discounted*10L;
+        internal long PremiumDelta => (raised-(long)discounted)*25;
     }
 
     // A preference can be flexible. A spending cap and a hardware requirement cannot.
@@ -26,7 +49,9 @@ namespace Club
             this.needsDirect=needsDirect;
         }
 
-        public bool Accepts(int fee) => fee<=budget && (!needsDirect || fee==ClubState.DirectFee);
+        public bool PrefersDirect => preference==ClubState.DirectFee;
+        public bool Accepts(int fee,bool direct) => fee<=budget && (!needsDirect || direct);
+        public bool Accepts(int fee) => Accepts(fee,ClubState.IsPremiumPrice(fee));
     }
 
     public sealed partial class ClubState
@@ -34,6 +59,22 @@ namespace Club
         public const int Fee = 100, DirectFee = 175;
         public const float SessionLength = 30f;
         public int paidVisits, premiumVisits;
+        public int standardTariff=Fee, premiumTariff=DirectFee;
+        public int StandardPrice => standardTariff;
+        public int PremiumPrice => premiumTariff;
+        public PriceBands standardSales, premiumSales, startStandardSales, startPremiumSales;
+        // What the S1 would have cost when each D1 guest paid.
+        public PriceBands directAlternatives;
+        static bool IsStandardPrice(int price) => price==90 || price==Fee || price==120;
+        internal static bool IsPremiumPrice(int price) => price==150 || price==DirectFee || price==200;
+
+        public bool SetPrices(int standard,int premium)
+        {
+            if(!IsStandardPrice(standard) || !IsPremiumPrice(premium)) return false;
+            standardTariff=standard;
+            premiumTariff=premium;
+            return true;
+        }
 
         // Existing v1 clubs are open on day one. Snapshots keep the all-time ledger
         // intact, including refunds against equipment bought on a previous day.
@@ -42,11 +83,23 @@ namespace Club
         public bool closed;
         public int Day => completedDays+1;
         // Regulars arrive sooner when another rig is free. Only past shifts count.
-        public float AdmissionDelaySeconds => 7f - Math.Min(3, startPaid / 3);
+        int DiscountedTiers(int standard,int premium)
+        {
+            int count=0;
+            if(standard<Fee && stations.Exists(s=>s.equipment!=Equipment.DirectDrive)) count++;
+            if(premium<DirectFee && stations.Exists(s=>s.equipment==Equipment.DirectDrive)) count++;
+            return count;
+        }
+        public int PreviewDelay(int standard,int premium) =>
+            Math.Max(2,7-Math.Min(3,startPaid/3)-DiscountedTiers(standard,premium));
+        public float AdmissionDelaySeconds => PreviewDelay(StandardPrice,PremiumPrice);
+        internal int DepartureDelaySeconds => Math.Max(2,3-DiscountedTiers(StandardPrice,PremiumPrice));
         public int TodaySessions => paidVisits-startPaid;
         public int TodayDirect => premiumVisits-startPremium;
         public long TodayLost => Walkouts-startLost;
-        public long TodayRevenue => (long)(TodaySessions-TodayDirect)*Fee+(long)TodayDirect*DirectFee;
+        public long TodayStandardRevenue => (long)(TodaySessions-TodayDirect)*Fee+standardSales.Except(startStandardSales).StandardDelta;
+        public long TodayPremiumRevenue => (long)TodayDirect*DirectFee+premiumSales.Except(startPremiumSales).PremiumDelta;
+        public long TodayRevenue => TodayStandardRevenue+TodayPremiumRevenue;
         public int TodayCost => EquipmentPaid-startEquipment;
         public long TodayNet => TodayRevenue-TodayCost;
         public bool StartNextDay()
@@ -54,6 +107,8 @@ namespace Club
             if(!closed || visits.Count!=0 || completedDays>=int.MaxValue-1) return false;
             startPaid=paidVisits;
             startPremium=premiumVisits;
+            startStandardSales=standardSales;
+            startPremiumSales=premiumSales;
             startEquipment=EquipmentPaid;
             startLost=Walkouts;
             completedDays++;
@@ -73,9 +128,11 @@ namespace Club
             if(completedDays<0 || completedDays==int.MaxValue || startPaid<0 || startPaid>paidVisits ||
                 startPremium<0 || startPremium>startPaid || startPremium>premiumVisits ||
                 TodayDirect>TodaySessions || TodaySessions<visits.Count || startLost<0 ||
-                startLost>Walkouts || startLost>startPaid || startEquipment<0) return false;
+                startLost>Walkouts || startLost>2L*startPaid || startEquipment<0) return false;
             if(completedDays==0 && (startPaid!=0 || startEquipment!=0)) return false;
-            long opening=Budget+(long)(startPaid-startPremium)*Fee+(long)startPremium*DirectFee-startEquipment;
+            if(!startStandardSales.Fits(startPaid-startPremium) || !startPremiumSales.Fits(startPremium)) return false;
+            long opening=Budget+(long)(startPaid-startPremium)*Fee+startStandardSales.StandardDelta
+                +(long)startPremium*DirectFee+startPremiumSales.PremiumDelta-startEquipment;
             return opening>=0 && opening<=int.MaxValue;
         }
         // Missing counters in v1 saves default to zero. A walkout advances demand
@@ -84,12 +141,15 @@ namespace Club
         public long Walkouts => (long)overBudget+missingDirect;
         public GuestRequest NextGuest => ((paidVisits+Walkouts)%6) switch
         {
-            2 => new GuestRequest(DirectFee,DirectFee),
+            0 => new GuestRequest(Fee,200),
+            2 => new GuestRequest(DirectFee,200),
             3 => new GuestRequest(Fee,Fee),
-            5 => new GuestRequest(DirectFee,DirectFee,true),
+            5 => new GuestRequest(DirectFee,200,true),
             _ => new GuestRequest(Fee,DirectFee)
         };
-        public int Rate(int index) => stations[index].equipment == Equipment.DirectDrive ? DirectFee : Fee;
+        public bool IsDirect(int index) => stations[index].equipment==Equipment.DirectDrive;
+        public int Rate(int index) => IsDirect(index) ? PremiumPrice : StandardPrice;
+        public int ChargedRate(Visit visit) => visit.charged!=0 ? visit.charged : (IsDirect(visit.station) ? DirectFee : Fee);
         public List<Visit> visits = new List<Visit>();
 
         public bool IsBusy(int index) => visits.Exists(v => v.station == index);
@@ -119,9 +179,16 @@ namespace Club
             if (closed || !Available(index)) return false;
             int fee = Rate(index);
             if (money > int.MaxValue - fee) return false;
-            visits.Add(new Visit {station = index, appearance=NextAppearance, remaining = SessionLength});
+            visits.Add(new Visit {station=index, appearance=NextAppearance, remaining=SessionLength,
+                charged=fee, standardAlternative=StandardPrice});
             paidVisits++;
-            if (fee == DirectFee) premiumVisits++;
+            if(IsDirect(index))
+            {
+                premiumVisits++;
+                premiumSales.Record(fee,DirectFee);
+                directAlternatives.Record(StandardPrice,Fee);
+            }
+            else standardSales.Record(fee,Fee);
             money += fee;
             return true;
         }
@@ -154,9 +221,15 @@ namespace Club
 
         bool ValidVisits()
         {
-            if (overBudget<0 || missingDirect<0 || Walkouts>paidVisits ||
+            // Guests 0 and 2 can afford any rig. The other four can all walk
+            // out in a mixed club if the affordable/required rig is busy.
+            if (overBudget<0 || missingDirect<0 || Walkouts>2L*paidVisits ||
                 visits == null || paidVisits < visits.Count || visits.Count > stations.Count || !ValidDay() ||
                 (stations.Count == 0 && paidVisits != 0)) return false;
+            if(!IsStandardPrice(StandardPrice) || !IsPremiumPrice(PremiumPrice) ||
+                !standardSales.Fits(paidVisits-premiumVisits) || !premiumSales.Fits(premiumVisits) ||
+                !directAlternatives.Fits(premiumVisits)) return false;
+            PriceBands activeStandard=default, activeDirect=default, activeAlternatives=default;
             int activePremium = 0;
             var occupied = new HashSet<int>();
             foreach (var v in visits)
@@ -164,9 +237,26 @@ namespace Club
                 if (v == null || v.appearance < -1 || v.appearance > 2 || v.station < 0 || v.station >= stations.Count ||
                     !occupied.Add(v.station) || !(v.remaining > 0 && v.remaining <= SessionLength) ||
                     !Enum.IsDefined(typeof(VisitStage), v.stage)) return false;
-                if (stations[v.station].equipment == Equipment.DirectDrive) activePremium++;
+                int fare=ChargedRate(v);
+                if(IsDirect(v.station))
+                {
+                    if(!IsPremiumPrice(fare) || !IsStandardPrice(v.standardAlternative)) return false;
+                    activePremium++;
+                    activeDirect.Record(fare,DirectFee);
+                    activeAlternatives.Record(v.standardAlternative,Fee);
+                }
+                else
+                {
+                    if(!IsStandardPrice(fare)) return false;
+                    activeStandard.Record(fare,Fee);
+                }
             }
-            return activePremium <= premiumVisits && visits.Count - activePremium <= paidVisits - premiumVisits;
+            // After removing active receipts, the remaining counts must still
+            // describe a possible set of completed sessions for the shift.
+            int activeBasic=visits.Count-activePremium;
+            return standardSales.Except(startStandardSales).Except(activeStandard).Fits(TodaySessions-TodayDirect-activeBasic)
+                && premiumSales.Except(startPremiumSales).Except(activeDirect).Fits(TodayDirect-activePremium)
+                && directAlternatives.Except(activeAlternatives).Fits(premiumVisits-activePremium);
         }
     }
 }

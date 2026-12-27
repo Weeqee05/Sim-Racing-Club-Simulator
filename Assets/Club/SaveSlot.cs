@@ -24,6 +24,9 @@ namespace Club
             {
                 var state = (ClubState)Format.Deserialize(reader);
                 if (state == null || !state.Valid()) throw new InvalidDataException();
+                // Freeze legacy receipts while a pending upgrade still uses S1.
+                foreach(var visit in state.visits)
+                    if(visit.charged==0) visit.charged=state.ChargedRate(visit);
                 return state;
             }
         }

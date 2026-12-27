@@ -147,7 +147,7 @@ namespace Club
             {
                 // The elapsed interval belonged to the old session, not the next arrival.
                 departure.Clear();
-                delay = 3;
+                delay = state.DepartureDelaySeconds;
                 return;
             }
 
@@ -171,9 +171,9 @@ namespace Club
             for (int pass=0;pass<2;pass++)
             for (int i=0; i<state.stations.Count; i++)
             {
-                int rate=state.Rate(i);
-                if ((rate==request.preference) != (pass==0) || !state.Available(i) || !Route(i,out var route)) continue;
-                if (!request.Accepts(rate)) { mismatch=true; continue; }
+                bool direct=state.IsDirect(i);
+                if ((direct==request.PrefersDirect) != (pass==0) || !state.Available(i) || !Route(i,out var route)) continue;
+                if (!request.Accepts(state.Rate(i),direct)) { mismatch=true; continue; }
                 if (!state.TryCheckIn(i)) continue;
                 customers.Add(i,arriving);
                 routes.Add(i,route);
