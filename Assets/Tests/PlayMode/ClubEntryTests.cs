@@ -1142,6 +1142,7 @@ namespace Club.Tests
                 Assert.AreEqual("$1075",root.Q<Label>("total").text);
                 Assert.AreEqual("−$5800",root.Q<Label>("outlay").text);
                 Assert.AreEqual("$275",root.Q<Label>("available").text);
+                Assert.AreEqual("$4725",root.Q<Label>("coverage").text);
                 yield return Capture("Report");
                 Press(root,"back");
                 Press(root,"back");
@@ -1440,6 +1441,9 @@ namespace Club.Tests
                 Assert.IsTrue(root.Q<Button>("upgrade").enabledInHierarchy);
                 yield return Capture("Choice");
                 Press(root,"upgrade");
+                StringAssert.Contains("24",root.Q<Label>("break-even").text);
+                StringAssert.Contains("$75",root.Q<Label>("break-even").text);
+                yield return Capture("UpgradeBill");
                 Press(root,"pay");
                 Assert.IsNull(root.Q<Button>("upgrade"));
                 Assert.IsFalse(root.Q<Button>("order").enabledInHierarchy);
@@ -1587,6 +1591,7 @@ namespace Club.Tests
             yield return null;
             Assert.AreSame(root.Q<Button>("edit"),root.focusController.focusedElement);
             Assert.AreEqual(ClubState.Budget,game.Current.money);
+            StringAssert.Contains("20",root.Q<Label>("break-even").text);
             yield return Capture("Basket");
             Press(root,"edit");
             Assert.AreEqual(Delivery.None,game.Current.delivery);

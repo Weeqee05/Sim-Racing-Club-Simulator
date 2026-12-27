@@ -238,7 +238,8 @@ namespace Club
                 buy();
             }
             ConfirmCheckout=Pay;
-            ui.Basket(model,title,detail,price,state.money,shot,Pay,Escape);
+            bool fullOrder=returnPage==Page.Floor || (returnPage==Page.Shop && !state.Modular);
+            ui.Basket(model,title,detail,price,state.money,shot,Pay,Escape,fullOrder);
         }
 
         void DayReport(string funds)
@@ -271,13 +272,19 @@ namespace Club
             ui.LedgerRow("opening",T("Стартовый капитал","Starting funds"),"","$"+ClubState.Budget);
             ui.LedgerRow("s1-takings","S1    /    "+T("Сеансы","Sessions"),
                 (state.paidVisits-state.premiumVisits)+" × $"+ClubState.Fee,"$"+state.StandardRevenue);
-            ui.LedgerRow("d1-takings","D1    /    "+T("Сеансы","Sessions"),
-                state.premiumVisits+" × $"+ClubState.DirectFee,"$"+state.PremiumRevenue);
+            string directDetail=state.premiumVisits+" × $"+ClubState.DirectFee;
+            if(state.premiumVisits>0)
+                directDetail+=T("    На $","    $")+state.DirectUplift+T(" больше тарифа S1"," above the S1 rate");
+            ui.LedgerRow("d1-takings","D1    /    "+T("Сеансы","Sessions"),directDetail,"$"+state.PremiumRevenue);
             ui.LedgerRow("total",T("Выручка","Session revenue"),T("Всего сеансов   ","Total sessions   ")+
                 state.paidVisits,"$"+state.Revenue,true);
             ui.LedgerRow("outlay",T("Оборудование","Equipment"),
                 T("С учётом заказов и возвратов","Includes orders and refunds"),
                 (state.EquipmentPaid>0?"−$":"$")+state.EquipmentPaid);
+            long margin=state.EquipmentMargin;
+            ui.LedgerRow("coverage",margin<0?T("До окупаемости","Left to break even"):T("Сверх затрат","Above break-even"),
+                T("Выручка за вычетом оборудования","Session revenue less equipment costs"),
+                (margin>0?"+$":"$")+Math.Abs(margin),margin>=0);
             ui.LedgerRow("available",T("На счёте","Available funds"),"",funds,true);
             ui.LedgerRow("walkouts",T("Ушли без сеанса","Guests lost"),
                 T("Не хватило денег  ","Over budget  ")+state.overBudget+T("    /    Нужен D1  ","    /    D1 required  ")+

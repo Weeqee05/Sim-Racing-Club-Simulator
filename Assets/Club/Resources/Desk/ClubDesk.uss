@@ -158,7 +158,8 @@
 #bill Button { width: 220px; height: 48px; }
 #bill #edit { padding-left: 50px; width: 158px; }
 #bill .shortcut { top: 12px; }
-.entry { height: 56px; border-bottom-width: 1px; border-bottom-color: var(--line); padding: 0 8px; }
+#bill .estimate { margin-top: 12px; height: 38px; border-top-width: 1px; border-top-color: var(--line); }
+.entry { height: 50px; border-bottom-width: 1px; border-bottom-color: var(--line); padding: 0 8px; }
 .entry .muted { color: var(--quiet); }
 #site { width: 538px; height: 409px; color: var(--quiet); }
 #layout { width: 432px; height: 336px; margin: 7px 0; background-color: #e6eef5; }

@@ -5,6 +5,28 @@ namespace Club.Tests
     {
         static void Check(bool ok) { if (!ok) throw new System.Exception("Session invariant"); }
         [NUnit.Framework.Test]
+        public void PaidSessionsCoverHardwareOnceAndPendingUpgradesRespectTheOldFare()
+        {
+            var state=ClubState.NewGame();
+            Check(ClubState.PaybackSessions(false)==20 && ClubState.PaybackSessions(true)==24);
+            Check(state.EquipmentMargin==0 && state.Order() && state.EquipmentMargin==-2000);
+            Check(state.AdvanceDelivery(4) && state.Unpack() && state.Place(new Station(3,2,0)));
+            for(int i=1;i<=20;i++)
+            {
+                if(state.stations[0].NeedsCleaning) Check(state.Clean(0));
+                Check(state.TryCheckIn(0) && state.Seat(0));
+                Check(state.EquipmentMargin==i*100-2000 && state.DirectUplift==0);
+                if(i==20) Check(state.Upgrade(0) && state.EquipmentMargin==-1800 && state.Rate(0)==100);
+                state.Advance(31);
+            }
+            Check(state.Rate(0)==175 && state.TryCheckIn(0) && state.Seat(0));
+            Check(state.DirectUplift==75 && state.EquipmentMargin==-1625);
+            state.Advance(31);
+            Check(state.EndAdmissions() && state.StartNextDay());
+            Check(state.TodayRevenue==0 && state.EquipmentMargin==-1625 && state.DirectUplift==75);
+        }
+
+        [NUnit.Framework.Test]
         public void RequestWaitsForCompleteUnlockedToken()
         {
             string path = Path.GetTempFileName();

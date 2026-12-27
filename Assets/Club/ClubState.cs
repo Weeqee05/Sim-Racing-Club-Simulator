@@ -211,6 +211,15 @@ namespace Club
         public long StandardRevenue => (long)(paidVisits-premiumVisits)*Fee;
         public long PremiumRevenue => (long)premiumVisits*DirectFee;
         public long Revenue => StandardRevenue + PremiumRevenue;
+        // No new save data. Pending purchases count once and refunds leave the total.
+        public long EquipmentMargin => Revenue-EquipmentPaid;
+        public long DirectUplift => (long)premiumVisits*(DirectFee-Fee);
+        public static int PaybackSessions(bool upgrade)
+        {
+            int price=upgrade?UpgradePrice:Price;
+            int receipt=upgrade?DirectFee-Fee:Fee;
+            return (price+receipt-1)/receipt;
+        }
         public int EquipmentPaid
         {
             get

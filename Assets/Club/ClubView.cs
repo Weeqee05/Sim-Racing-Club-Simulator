@@ -343,7 +343,7 @@ namespace Club
             }
         }
 
-        public void Basket(string model,string title,string detail,int price,int balance,int shot,Action accept,Action cancel)
+        public void Basket(string model,string title,string detail,int price,int balance,int shot,Action accept,Action cancel,bool fullOrder)
         {
             var desk=Display(T("Оформление заказа","Checkout"),"$"+balance,"cart");
             var bill=Box(desk,"","bill");
@@ -369,6 +369,19 @@ namespace Club
             total.style.marginTop=16;
             Write(total,T("К оплате","Order total"),22,"",bold);
             Write(total,"$"+price,26,"rate",bold);
+            if(fullOrder)
+            {
+                bool direct=model=="D1";
+                int rate=direct?ClubState.DirectFee-ClubState.Fee:ClubState.Fee;
+                string comparison=direct?
+                    T("за счёт доплаты $","at an extra $")+rate+T(" к тарифу S1"," over S1"):
+                    T("по $","at $")+rate;
+                var estimate=Box(bill,"row between estimate");
+                Write(estimate,T("Окупаемость","Break-even"),18,"",bold);
+                Write(estimate,ClubState.PaybackSessions(direct)+T(" сеансов "," sessions ")+comparison,18,"",bold).name="break-even";
+                if(direct)
+                    Write(bill,T("Гости с бюджетом $100 не смогут выбрать D1.","Guests with a $100 budget cannot use D1."),16,"sub");
+            }
             Spacer(bill);
             var actions=Box(bill,"row between");
             Shortcut(AddButton(actions,"edit",T("Назад","Back"),cancel,true));
@@ -518,7 +531,7 @@ namespace Club
         {
             var row=Box(workspace,"row entry");
             Write(row,title,18,"",bold).style.width=270;
-            Write(row,detail,16,"muted");
+            Write(row,detail,17,"muted");
             Spacer(row);
             Write(row,amount,20,highlight?"positive":"",bold).name=id;
         }
