@@ -99,9 +99,134 @@ namespace Club
                 Detail(t,"Logo",i*.044f,1.236f,-.864f,.027f,.074f,.013f,i==1 ? Trim : Stitch,.004f,-11,-22);
         }
 
+        // Road-car recliner for the starter kit. The independent head pad and the
+        // paired locking hinges distinguish it from the fixed-shell racing seat.
+        void Recliner(Transform t)
+        {
+            Loft(t,"Seat pan",Leather,.47f,S(.262f,.41f,.475f,-.443f),
+                S(.297f,.485f,.534f,-.444f),S(.361f,.512f,.551f,-.433f),
+                S(.411f,.491f,.528f,-.429f),S(.421f,.412f,.488f,-.419f));
+            Loft(t,"Woven centre",SeatWeave,.54f,S(.374f,.372f,.471f,-.41f),
+                S(.41f,.393f,.528f,-.414f),S(.443f,.355f,.474f,-.408f),S(.448f,.302f,.419f,-.401f));
+            Loft(t,"Reclining shell",Leather,.52f,S(.329f,.399f,.154f,-.619f),
+                S(.431f,.497f,.182f,-.617f,.051f),S(.58f,.508f,.155f,-.649f,.054f),
+                S(.722f,.462f,.149f,-.676f,.046f),S(.878f,.491f,.151f,-.709f,.039f),
+                S(.952f,.488f,.147f,-.727f,.032f),S(1.022f,.436f,.135f,-.741f),
+                S(1.044f,.334f,.108f,-.747f),S(1.05f,.201f,.082f,-.75f));
+            Loft(t,"Recliner lumbar",SeatWeave,.64f,S(.412f,.315f,.09f,-.541f),
+                S(.517f,.354f,.132f,-.557f),S(.588f,.349f,.117f,-.568f),
+                S(.715f,.333f,.086f,-.603f),S(.884f,.342f,.104f,-.637f),
+                S(.947f,.318f,.102f,-.65f),S(.973f,.237f,.074f,-.664f));
+            Loft(t,"Neck pad",Leather,.55f,S(1.097f,.219f,.102f,-.754f),
+                S(1.119f,.28f,.154f,-.756f),S(1.179f,.293f,.167f,-.761f),
+                S(1.263f,.265f,.141f,-.77f),S(1.289f,.214f,.123f,-.774f),
+                S(1.298f,.149f,.084f,-.774f));
+            for(int side=-1;side<=1;side+=2)
+            {
+                float x=.071f*side;
+                Round(t,"Headrest guide",x,1.078f,-.747f,.014f,.09f,Alloy,0);
+                Round(t,"Guide collar",x,1.05f,-.747f,.035f,.019f,Rubber,0);
+                var hip=Loft(t,"Hip roll",Suede,.78f,S(.344f,.093f,.427f,-.418f),
+                    S(.405f,.114f,.474f,-.406f),S(.455f,.109f,.433f,-.429f),
+                    S(.501f,.082f,.29f,-.49f),S(.515f,.057f,.151f,-.531f));
+                hip.localPosition=Vector3.right*(.199f*side);
+                var wing=Loft(t,"Recliner side",Suede,.71f,S(.418f,.079f,.146f,-.521f),
+                    S(.51f,.116f,.166f,-.51f),S(.652f,.112f,.166f,-.543f),
+                    S(.79f,.098f,.155f,-.583f),S(.907f,.107f,.151f,-.615f),
+                    S(.963f,.081f,.093f,-.651f),S(1.005f,.04f,.064f,-.699f));
+                wing.localPosition=Vector3.right*(.185f*side);
+                Cord(t,"Recliner piping "+side,SeatWeave,.0035f,new(.22f*side,.5f,-.442f),
+                    new(.22f*side,.65f,-.475f),new(.212f*side,.792f,-.515f),
+                    new(.208f*side,.903f,-.545f),new(.197f*side,.968f,-.614f),
+                    new(.182f*side,1.018f,-.693f));
+                Cord(t,"Headrest seam "+side,Suede,.003f,new(.117f*side,1.11f,-.716f),
+                    new(.133f*side,1.165f,-.696f),new(.125f*side,1.242f,-.72f),
+                    new(.099f*side,1.282f,-.719f),new(.071f*side,1.297f,-.772f));
+                Detail(t,"Hinge stay",.242f*side,.462f,-.619f,.026f,.225f,.08f,Frame,.012f,-9);
+                Round(t,"Hinge",.257f*side,.384f,-.608f,.118f,.043f,Rubber,0,90);
+                Round(t,"Recline adjuster",.284f*side,.384f,-.608f,.088f,.026f,Frame,0,90);
+                Round(t,"Centre cap",.299f*side,.384f,-.608f,.054f,.008f,Shell,0,90);
+                for(int j=0;j<10;j++)
+                {
+                    float a=Mathf.PI*j/5;
+                    Round(t,"Dial ridge",.285f*side,.384f+.044f*Mathf.Sin(a),-.608f+.044f*Mathf.Cos(a),
+                        .009f,.022f,Frame,0,90);
+                }
+            }
+            for(int j=0;j<4;j++)
+            {
+                float y=.619f+j*.078f;
+                Detail(t,"Seat tuck",0,y,-.518f-j*.02f,.313f,.005f,.006f,Suede,.002f,-14);
+                Detail(t,"Seat tuck",0,.448f,-.472f+j*.073f,.322f,.004f,.005f,Suede,.002f);
+            }
+        }
+
+        void GTWheel(Transform w)
+        {
+            // Closed thumb loops and a continuous faceplate, joining the two hand centres
+            // used by the seated driver's IK. The grip and paddles turn with the shaft.
+            Loft(w,"Butterfly chassis",Shell,.42f,S(-.091f,.109f,.025f,0),
+                S(-.075f,.158f,.042f,0),S(-.026f,.222f,.044f,0),S(.052f,.243f,.043f,0),
+                S(.076f,.227f,.038f,0),S(.083f,.144f,.036f,0));
+            Loft(w,"GT front plate",Frame,.39f,S(-.084f,.11f,.006f,-.024f),
+                S(-.069f,.151f,.007f,-.024f),S(-.02f,.212f,.007f,-.024f),
+                S(.05f,.232f,.007f,-.024f),S(.072f,.219f,.007f,-.024f),
+                S(.078f,.14f,.007f,-.024f));
+            Detail(w,"Instrument recess",0,.032f,-.03f,.113f,.07f,.01f,Rubber,.005f);
+            Detail(w,"LCD",0,.032f,-.036f,.102f,.056f,.005f,Dark,.002f);
+            for(int j=-7;j<=7;j++)
+                Detail(w,"Shift light",j*.009f,.073f,-.029f,.0065f,.005f,.005f,
+                    j<0?Ice:j<4?Trim:Rubber,.001f);
+            for(int s=-1;s<=1;s+=2)
+            {
+                var grip=Loft(w,"Palm swell",Suede,.88f,S(-.104f,.025f,.024f,0),
+                    S(-.094f,.042f,.037f,0),S(-.071f,.045f,.042f,0),S(-.032f,.039f,.043f,.003f),
+                    S(.008f,.043f,.049f,0),S(.039f,.049f,.055f,-.003f),
+                    S(.07f,.045f,.047f,0),S(.081f,.027f,.034f,0));
+                grip.localPosition=Vector3.right*(s*.161f);
+                Cord(w,"Upper grip "+s,Suede,.021f,new(.161f*s,.052f,0),
+                    new(.15f*s,.069f,0),new(.13f*s,.075f,0),new(.093f*s,.072f,0));
+                Cord(w,"Lower grip "+s,Suede,.017f,new(.161f*s,-.075f,0),
+                    new(.153f*s,-.093f,0),new(.133f*s,-.099f,0),new(.063f*s,-.071f,0));
+                Detail(w,"Paddle pivot",s*.077f,.012f,.027f,.069f,.032f,.038f,Rubber,.005f);
+                Detail(w,"Shift paddle",s*.112f,.017f,.045f,.04f,.105f,.009f,Alloy,.004f,0,-s*11);
+                Detail(w,"Clutch paddle",s*.089f,-.046f,.043f,.076f,.023f,.008f,Frame,.004f,0,s*12);
+                for(int j=0;j<3;j++)
+                {
+                    float bx=(.071f+.018f*j)*s,by=.041f+.01f*(j%2);
+                    Round(w,"Button well",bx,by,-.029f,.019f,.008f,Rubber);
+                    Round(w,"Tactile switch",bx,by,-.035f,.014f,.01f,j==0?Trim:j==1?Stitch:Ice);
+                }
+                Round(w,"Hat switch",s*.083f,.005f,-.036f,.022f,.021f,Rubber);
+                Detail(w,"Thumb scroll",s*.107f,.009f,-.031f,.016f,.038f,.015f,Trim,.006f);
+                for(int j=-2;j<=2;j++)
+                    Detail(w,"Scroll ridge",s*.107f,.009f+.005f*j,-.039f,.013f,.002f,.002f,Rubber);
+                Round(w,"Lock screw",s*.066f,-.052f,-.027f,.008f,.005f,Alloy);
+                for(int j=1;j<=4;j++)
+                    Detail(w,"LCD trace",s*.034f,.06f-j*.009f,-.039f,.028f-.004f*j,.003f,.001f,j==1?Ice:Alloy);
+            }
+            for(int i=-1;i<=1;i++)
+            {
+                float x=i*.045f,y=i==0?-.05f:-.03f;
+                Round(w,"Dial bezel",x,y,-.03f,.037f,.008f,i==0?Trim:Alloy);
+                Round(w,"Encoder",x,y,-.041f,.029f,.017f,Rubber);
+                for(int k=-4;k<=4;k++)
+                {
+                    float a=k*32*Mathf.Deg2Rad;
+                    Detail(w,"Dial mark",x+.022f*Mathf.Sin(a),y+.022f*Mathf.Cos(a),-.028f,
+                        .002f,.004f,.002f,Stitch,0,0,-32*k);
+                }
+                Detail(w,"Switch",x,y,-.052f,.011f,.027f,.009f,Frame,.003f,0,-i*32);
+                Detail(w,"Index",x+i*.005f,y+.008f,-.057f,.004f,.007f,.003f,Stitch,.001f,0,-i*32);
+            }
+            Batch(w,"GT wheel");
+        }
+
         void Wheel(Transform rig)
         {
-            var w=Group(rig,"Steering",new Vector3(0,.912f,-.061f));
+            var boss=Group(rig,"Steering",new Vector3(0,.912f,-.061f));
+            GTWheel(Group(boss,"GT rim",Vector3.zero));
+            var w=Group(boss,"Round rim",Vector3.zero);
             Ring(w,0,0,0,.161f,Suede);
             Detail(w,"Index",0,.161f,0,.023f,.041f,.042f,Trim,.01f);
             Round(w,"Hub",0,0,-.008f,.126f,.036f,Shell);
@@ -124,6 +249,19 @@ namespace Club
                         j==1 ? Alloy : i==1 ? Accent : Ice);
                 Round(w,"Encoder",i*.095f,-.013f,-.022f,.028f,.018f,Frame);
                 Detail(w,"Pointer",i*.095f,-.007f,-.033f,.004f,.011f,.004f,Stitch);
+            }
+            // The two thumb cuts terminate in the rim, with hand stitching along the inside arc.
+            for(int side=-1;side<=1;side+=2)
+            {
+                var welt=new Vector3[25];
+                for(int i=0;i<welt.Length;i++)
+                {
+                    float angle=.28f+i*.106f;
+                    welt[i]=new Vector3(side*.149f*Mathf.Sin(angle),.149f*Mathf.Cos(angle),-.0145f);
+                }
+                Cord(w,"Inside seam "+side,Leather,.0019f,welt);
+                Round(w,"Thumb bolt",side*.071f,-.011f,-.015f,.009f,.004f,Alloy);
+                Round(w,"Thumb socket",side*.071f,-.011f,-.0173f,.005f,.001f,Rubber);
             }
             Batch(w,"Wheel");
         }

@@ -252,7 +252,17 @@ namespace Club
                 Detail(standard,"Post cap",x,.877f,.222f,.056f,.016f,.063f,Rubber,.004f,-9);
                 Detail(standard,"End plate",x,.136f,-.911f,.06f,.079f,.015f,Rubber,.005f);
                 foreach (float z in new[]{-.78f,.78f})
+                {
                     Round(t,"Foot",x,.04f,z,.095f,.04f,Rubber,0);
+                    Round(standard,"Leveller",x,.068f,z,.038f,.02f,Alloy,0);
+                    Detail(standard,"Lock plate",x,.08f,z,.076f,.01f,.078f,Frame,.004f);
+                }
+                Detail(standard,"Backing plate",x+side*.031f,.191f,.32f,.013f,.183f,.128f,Frame,.004f);
+                foreach(float z in new[]{-.78f,-.26f})
+                {
+                    Detail(t,"Slider mount",side*.194f,.185f,z,.074f,.035f,.078f,Frame,.006f);
+                    Detail(t,"Runner",side*.194f,.266f,z+.045f,.059f,.023f,.22f,Rubber,.003f);
+                }
                 Detail(t,"Side bracket",x+side*.044f,.23f,.32f,.02f,.25f,.15f,Alloy,.008f);
                 Detail(t,"Seat slider",side*.194f,.225f,-.47f,.05f,.072f,.58f,Alloy,.01f);
                 Detail(premium,"Rail cap",x,.115f,-.913f,.081f,.122f,.022f,Rubber,.006f);
@@ -262,7 +272,12 @@ namespace Club
             }
             foreach (float z in new[]{-.78f,-.26f,.75f})
                 Detail(t,"Brace",0,.131f,z,.54f,.08f,.08f,Frame,.008f);
-            Bucket(t);
+            Cord(t,"Release bail",Frame,.008f,new(-.19f,.228f,-.257f),new(-.131f,.228f,-.183f),
+                new(-.125f,.228f,-.126f),new(-.099f,.228f,-.104f),new(.099f,.228f,-.104f),
+                new(.125f,.228f,-.126f),new(.131f,.228f,-.183f),new(.19f,.228f,-.257f));
+            Detail(t,"Seat release",0,.228f,-.104f,.167f,.025f,.029f,Rubber,.011f);
+            Recliner(standard);
+            Bucket(premium);
             Detail(t,"Pedal tray",0,.226f,.651f,.48f,.044f,.431f,Alloy,.014f,-12);
             Detail(t,"Heel pad",0,.223f,.532f,.441f,.009f,.165f,Rubber,.004f,-12);
             for(int side=-1;side<=1;side+=2)
@@ -288,15 +303,8 @@ namespace Club
 
         void FitControls(Transform t,Transform standard,Transform premium,bool complete)
         {
-            for (int i=-1;i<=1;i++)
-            {
-                Detail(t,"Pedal arm",i*.15f,.339f,.68f,.045f,.209f,.04f,Frame,.01f,-22);
-                Round(t,"Pivot",i*.15f,.271f,.671f,.042f,.081f,Frame,0,90);
-                Detail(t,"Load cell",i*.15f,.334f,.763f,.037f,.042f,.169f,Trim,.016f,21);
-                Detail(t,"Pedal plate",i*.15f,.429f,.681f,.102f,.15f,.032f,Alloy,.014f,-19);
-                for (int j=-1;j<=1;j++)
-                    Detail(t,"Tread",i*.15f,.423f+.033f*j,.661f-.011f*j,.075f,.012f,.009f,Rubber,0,-19);
-            }
+            PedalSet(standard,false);
+            PedalSet(premium,true);
             Motor(premium);
             StarterKit(standard,complete);
             Wheel(t);
@@ -311,9 +319,19 @@ namespace Club
             Detail(t,"Screen support",0,.709f,.895f,.072f,1.03f,.062f,Frame,.006f);
             Detail(t,"VESA arm",0,1.217f,.747f,.063f,.062f,.296f,Frame,.006f);
             Detail(t,"VESA head",0,1.217f,.608f,.105f,.092f,.037f,Dark,.007f);
+            Detail(t,"Tilt plate",0,1.217f,.587f,.138f,.136f,.018f,Frame,.006f);
+            Detail(t,"Display spacer",0,1.217f,.552f,.111f,.117f,.061f,Dark,.007f);
+            Round(t,"Tilt pin",0,1.217f,.618f,.043f,.131f,Frame,0,90);
+            Cord(t,"Power lead",Rubber,.0048f,new(-.118f,1.115f,.496f),new(-.118f,1.115f,.578f),
+                new(-.112f,1.086f,.62f),new(-.064f,1.014f,.793f),new(-.022f,.925f,.852f),
+                new(-.019f,.759f,.856f),new(-.021f,.278f,.858f),new(-.052f,.224f,.862f),
+                new(-.221f,.171f,.864f),new(-.294f,.162f,.83f));
             Round(t,"Pivot cover",0,1.217f,.895f,.079f,.093f,Dark,0,90);
             foreach(int side in new[]{-1,1})
             {
+                Round(t,"Tilt nut",side*.069f,1.217f,.618f,.025f,.009f,Alloy,0,90);
+                foreach(float y in new[]{1.167f,1.267f})
+                    Round(t,"VESA fastener",side*.05f,y,.598f,.015f,.007f,Alloy);
                 Round(t,"Pivot screw",side*.048f,1.217f,.895f,.032f,.006f,Alloy,0,90);
                 Round(t,"Anchor nut",side*.058f,.207f,.895f,.02f,.009f,Alloy,0);
             }

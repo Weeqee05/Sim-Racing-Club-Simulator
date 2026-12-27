@@ -1301,6 +1301,8 @@ namespace Club.Tests
                     Assert.AreEqual(1200,game.Current.money);
                 }
                 Assert.IsTrue(rig.Find(tier).gameObject.activeInHierarchy);
+                Assert.AreEqual(tier=="D1",rig.Find("Steering/GT rim").gameObject.activeInHierarchy);
+                Assert.AreEqual(tier=="S1",rig.Find("Steering/Round rim").gameObject.activeInHierarchy);
                 var renderers=rig.GetComponentsInChildren<MeshRenderer>();
                 int triangles=0;
                 foreach(var r in renderers)

@@ -239,6 +239,67 @@ namespace Club
         }
 
         // Separate finned housing, machined end plates and cable relief for the direct drive base.
+        void PedalSet(Transform t,bool direct)
+        {
+            // Deck rises twelve degrees. Centre brake and right throttle both meet
+            // the shoe targets at 423 mm height; the accelerator has a longer blade.
+            for(int i=-1;i<=1;i++)
+            {
+                float x=i*.15f;
+                float width=i==1?.061f:.086f;
+                float height=i==1?.166f:.119f;
+                float y=i==1?.419f:.427f;
+                const float rake=-17;
+                Detail(t,"Pedal rail",x,.274f,.739f,.093f,.015f,.201f,Frame,.004f,-12);
+                for(int s=-1;s<=1;s+=2)
+                {
+                    float edge=x+s*.036f;
+                    Detail(t,"Pivot cheek",edge,.304f,.733f,.009f,.065f,.084f,Shell,.004f,-12);
+                    Round(t,"Pivot end",edge+s*.008f,.315f,.724f,.024f,.01f,Alloy,0,90);
+                    Round(t,"Pivot socket",edge+s*.014f,.315f,.724f,.011f,.003f,Rubber,0,90);
+                    Round(t,"Bolt",edge,.264f,.655f,.013f,.008f,Alloy,-12);
+                }
+                Round(t,"Axle",x,.315f,.724f,.027f,.079f,Frame,0,90);
+                Detail(t,"Arm",x,.373f,.704f,.033f,.134f,.028f,direct?Alloy:Shell,.006f,rake);
+                Detail(t,"Blade",x,y,.674f,width,height,.012f,direct?Alloy:Rubber,.005f,rake);
+                if(direct)
+                {
+                    Detail(t,"Slave bracket",x,.337f,.819f,.064f,.092f,.019f,Frame,.006f,-12);
+                    Round(t,"Push rod",x,.372f,.76f,.011f,.144f,Alloy);
+                    for(int k=0;k<4;k++)
+                    {
+                        float z=.728f+k*.019f;
+                        Round(t,"Elastomer",x,.372f,z,.034f,.015f,i==0?Webbing:Rubber);
+                        Round(t,"Spacer",x,.372f,z+.009f,.038f,.003f,Frame);
+                    }
+                    Round(t,"Preload",x,.372f,.835f,.026f,.018f,Alloy);
+                    for(int s=-1;s<=1;s+=2)
+                        Round(t,"Adjuster",x+s*.026f,.372f,.707f,.016f,.021f,Frame,0,90);
+                }
+                else
+                    Detail(t,"Return housing",x,.321f,.776f,.066f,.065f,.097f,Leather,.011f,-12);
+
+                int rows=i==1?7:5;
+                for(int j=0;j<rows;j++)
+                {
+                    float offset=(j-(rows-1)*.5f)*.019f;
+                    float py=y+offset*.9563f-.0024f;
+                    float pz=.666f-offset*.2924f;
+                    if(direct)
+                    {
+                        for(int col=-1;col<=1;col++)
+                        {
+                            float px=x+col*width*.287f;
+                            bool screw=col==0 && (j==0 || j==rows-1);
+                            Round(t,"Recess",px,py,pz,screw?.013f:.010f,.005f,Shell,73);
+                            if(screw) Round(t,"Countersunk",px,py-.001f,pz-.002f,.008f,.004f,Frame,73);
+                        }
+                    }
+                    else Detail(t,"Anti slip",x,py,pz,width-.012f,.009f,.006f,Suede,.002f,rake);
+                }
+            }
+        }
+
         void Motor(Transform rig)
         {
             Detail(rig,"Drive core",0,.913f,.216f,.197f,.145f,.276f,Shell,.021f);

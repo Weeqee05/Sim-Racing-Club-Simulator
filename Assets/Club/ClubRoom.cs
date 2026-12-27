@@ -112,6 +112,10 @@ namespace Club
         {
             mount.Find("S1").gameObject.SetActive(!direct);
             mount.Find("D1").gameObject.SetActive(direct);
+            var steering=mount.Find("Steering");
+            if(!steering) return; // unfinished chassis
+            steering.Find("Round rim").gameObject.SetActive(!direct);
+            steering.Find("GT rim").gameObject.SetActive(direct);
         }
 
         internal void SyncEquipment(int index)
