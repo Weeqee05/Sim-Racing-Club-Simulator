@@ -43,12 +43,15 @@
     -unity-text-outline-width: 0.9px;
     -unity-text-outline-color: rgba(9,16,22,0.9);
 }
-#account { top: 16px; right: 24px; align-items: flex-end; }
+#account { top: 14px; right: 17px; align-items: flex-end; }
+#account, #objective { padding: 4px 10px 6px; background-color: rgba(6,12,17,.51); }
+#hud Label { -unity-text-outline-color: rgba(4,9,15,.97); -unity-text-outline-width: 1px; }
+#hud .key { -unity-text-outline-width: 0; }
 #balance { color: #acffbe; height: 30px; }
-#objective { left: 24px; top: 23px; }
+#objective { left: 17px; top: 17px; }
 #guest-request { color: #ffd397; margin-top: 3px; }
 #keys { bottom: 28px; height: 36px; padding-right: 10px; }
-#keys.context { bottom: auto; top: 59%; background-color: rgba(6,13,20,.78); border-radius: 3px; }
+#keys.context { bottom: auto; top: 62%; background-color: rgba(6,13,20,.78); border-radius: 3px; }
 .club .key {
     background-color: #f6f9fc;
     border-radius: 3px;
@@ -122,6 +125,19 @@
 .listing.second { padding: 12px 0 12px 28px; border-left-width: 1px; border-left-color: var(--line); }
 .listing .model { color: var(--blue); margin-right: 12px; }
 .listing .photo { width: 486px; height: 206px; background-color: #dee5e8; margin: 5px 0 4px; }
+.listing .thumbs { width: 94px; height: 206px; padding-left: 7px; background-color: white; }
+.listing .thumb {
+    width: 87px;
+    height: 64px;
+    padding: 0;
+    background-color: #dee5e8;
+    border-width: 2px;
+    border-color: transparent;
+    border-radius: 0;
+}
+.listing .thumb Image { width: 83px; height: 60px; }
+.listing .thumb:hover, .listing .thumb:focus { border-color: #5593c9; }
+.listing .thumb.selected { border-color: var(--blue); }
 .listing .spec { white-space: normal; color: var(--quiet); height: 48px; }
 .listing .price-line { height: 47px; }
 #computer .rate, #computer .positive { color: var(--green); }

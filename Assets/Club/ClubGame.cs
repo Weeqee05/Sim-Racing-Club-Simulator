@@ -207,7 +207,7 @@ namespace Club
         void DeskTabs()
         {
             ui.Action("seat",T("Кокпиты","Cockpits"),()=>Navigate(Page.Shop),!state.Modular);
-            ui.Action("parts",T("Комплектующие","Parts"),()=>Navigate(Page.Parts),
+            ui.Action("parts",T("Комплектующие","Parts"),()=>Navigate(state.Modular?Page.Shop:Page.Parts),
                 state.Modular || state.delivery==Delivery.None);
             ui.Action("floor",T("План зала","Floor plan"),()=>OpenPlan(selectedRig),state.stations.Count>0);
             ui.Action("day",T("Смена","Shift"),()=>Navigate(Page.Day));
@@ -287,8 +287,9 @@ namespace Club
                 if (station.equipment == Equipment.DirectDrive) direct++;
                 if (station.equipment == Equipment.Pending) pending++;
             }
-            string summary = T("Установлено мест  ","Installed rigs  ") + state.stations.Count +
-                "   ·   S1 × " + (state.stations.Count-direct) + "   ·   D1 × " + direct;
+            string summary = state.stations.Count==0 ?
+                T("Для первого места нужен комплект S1.","Start with an S1 kit.") :
+                T("В зале   ","Installed   ") + "S1 × " + (state.stations.Count-direct) + "     D1 × " + direct;
             if (pending>0) summary+=T("   ·   Оплачено улучшений  ","   ·   Upgrades pending  ") + pending;
             var options=ui.Catalogue(T("Оборудование","Equipment"),funds,summary,"seat");
             string Balance(int price) => state.money >= price ?
@@ -304,8 +305,8 @@ namespace Club
                 _=>Balance(ClubState.Price)
             };
             ui.Offer(options,"S1",T("Кокпит в сборе","Complete cockpit"),
-                T("Ременной привод, педали, кресло, ПК и монитор 31,5″. Заберите комплект на складе.",
-                  "Belt drive, pedals, seat, PC and 31.5″ screen. Pick up the kit in storage."),
+                T("Ременной привод, педали, кресло, ПК и монитор 31,5″. Самостоятельная установка.",
+                  "Belt drive, pedals, seat, PC and 31.5″ screen. Set up the kit yourself."),
                 "$"+ClubState.Fee+rate,shipment,
                 "order",ordered ? T("Заказ оплачен","Order paid") :
                     T("Купить S1","Buy S1"),Buy,state.CanOrder,ClubState.Price,0,Review,ordered);
@@ -319,7 +320,7 @@ namespace Club
             string timing=choose ? T("Выберите S1 на плане.","Choose an S1 on the plan.") : installed && state.IsBusy(index) ?
                 T("Замена после сеанса.","Fitted after this session.") : T("Замена на месте.","Fitted in place.");
             ui.Offer(options,"D1",T("Переход на прямой привод","Direct drive upgrade"),
-                T("Прямой привод, профильная рама и изогнутый экран. ","Direct drive, profile frame and curved screen. ")+timing,
+                T("Профильная рама, мощная рулевая база и изогнутый экран. ","Profile frame, high-torque wheelbase and curved screen. ")+timing,
                 "$"+ClubState.DirectFee+rate,status,installed ? "upgrade" : "locked",
                 choose ? T("Выбрать место","Choose a rig") :
                 installed ? T("Улучшить место ","Upgrade rig ")+(index+1) : T("Недоступно","Unavailable"),

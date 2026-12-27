@@ -1471,7 +1471,32 @@ namespace Club.Tests
             Assert.That(locked.worldBound.y,Is.EqualTo(buy.worldBound.y).Within(1f));
             Assert.LessOrEqual(buy.worldBound.xMax,locked.worldBound.xMin);
             yield return Capture("Shop");
+            Press(root,"S1-photo-1");
+            Press(root,"D1-photo-2");
+            yield return null;
+            var left=root.Q<Image>("S1-preview");
+            var right=root.Q<Image>("D1-preview");
+            Assert.AreEqual("S11",left.image.name);
+            Assert.AreEqual("D12",right.image.name);
+            Assert.IsFalse(locked.enabledInHierarchy);
+            Assert.AreEqual(ClubState.Budget,game.Current.money);
+            Assert.Greater(left.worldBound.width,350);
+            foreach(string model in new[]{"S1","D1"})
+            {
+                var photo=root.Q<Image>(model+"-preview");
+                float bottom=photo.worldBound.yMin-1;
+                for(int i=0;i<3;i++)
+                {
+                    var button=root.Q<Button>(model+"-photo-"+i);
+                    Assert.GreaterOrEqual(button.worldBound.xMin,photo.worldBound.xMax-1);
+                    Assert.GreaterOrEqual(button.worldBound.yMin,bottom);
+                    bottom=button.worldBound.yMax;
+                }
+                Assert.LessOrEqual(bottom,photo.worldBound.yMax+1);
+            }
+            yield return Capture("Gallery");
             Press(root,"order");
+            Assert.AreEqual("S10",root.Q<Image>("product").image.name);
             Assert.AreEqual(ClubState.Budget,game.Current.money);
             Assert.AreEqual("$3000",root.Q<Label>("projected").text);
             yield return null;

@@ -118,7 +118,7 @@ namespace Club
             root=doc.rootVisualElement;
             root.styleSheets.Add(Resources.Load<StyleSheet>("Desk/ClubDesk"));
             root.AddToClassList("club");
-            hud=Box(root,"layer middle");
+            hud=Box(root,"layer middle","hud");
             var account=Box(hud,"","account");
             cash=Write(account,"",26,"",bold);
             cash.name="balance";
@@ -223,7 +223,7 @@ namespace Club
             }
             parent.Add(b);
             b.SetEnabled(enabled);
-            if(enabled && first==null && parent!=rail && id!="return")
+            if(enabled && first==null && parent!=rail && id!="return" && id!="refund")
             {
                 first=b;
                 b.schedule.Execute(()=>{if(first==b && b.panel!=null)b.Focus();});
@@ -242,6 +242,7 @@ namespace Club
             if(rail!=null)
             {
                 bool bottom=id=="back" || id=="return-floor" || id=="return";
+                if(id==currentApp) callback=()=>{};
                 var action=AddButton(bottom?taskbar:rail,id,text,callback,available,false,bottom?null:id);
                 if(id==currentApp) action.AddToClassList("current");
                 if(id=="back")
@@ -296,9 +297,14 @@ namespace Club
             var line=Box(product,"row");
             Write(line,model,23,"model",bold);
             Write(line,title,21,"",bold);
-            var preview=new Image {image=Resources.Load<Texture2D>("Desk/"+model+shot),scaleMode=ScaleMode.ScaleToFit};
-            preview.AddToClassList("photo");
-            product.Add(preview);
+            var art=Box(product,"row photo");
+            var preview=new Image {image=Resources.Load<Texture2D>("Desk/"+model+shot),
+                scaleMode=ScaleMode.ScaleToFit,name=model+"-preview",pickingMode=PickingMode.Ignore};
+            preview.style.flexGrow=1;
+            preview.style.flexBasis=0;
+            preview.style.height=206;
+            art.Add(preview);
+            if(currentApp=="seat") Gallery(art,preview,model);
             Write(product,detail,17,"spec");
             var amount=Box(product,"row between price-line");
             Write(amount,"$"+price,26,"",bold).name=id+"-price";
@@ -308,6 +314,27 @@ namespace Club
             status.name=id+"-status";
             AddButton(order,id,caption,review==null ? callback :
                 ()=>review(model,title,detail,price,callback,shot),available,true);
+        }
+
+        // Changing the photo must never change the item reviewed or billed.
+        void Gallery(VisualElement art,Image preview,string model)
+        {
+            var strip=Box(art,"between thumbs");
+            string[] captions={T("Кокпит","Cockpit"),T("Руль","Wheel"),T("Монитор","Monitor")};
+            for(int i=0;i<captions.Length;i++)
+            {
+                var texture=Resources.Load<Texture2D>("Desk/"+model+i);
+                var thumb=new Button {name=model+"-photo-"+i,tooltip=captions[i]};
+                thumb.AddToClassList("thumb");
+                thumb.EnableInClassList("selected",i==0);
+                thumb.Add(new Image {image=texture,scaleMode=ScaleMode.ScaleToFit,pickingMode=PickingMode.Ignore});
+                thumb.clicked+=()=>
+                {
+                    preview.image=texture;
+                    foreach(var other in strip.Children()) other.EnableInClassList("selected",other==thumb);
+                };
+                strip.Add(thumb);
+            }
         }
 
         public void Basket(string model,string title,string detail,int price,int balance,int shot,Action accept,Action cancel)
@@ -511,7 +538,7 @@ namespace Club
             occupancy.text=capacity;
             objective.text=task;
             seats.style.display=capacity=="0/0"?DisplayStyle.None:DisplayStyle.Flex;
-            day.text=T("День ","Day ")+number+(closed?T("  Закрыто","  Closed"):"");
+            day.text=T("День ","Day ")+number+(closed?T("   Закрыто","   Closed"):"");
             if (lastHint==hint)return;
             lastHint=hint;
             help.Clear();
