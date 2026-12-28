@@ -1407,8 +1407,16 @@ namespace Club.Tests
                 Assert.AreEqual(Delivery.Kit,game.Current.delivery);
                 Checkpoint();
                 Assert.IsFalse(game.Current.Available(1));
+                Desk();
+                Press(root,"floor");
+                Assert.IsNotNull(root.Q<Button>("rig-1").Q<Label>("t1-reserved"));
+                Assert.IsNull(root.Q<Button>("rig-0").Q<Label>("t1-reserved"));
+                yield return Capture("TimingReserved");
+                game.Escape();
+                game.Escape();
                 Look(new(.5f,.03f,-1.5f),new(.5f,.9f,.5f),true);
                 Assert.IsFalse(game.Current.stations[0].telemetry);
+                yield return Capture("TimingWrong");
                 Aisle();
                 yield return Capture("TimingPrompt");
                 game.Act(0,true,false);
