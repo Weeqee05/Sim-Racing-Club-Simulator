@@ -254,11 +254,14 @@ namespace Club
             if (!Follow(arriving,arrivalPath,dt)) return;
             var request=state.NextGuest;
             bool mismatch=false;
-            for (int pass=0;pass<2;pass++)
+            // Class preference comes first. Within each class, try affordable
+            // timing screens before plain rigs, still requiring a clear route.
+            for (int pass=0;pass<4;pass++)
             for (int i=0; i<state.stations.Count; i++)
             {
                 bool direct=state.IsDirect(i);
-                if ((direct==request.PrefersDirect) != (pass==0) || !state.Available(i) || !Route(i,out var route)) continue;
+                int priority=(direct==request.PrefersDirect ? 0 : 2)+(state.WantsTelemetry(i,request) ? 0 : 1);
+                if (priority!=pass || !state.Available(i) || !Route(i,out var route)) continue;
                 if (!request.Accepts(state.Rate(i),direct)) { mismatch=true; continue; }
                 if (!state.TryCheckIn(i)) continue;
                 customers.Add(i,arriving);
