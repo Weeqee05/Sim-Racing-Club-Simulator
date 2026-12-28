@@ -137,6 +137,59 @@ namespace Club
             return mat;
         }
 
+        internal Transform Attendant(Vector3 position)
+        {
+            // Use the same fitted suit and skeleton, but never tint a visitor's shared material.
+            var person=Customer(position,0);
+            person.name="Attendant";
+            var actor=person.GetComponent<DriverPose>();
+            var uniform=actor.face.sharedMaterials;
+            uniform[1]=Costume("male_casualsuit01_diffuse","6ED5CF",.13f,normal:true);
+            actor.face.sharedMaterials=uniform;
+
+            var kit=Group(actor.spine,"Service kit",Vector3.zero);
+            // The chest follows the suit's bind-space slope. Three slashes echo the desk mark.
+            Detail(kit,"Badge clip",-.084f,.412f,.15f,.025f,.034f,.013f,Dark,.004f,-18);
+            Detail(kit,"Credential",-.084f,.37f,.16f,.091f,.059f,.009f,Stitch,.004f,-9);
+            Detail(kit,"Badge stripe",-.084f,.349f,.169f,.09f,.009f,.002f,Trim,0,-9);
+            Detail(kit,"Back patch",0,.372f,-.113f,.19f,.089f,.018f,Cuff,.008f);
+            for(int i=-1;i<=1;i++)
+            {
+                Detail(kit,"Badge mark",-.084f+i*.015f,.375f,.165f,.009f,.029f,.003f,
+                    i==1?Trim:Cuff,0,-9,19);
+                Detail(kit,"Club mark",i*.033f,.372f,-.123f,.021f,.06f,.004f,
+                    i==1?Trim:Stitch,0,0,-19);
+            }
+            Loft(kit,"Utility belt",Cuff,.78f,
+                S(.066f,.353f,.257f,.026f),S(.069f,.362f,.27f,.026f),
+                S(.11f,.362f,.27f,.026f),S(.113f,.353f,.257f,.026f));
+            Detail(kit,"Belt clasp",0,.089f,.161f,.068f,.046f,.013f,Dark,.005f);
+            Detail(kit,"Clasp release",0,.089f,.168f,.039f,.023f,.004f,Trim,.001f);
+            // Flapped pouch and a capped pump bottle sit behind the hip, clear of the arm swing.
+            Detail(kit,"Supply pouch",.098f,.046f,-.099f,.138f,.152f,.078f,Cuff,.017f,0,0,-16);
+            Detail(kit,"Pocket flap",.103f,.074f,-.135f,.099f,.059f,.018f,Dark,.007f,0,0,-16);
+            Detail(kit,"Pull tab",.105f,.037f,-.143f,.025f,.043f,.009f,Trim,.004f,0,0,-16);
+            Round(kit,"Bottle",.146f,.113f,-.098f,.043f,.089f,Stitch,0);
+            Round(kit,"Pump collar",.146f,.163f,-.098f,.028f,.017f,Dark,0);
+            Detail(kit,"Pump",.14f,.178f,-.098f,.036f,.013f,.019f,Trim,.005f);
+            Batch(kit,"Service kit");
+
+            const string mint="67DEC9";
+            if(!palette.ContainsKey(mint))
+                Surface(Paint(mint),"scuba_suede",mint,Vector2.one,.34f,false);
+            actor.cloth=Group(person,"Microfiber cloth",Vector3.zero);
+            // A soft fold over the palm. Its local Y runs from the wrist to the fingers.
+            Loft(actor.cloth,"Microfiber fold",mint,.54f,
+                S(-.069f,.009f,.104f,0),S(-.064f,.02f,.124f,0),
+                S(-.036f,.023f,.131f,.004f),S(.008f,.018f,.124f,-.005f),
+                S(.055f,.021f,.137f,.003f),S(.084f,.015f,.121f,.008f),
+                S(.088f,.006f,.116f,.008f));
+            Cord(actor.cloth,"Fold hem",Jacket,.0026f,new(0,.083f,-.053f),
+                new(.008f,.083f,-.042f),new(.008f,.083f,.046f),new(0,.083f,.068f));
+            actor.OnStandby(0);
+            return person;
+        }
+
         internal Transform Customer(Vector3 position,int style)
         {
             style%=3;

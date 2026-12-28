@@ -53,6 +53,9 @@ namespace Club
         internal Transform[] eyes;
         internal SkinnedMeshRenderer face;
         internal GameObject headphones;
+        internal Transform cloth;
+        bool servicing;
+        Quaternion serviceEntry;
         internal int style;
         float phase;
         void Gaze(float clock,float pitch,float yaw,float bank,float lookAhead=0)
@@ -127,6 +130,7 @@ namespace Club
 
         internal void Stride(float distance)
         {
+            if(servicing) EndService();
             if(headphones.activeSelf) headphones.SetActive(false);
             // Advance the gait in metres. The supporting shoe moves back by exactly
             // the distance travelled. During swing, a cubic returns it to heel strike
@@ -154,6 +158,90 @@ namespace Club
                     Quaternion.Euler(82+step*14,side*7,0),
                     new Vector3(.085f*side,.085f+.118f*lift,offset),Quaternion.Euler(pitch,0,0));
                 Curl(limbs[i],side,.21f);
+            }
+        }
+
+        void EndService()
+        {
+            servicing=false;
+            if(cloth && cloth.gameObject.activeSelf) cloth.gameObject.SetActive(false);
+        }
+
+        internal void OnStandby(float seconds)
+        {
+            EndService();
+            float sway=Mathf.Sin(seconds*1.04f);
+            float breathe=Mathf.Sin(seconds*1.73f);
+            spine.SetLocalPositionAndRotation(new Vector3(.011f*sway,.946f+.003f*breathe,0),
+                Quaternion.Euler(3+.52f*breathe,2*sway,-.8f*sway));
+            Gaze(seconds,1,7*Mathf.Sin(seconds*.63f),-sway);
+            for(int i=0;i<2;i++)
+            {
+                int sign=2*i-1;
+                Solve(i,new Vector3(.234f*sign+.009f*sway,.784f+.004f*breathe,.082f+.014f*sway*sign),
+                    Quaternion.Euler(82,sign*7,0),new Vector3(.117f*sign,.085f,.034f*sign),
+                    Quaternion.Euler(0,sign*9,0));
+                Curl(limbs[i],sign,.23f);
+            }
+        }
+
+        // The route owns the feet's world position. Turn in place, reach, make three
+        // passes and release the surface before the return walk starts.
+        internal void WipeRig(Transform mount,float progress)
+        {
+            if(!servicing)
+            {
+                serviceEntry=transform.rotation;
+                servicing=true;
+            }
+            float t=Mathf.Clamp01(progress);
+            float Ease(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
+            var site=mount.InverseTransformPoint(transform.position);
+            int side=site.x>0?1:-1;
+            // From the forward fallback cell the display blocks the reach to the wheel.
+            // Wipe the exposed outer bezel there, keeping both shoulders outside the panel.
+            bool bezel=site.z>.375f;
+            var aim=new Vector3(0,site.y,bezel?.47f:.046f);
+            var heading=mount.rotation*Quaternion.LookRotation(aim-site);
+            transform.rotation=Quaternion.Slerp(serviceEntry,heading,Ease(0,.14f));
+            float reach=Ease(.09f,.25f)*(1-Ease(.79f,.96f));
+            float stroke=Mathf.InverseLerp(.25f,.79f,t);
+            float wave=Mathf.Sin(stroke*Mathf.PI*6);
+            float pressure=reach*(1-.05f*wave);
+            float lean=bezel?.19f*pressure:pressure;
+            spine.SetLocalPositionAndRotation(
+                new Vector3(-side*.036f*reach,.942f-.081f*lean,-.061f*reach),
+                Quaternion.Euler(4+34*lean,-side*10*reach,side*4*lean));
+            Gaze(t*4,4+reach*((bezel?29:9)-4*wave),-side*9*reach,side*reach);
+
+            var grip=new Vector3(side*.224f,.912f+.066f*wave,-.061f+.012f*Mathf.Sin(stroke*Mathf.PI*12));
+            if(bezel)
+            {
+                bool curved=mount.Find("D1").gameObject.activeSelf;
+                grip=new Vector3(side*(curved?.528f:.403f),1.21f+.112f*wave,curved?.374f:.498f);
+            }
+            var target=transform.InverseTransformPoint(mount.TransformPoint(grip));
+            var press=Quaternion.Inverse(transform.rotation)*mount.rotation*
+                Quaternion.LookRotation(Vector3.down,Vector3.back);
+            for(int i=0;i<2;i++)
+            {
+                int sign=2*i-1;
+                bool wiping=sign==-side;
+                var rest=new Vector3(.235f*sign,.782f,.082f);
+                var free=new Vector3(.237f*sign,.856f,.073f);
+                var palm=Vector3.Lerp(rest,wiping?target:free,reach);
+                if(wiping) palm.y+=.116f*Mathf.Sin(reach*Mathf.PI);
+                var glove=Quaternion.Euler(82,sign*7,0);
+                if(wiping) glove=Quaternion.Slerp(glove,press,reach);
+                Solve(i,palm,glove,new Vector3(.128f*sign,.085f,wiping?.088f:-.092f),
+                    Quaternion.Euler(0,sign*8,0));
+                Curl(limbs[i],sign,wiping?.23f-.14f*reach:.28f);
+                if(!wiping || !cloth) continue;
+                bool show=reach>.001f;
+                if(cloth.gameObject.activeSelf!=show) cloth.gameObject.SetActive(show);
+                cloth.SetLocalPositionAndRotation(palm+glove*new Vector3(-sign*.031f,0,0),
+                    glove*Quaternion.Euler(90,0,0));
+                cloth.localScale=Vector3.one*Mathf.SmoothStep(0,1,reach*3);
             }
         }
 
