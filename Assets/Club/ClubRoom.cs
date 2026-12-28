@@ -15,6 +15,7 @@ namespace Club
         readonly Dictionary<string, Material> palette = new Dictionary<string, Material>();
         readonly Transform root;
         readonly VisitorFlow visitors;
+        internal VisitorFlow Service => visitors;
         internal bool Approaching => visitors.Approaching;
         internal GuestRequest? LastMiss => visitors.LastMiss;
         readonly Shader shader;

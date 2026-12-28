@@ -91,7 +91,7 @@ namespace Club.Tests
                 Assert.That(screen.y,Is.EqualTo(.5f).Within(.002f));
                 Assert.IsTrue(root.Q<Button>("seat").ClassListContains("current"));
                 float right=display.xMin;
-                foreach(string id in new [] {"seat","parts","floor","day","report","prices"})
+                foreach(string id in new [] {"seat","parts","floor","day","report","prices","staff"})
                 {
                     var tab=root.Q<Button>(id);
                     Assert.GreaterOrEqual(tab.worldBound.xMin,right-.01f,id);
@@ -996,6 +996,174 @@ namespace Club.Tests
                 Assert.AreEqual(3200,game.Current.money);
                 Assert.AreEqual(0,game.Current.Walkouts);
                 Assert.IsTrue(game.Current.closed && game.Current.Valid());
+            }
+            finally
+            {
+                System.IO.File.Delete(game.slot);
+                System.IO.File.Delete(game.slot+".bak");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator HireOnShiftAndServiceAfterReload()
+        {
+            yield return SceneManager.LoadSceneAsync("Club");
+            yield return null;
+            var camera=Camera.main;
+            var game=camera.GetComponent<ClubGame>();
+            var root=game.GetComponent<UIDocument>().rootVisualElement;
+            var flow=Object.FindAnyObjectByType<VisitorFlow>();
+            game.enabled=flow.enabled=false;
+            game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
+                "club-staff-"+System.Guid.NewGuid().ToString("N")+".xml");
+            void Desk()
+            {
+                Aim(camera,new Vector3(-2.7f,.03f,-2.05f),new Vector3(-2.7f,1.29f,-.65f));
+                game.Act(0,true,false);
+            }
+            void Run(int ticks)
+            {
+                for(int i=0;i<ticks;i++) flow.Tick(.05f);
+            }
+            try
+            {
+                Press(root,"new");
+                Desk();
+                Press(root,"staff");
+                Assert.IsFalse(root.Q<Button>("hire-staff").enabledInHierarchy);
+                game.Escape();
+                Press(root,"order");
+                Press(root,"pay");
+                game.Act(3.1f,false,false);
+                Aim(camera,new Vector3(-1.15f,.03f,1),GameObject.Find("Delivery").transform.position);
+                game.Act(0,true,false);
+                Aim(camera,new Vector3(-1,.03f,-1),new Vector3(1,0,.5f));
+                game.Act(0,false,true);
+                flow.enabled=false;
+                Run(3100);
+                Assert.IsTrue(game.Current.stations[0].NeedsCleaning);
+                Desk();
+                Press(root,"staff");
+                Assert.AreEqual("$3150",root.Q<Label>("staff-after").text);
+                yield return Capture("Staff");
+                Press(root,"hire-staff");
+                yield return null;
+                yield return null;
+                Assert.AreSame(root.Q<Button>("cancel-hire"),root.focusController.focusedElement);
+                yield return Capture("Hire");
+                game.Escape();
+                Assert.AreEqual(3300,game.Current.money);
+                Press(root,"hire-staff");
+                Press(root,"confirm-hire");
+                Assert.IsTrue(game.Current.AttendantHired);
+                Assert.IsFalse(root.Q<Button>("hire-staff").enabledInHierarchy);
+                game.Escape();
+                game.Escape();
+                Run(18);
+                Assert.AreEqual(0,flow.AssignedRig);
+                game.Pause();
+                Press(root,"save");
+                Press(root,"load");
+                flow.enabled=false;
+                Assert.AreEqual(3150,game.Current.money);
+                Assert.IsTrue(game.Current.AttendantHired && game.Current.TodayServices==0);
+                for(int i=0;i<200 && !flow.Servicing;i++) flow.Tick(.05f);
+                Assert.IsTrue(flow.Servicing);
+                Run(34);
+                Aim(camera,new Vector3(-.58f,.03f,-1.37f),new Vector3(.68f,1.04f,.56f));
+                game.Act(0,true,false);
+                StringAssert.Contains("Техник",root.Q<Label>("guest-request").text);
+                yield return Capture("Technician");
+                Aim(camera,new Vector3(1.94f,.03f,-1.35f),new Vector3(.58f,1.05f,.58f));
+                game.Act(0,false,false);
+                yield return Capture("ServiceSide");
+                Desk();
+                Press(root,"day");
+                Assert.AreEqual("−$150",root.Q<Label>("day-wages").text);
+                Assert.AreEqual("−$1850",root.Q<Label>("day-net").text);
+                yield return Capture("Payroll");
+                Press(root,"close-day");
+                Run(220);
+                Assert.IsTrue(game.Current.Available(0));
+                Assert.AreEqual(1,game.Current.TodayServices);
+                Assert.IsTrue(game.Current.Valid());
+                game.Pause();
+                Press(root,"language");
+                Press(root,"save");
+                Press(root,"load");
+                flow.enabled=false;
+                Desk();
+                Press(root,"staff");
+                Assert.AreEqual("1",root.Q<Label>("staff-services").text);
+                yield return Capture("StaffEN");
+                Press(root,"report");
+                Assert.AreEqual("−$150",root.Q<Label>("wages").text);
+                yield return Capture("Expenses");
+                Press(root,"day");
+                Press(root,"open-day");
+                Run(2);
+                Assert.IsFalse(game.Current.AttendantHired);
+                Assert.AreEqual(3150,game.Current.money);
+                Assert.AreEqual(0,game.Current.TodayWages);
+                Assert.AreEqual(150,game.Current.TotalWages);
+                Run(210);
+                Assert.AreEqual(3250,game.Current.money);
+            }
+            finally
+            {
+                System.IO.File.Delete(game.slot);
+                System.IO.File.Delete(game.slot+".bak");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator OneTechnicianQueuesTwoRigsAndRespectsManualWork()
+        {
+            yield return SceneManager.LoadSceneAsync("Club");
+            yield return null;
+            var camera=Camera.main;
+            var game=camera.GetComponent<ClubGame>();
+            var root=game.GetComponent<UIDocument>().rootVisualElement;
+            var flow=Object.FindAnyObjectByType<VisitorFlow>();
+            game.enabled=flow.enabled=false;
+            game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
+                "club-service-queue-"+System.Guid.NewGuid().ToString("N")+".xml");
+            var club=ClubState.NewGame();
+            foreach(var rig in new[]{new Station(2,1,0),new Station(10,2,1)})
+                Assert.IsTrue(club.Order() && club.Receive() && club.Unpack() && club.Place(rig));
+            void Charge(int index,int count)
+            {
+                for(int i=0;i<count;i++)
+                {
+                    if(club.stations[index].NeedsCleaning) Assert.IsTrue(club.Clean(index));
+                    Assert.IsTrue(club.TryCheckIn(index) && club.Seat(index));
+                    club.Advance(ClubState.SessionLength);
+                }
+            }
+            Charge(0,9);
+            Assert.IsTrue(club.Upgrade(1));
+            Charge(1,3);
+            Assert.IsTrue(club.HireAttendant() && club.EndAdmissions());
+            try
+            {
+                SaveSlot.Store(game.slot,club);
+                game.Pause();
+                Press(root,"load");
+                flow.enabled=false;
+                flow.ManualRig=0;
+                for(int i=0;i<220 && !flow.Servicing;i++) flow.Tick(.05f);
+                Assert.AreEqual(1,flow.AssignedRig);
+                Assert.IsTrue(flow.Servicing);
+                for(int i=0;i<35;i++) flow.Tick(.05f);
+                Aim(camera,new Vector3(1.5f,.03f,-1.57f),new Vector3(2.52f,1.06f,.72f));
+                game.Act(0,false,false);
+                yield return Capture("ServiceD1");
+                Assert.AreEqual(0,game.Current.TodayServices);
+                flow.ManualRig=-1;
+                for(int i=0;i<650;i++) flow.Tick(.05f);
+                Assert.AreEqual(2,game.Current.TodayServices);
+                Assert.AreEqual(club.money,game.Current.money);
+                Assert.IsTrue(game.Current.Available(0) && game.Current.Available(1) && game.Current.Valid());
             }
             finally
             {

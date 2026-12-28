@@ -8,7 +8,7 @@ namespace Club
 {
     public sealed class ClubGame : MonoBehaviour
     {
-        enum Page { Title, Playing, Paused, Shop, Cart, Floor, Report, Prices, Day, Parts, ReturnParts, Confirm }
+        enum Page { Title, Playing, Paused, Shop, Cart, Floor, Report, Prices, Staff, Day, Parts, ReturnParts, Confirm }
         [SerializeField] Shader lit = null;
         ClubState state;
         ClubRoom room;
@@ -142,7 +142,7 @@ namespace Club
             // An interrupted wipe is never serialized as completed.
             StopWipe();
             FocusDesk(next==Page.Shop || next==Page.Floor || next==Page.Report || next==Page.Day ||
-                next==Page.Parts || next==Page.Prices);
+                next==Page.Parts || next==Page.Prices || next==Page.Staff);
             ConfirmCheckout=null;
             bool title = next == Page.Title || next == Page.Confirm;
             ui.Localize(english);
@@ -187,6 +187,8 @@ namespace Club
                     state.StandardPrice,state.PremiumPrice);
                 else if(next==Page.Prices) ui.Prices(funds,state.StandardPrice,state.PremiumPrice,
                     ApplyPrices,Escape,state.PreviewDelay);
+                else if(next==Page.Staff) ui.Staff(funds,state,ClubState.AttendantWage,state.AttendantHired,
+                    state.TodayServices,ServiceStatus(),Hire,Escape);
                 else if(next==Page.Day) DayReport(funds);
                 else if(next==Page.Report) Report(funds);
                 else if(next==Page.Parts || state.Modular) Parts(funds);
@@ -236,12 +238,31 @@ namespace Club
             ui.Action("day",T("Смена","Shift"),()=>Navigate(Page.Day));
             ui.Action("report",T("Отчёт клуба","Club report"),()=>Navigate(Page.Report));
             ui.Action("prices",T("Тарифы","Rates"),()=>Navigate(Page.Prices));
+            ui.Action("staff",T("Персонал","Staff"),()=>Navigate(Page.Staff));
             if (state.Modular && (page==Page.Shop || page==Page.Parts))
                 ui.Action("return",T("Отменить сборку и вернуть $","Cancel assembly and reclaim $")+state.PartsPaid,
                     ()=>Navigate(Page.ReturnParts));
             if (page==Page.Day && state.closed)
                 ui.Action("return-floor",T("Вернуться в зал","Return to floor"),()=>Navigate(Page.Playing));
             ui.Action("back",page==Page.Shop?T("Выйти","Exit"):state.Modular?T("К сборке","Assembly"):T("К каталогу","Catalogue"),Escape);
+        }
+
+        void Hire()
+        {
+            if(page==Page.Staff && state.HireAttendant()) Navigate(Page.Staff);
+        }
+
+        string ServiceStatus()
+        {
+            if(!state.AttendantHired) return "";
+            var flow=room.Service;
+            if(flow.AssignedRig>=0)
+                return (flow.Servicing?T("Техник убирает место ","Cleaning rig "):
+                    T("Техник идёт к месту ","Heading to rig "))+(flow.AssignedRig+1);
+            if(flow.Returning) return T("Возвращается на склад","Returning to storage");
+            if(flow.Blocked) return T("Нет прохода сбоку. Уберите вручную","Side access blocked. Clean manually");
+            return state.stations.Exists(s=>s.NeedsCleaning)?
+                T("Ожидает доступа к месту","Waiting for access"):T("На смене, ждёт работы","On shift, standing by");
         }
 
         void ApplyPrices(int standard,int premium)
@@ -289,7 +310,7 @@ namespace Club
             {
                 if(page!=Page.Day || opening!=state.closed) return;
                 if(opening?state.StartNextDay():state.EndAdmissions()) Navigate(Page.Playing);
-            },state.TodayStandardRevenue,state.TodayPremiumRevenue);
+            },state.TodayStandardRevenue,state.TodayPremiumRevenue,state.TodayWages);
         }
 
         void Report(string funds)
@@ -312,9 +333,12 @@ namespace Club
             ui.LedgerRow("outlay",T("Оборудование","Equipment"),
                 T("С учётом заказов и возвратов","Includes orders and refunds"),
                 (state.EquipmentPaid>0?"−$":"$")+state.EquipmentPaid);
-            long margin=state.EquipmentMargin;
+            if(state.TotalWages>0)
+                ui.LedgerRow("wages",T("Зарплаты","Wages"),T("Смен с техником   ","Staffed shifts   ")+
+                    state.TotalWages/ClubState.AttendantWage,"−$"+state.TotalWages);
+            long margin=state.EquipmentMargin-state.TotalWages;
             ui.LedgerRow("coverage",margin<0?T("До окупаемости","Left to break even"):T("Сверх затрат","Above break-even"),
-                margin<0?T("Осталось покрыть выручкой","Still to recover from sessions"):T("Выручка минус стоимость оборудования","Session revenue less equipment costs"),
+                margin<0?T("Осталось покрыть выручкой","Still to recover from sessions"):T("Выручка минус все расходы","Session revenue less expenses"),
                 (margin>0?"+$":"$")+Math.Abs(margin),margin>=0);
             ui.LedgerRow("available",T("На счёте","Available funds"),"",funds,true);
             ui.LedgerRow("walkouts",T("Ушли без сеанса","Guests lost"),
@@ -536,6 +560,8 @@ namespace Club
                         return T("День ","Day ")+state.Day+T("   ·   Баланс за день   ","   ·   Net   ")+
                             (net<0?"−$":net>0?"+$":"$")+Math.Abs(net);
                     }
+                    if(!state.HasAvailableRig() && state.stations.Count>0 && state.AttendantHired && !room.Service.Blocked)
+                        return "";
                     if(!state.HasAvailableRig() && state.stations.Count>0)
                         return T("Подойдите к кокпиту и нажмите E","Approach the rig and press E");
                     if(room.Approaching) return T("Гость идёт к стойке","Guest approaching");
@@ -547,13 +573,14 @@ namespace Club
 
         internal void Escape()
         {
+            if(page==Page.Staff && ui.CancelStaffConfirmation()) return;
             if (page==Page.Cart)
             {
                 Navigate(returnPage);
                 ui.FocusControl(checkoutSource);
             }
             else if (page==Page.Floor || page==Page.Parts || page==Page.ReturnParts || page==Page.Report ||
-                page==Page.Day || page==Page.Prices)
+                page==Page.Day || page==Page.Prices || page==Page.Staff)
             {
                 var source=page;
                 Navigate(Page.Shop);
@@ -610,7 +637,7 @@ namespace Club
                 for(int i=0;i<state.stations.Count;i++)
                 {
                     var rig=state.stations[i];
-                    if(!rig.NeedsCleaning) continue;
+                    if(!rig.NeedsCleaning || room.Service.AssignedRig==i) continue;
                     var point=new Vector3(rig.x*.25f,1.58f,rig.z*.25f);
                     var uv=playerCamera.WorldToViewportPoint(point);
                     if(uv.z>playerCamera.nearClipPlane && uv.x>.05f && uv.x<.95f && uv.y>.08f && uv.y<.87f &&
@@ -627,6 +654,8 @@ namespace Club
 
         string DeskStatus()
         {
+            if(state.AttendantHired && (room.Service.AssignedRig>=0 || room.Service.Blocked))
+                return ServiceStatus();
             if(state.closed) return state.visits.Count>0?
                 T("Вход закрыт · ждём окончания сеансов","Closed · finishing sessions"):
                 T("Клуб закрыт · откройте смену на ПК","Closed · reopen at the desk");
@@ -643,12 +672,18 @@ namespace Club
         {
             if(wiping<0) return;
             wiping=-1;
+            room.Service.ManualRig=-1;
             wipeElapsed=0;
             ui.Wiping(-1);
         }
 
         string Wipe(int index,bool use,float dt)
         {
+            if(room.Service.AssignedRig==index)
+            {
+                StopWipe();
+                return "";
+            }
             if(!room.Vacated(index))
             {
                 StopWipe();
@@ -659,6 +694,7 @@ namespace Club
                 StopWipe();
                 if(!use) return T("E    Протереть руль и кресло","E    Wipe wheel and seat");
                 wiping=index;
+                room.Service.ManualRig=index;
             }
             else wipeElapsed+=Mathf.Max(0,dt);
 

@@ -33,6 +33,88 @@ namespace Club
         float delay, feedback;
         GuestRequest missed;
         internal bool Approaching => arriving;
+        // Movement is transient. Reload restarts an unfinished job from the workshop,
+        // while the shift contract and completed services live in ClubState.
+        static readonly Vector3 Workshop = new Vector3(-1.82f,0,1.94f);
+        static readonly Vector3 WorkshopDoor = new Vector3(-1.82f,0,1);
+        DriverPose attendant;
+        Queue<Vector3> servicePath, returnPath;
+        int assigned=-1;
+        float workTime, idleTime, retry;
+        internal int AssignedRig => assigned;
+        internal bool Servicing => assigned>=0 && servicePath.Count==0;
+        internal bool Returning => assigned<0 && servicePath!=null;
+        internal bool Blocked { get; private set; }
+        internal int ManualRig { get; set; } = -1;
+
+        void ResetService()
+        {
+            if(attendant)
+            {
+                attendant.gameObject.SetActive(false);
+                Destroy(attendant.gameObject);
+            }
+            attendant=null;
+            servicePath=returnPath=null;
+            assigned=-1;
+            workTime=idleTime=retry=0;
+            Blocked=false;
+        }
+
+        void UpdateService(float dt)
+        {
+            if(!state.AttendantHired)
+            {
+                if(attendant) ResetService();
+                return;
+            }
+            if(!attendant)
+            {
+                attendant=room.Attendant(Workshop).GetComponent<DriverPose>();
+                attendant.transform.rotation=Quaternion.LookRotation(Vector3.back);
+                attendant.OnStandby(0);
+            }
+            if(servicePath==null)
+            {
+                var actor=attendant.transform;
+                actor.rotation=Quaternion.RotateTowards(actor.rotation,Quaternion.LookRotation(Vector3.back),dt*220);
+                attendant.OnStandby(idleTime+=dt);
+                if((retry-=dt)>0) return;
+                retry=.4f;
+                Blocked=false;
+                for(int i=0;i<state.stations.Count;i++)
+                {
+                    if(!state.stations[i].NeedsCleaning || i==ManualRig || !Vacated(room.Mount(i))) continue;
+                    if(!Route(i,out var path,true)) { Blocked=true; continue; }
+                    assigned=i;
+                    servicePath=path;
+                    // Protect both legs from furniture being placed in the aisle.
+                    returnPath=new Queue<Vector3>(new Stack<Vector3>(path));
+                    returnPath.Enqueue(Workshop);
+                    workTime=0;
+                    Blocked=false;
+                    break;
+                }
+                return;
+            }
+            if(servicePath.Count>0 && !Follow(attendant.transform,servicePath,dt)) return;
+            if(assigned<0)
+            {
+                servicePath=null;
+                idleTime=retry=0;
+                return;
+            }
+            if(state.stations[assigned].NeedsCleaning && !state.IsBusy(assigned))
+            {
+                workTime+=dt;
+                attendant.WipeRig(room.Mount(assigned),Mathf.Clamp01(workTime/4f));
+                if(workTime<4f) return;
+                state.ServiceRig(assigned);
+            }
+            assigned=-1;
+            servicePath=returnPath;
+            returnPath=null;
+        }
         internal bool Vacated(Transform mount)
         {
             foreach(var exit in leaving)
@@ -46,6 +128,8 @@ namespace Club
         {
             room = club;
             if (state == model) return;
+            ResetService();
+            ManualRig=-1;
             state = model;
             room.SlideEntrance(false,1);
             arrivalPath.Clear();
@@ -74,6 +158,7 @@ namespace Club
 
         public void SetVisible(bool visible)
         {
+            if(attendant) attendant.gameObject.SetActive(visible);
             foreach(var exit in leaving) exit.actor.gameObject.SetActive(visible);
             if (arriving) arriving.gameObject.SetActive(visible);
             foreach (var actor in customers.Values) actor.gameObject.SetActive(visible);
@@ -107,6 +192,7 @@ namespace Club
             room.SlideEntrance(sensor,dt);
             UpdateExits(dt);
             state.Advance(dt);
+            UpdateService(dt);
             foreach (var pair in customers)
             {
                 int index = pair.Key;
@@ -229,6 +315,8 @@ namespace Club
                 return false;
             }
 
+            if(attendant && servicePath!=null && (Crosses(attendant.transform.position,servicePath) ||
+                (returnPath!=null && Crosses(attendant.transform.position,returnPath)))) return true;
             foreach (var pair in routes)
                 if (Crosses(customers[pair.Key].position,pair.Value)) return true;
             foreach (var exit in leaving)
@@ -280,28 +368,34 @@ namespace Club
         }
 
         // Shortest walk on the same 25 cm grid used by the placement tool.
-        bool Route(int index,out Queue<Vector3> path)
+        bool Route(int index,out Queue<Vector3> path,bool service=false)
         {
             path = new Queue<Vector3>();
             Station target = state.stations[index];
-            var start = new Vector2Int(-4,-7);
+            var start = new Vector2Int(-4,service?4:-7);
             var open = new Queue<Vector2Int>();
             var prev = new Dictionary<Vector2Int,Vector2Int> { [start] = start };
             open.Enqueue(start);
             var steps = new [] { Vector2Int.right, Vector2Int.up, Vector2Int.left, Vector2Int.down };
+            Vector2Int? alternate=null;
             while (open.Count > 0)
             {
                 var p = open.Dequeue();
                 int dx = Mathf.Abs(p.x-target.x)-target.HalfWidth;
                 int dz = Mathf.Abs(p.y-target.z)-target.HalfDepth;
-                if ((dx == 1 && dz <= 0) || (dz == 1 && dx <= 0))
+                // A technician needs a clear side approach next to the steering wheel.
+                bool reach=(dx==1 && dz<=0) || (dz==1 && dx<=0);
+                if(service && reach)
                 {
-                    var reverse = new Stack<Vector3>();
-                    for (; p != start; p = prev[p]) reverse.Push(new Vector3(p.x*.25f,0,p.y*.25f));
-                    path.Enqueue(Aisle);
-                    while (reverse.Count > 0) path.Enqueue(reverse.Pop());
-                    return true;
+                    var local=room.Mount(index).InverseTransformPoint(new Vector3(p.x*.25f,0,p.y*.25f));
+                    reach=Mathf.Abs(Mathf.Abs(local.x)-.75f)<.01f && local.z>=-.01f && local.z<=.51f;
+                    if(reach && Mathf.Abs(local.z-.25f)>.01f)
+                    {
+                        alternate??=p;
+                        reach=false;
+                    }
                 }
+                if(reach) { alternate=p; break; }
                 foreach (var step in steps)
                 {
                     var q = p + step;
@@ -315,7 +409,13 @@ namespace Club
                     open.Enqueue(q);
                 }
             }
-            return false;
+            if(!alternate.HasValue) return false;
+            var reverse = new Stack<Vector3>();
+            for(var p=alternate.Value;p!=start;p=prev[p]) reverse.Push(new Vector3(p.x*.25f,0,p.y*.25f));
+            if(service) path.Enqueue(WorkshopDoor);
+            path.Enqueue(service ? new Vector3(-1,0,1) : Aisle);
+            while(reverse.Count>0) path.Enqueue(reverse.Pop());
+            return true;
         }
     }
 }
