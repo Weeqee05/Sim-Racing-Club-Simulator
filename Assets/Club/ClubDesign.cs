@@ -342,10 +342,11 @@ namespace Club
             Batch(t,"Chassis");
         }
 
-        void Spot(string name,Vector3 origin,Vector3 aim,string hue,float power,float cone,bool shadow)
+        void Spot(string name,Vector3 origin,Vector3 aim,string hue,float power,float cone,bool shadow,
+            Transform parent=null)
         {
             var lamp=new GameObject(name).AddComponent<Light>();
-            lamp.transform.SetParent(root,false);
+            lamp.transform.SetParent(parent ? parent : root,false);
             lamp.transform.position=origin;
             lamp.transform.LookAt(aim);
             lamp.type=LightType.Spot;
@@ -371,7 +372,8 @@ namespace Club
                 if (lamp.type==LightType.Directional) lamp.enabled=false;
             // Leave the solid perimeter walls in place for collisions.
             Detail(root,"West masonry",-3.992f,1.5f,-1.229f,.024f,3,2.54f,Brick);
-            Detail(root,"East masonry",3.992f,1.5f,0,.024f,3,5,Brick);
+            eastFinish=Group(root,"East finishes",Vector3.zero);
+            Detail(eastFinish,"East masonry",3.992f,1.5f,0,.024f,3,5,Brick);
             Detail(root,"Skirting",-3.968f,.047f,-1.229f,.026f,.094f,2.54f,Dark,.004f);
             for (int i=0;i<8;i++)
             for (int j=0;j<5;j++)
@@ -386,7 +388,7 @@ namespace Club
             for (int i=0;i<10;i++)
                 Detail(root,"Sound panel",-1.073f+.528f*i,1.48f,2.469f,.518f,2.83f,.058f,Cloth,.016f);
             for (int i=0;i<16;i++)
-                Detail(root,"Oak baffle",3.958f,1.5f,1.36f+i*.071f,.083f,2.98f,.038f,Oak,.005f);
+                Detail(eastFinish,"Oak baffle",3.958f,1.5f,1.36f+i*.071f,.083f,2.98f,.038f,Oak,.005f);
             for (int i=0;i<14;i++)
                 Detail(root,"Oak baffle",-.99f+i*.071f,1.5f,2.401f,.038f,2.98f,.075f,Oak,.005f);
             for (int i=0;i<32;i++)
@@ -438,7 +440,7 @@ namespace Club
             }
             Furniture("potted_plant_04",new Vector3(-1.984f,.881f,-.701f),Vector3.one,"E6DDD6",.34f,-33);
             Furniture("potted_plant_04",new Vector3(-2.077f,1.899f,-.117f),Vector3.one*.79f,"E6DDD6",.34f,88);
-            Plant(3.62f,0,-2.137f,.91f);
+            Plant(eastFinish,3.62f,0,-2.137f,.91f);
             Lounge();
             for (int i=0;i<5;i++)
             {
@@ -450,26 +452,27 @@ namespace Club
             {
                 Detail(root,"Wall rail",1.31f,y,2.356f,5.31f,.078f,.093f,Frame,.009f);
                 Detail(root,"Cove",1.31f,y-.041f,2.33f,5.31f,.013f,.033f,y>1 ? Warm : Accent);
-                Detail(root,"Return",3.912f,y,0,.084f,.078f,4.974f,Frame,.008f);
-                Detail(root,"Return cove",3.867f,y,0,.009f,.016f,4.974f,y>1 ? Warm : Accent);
+                Detail(eastFinish,"Return",3.912f,y,0,.084f,.078f,4.974f,Frame,.008f);
+                Detail(eastFinish,"Return cove",3.867f,y,0,.009f,.016f,4.974f,y>1 ? Warm : Accent);
             }
             EntryDoor();
             Detail(root,"Exit light",-1.1f,2.331f,-2.455f,.39f,.067f,.062f,Ice);
             for (int i=0;i<3;i++)
             {
-                Detail(root,"Stripe",3.935f,1.5f,-.035f+i*.404f,.058f,3.55f,.236f,i==2 ? Trim : Cloth,0,-23);
+                Detail(eastFinish,"Stripe",3.935f,1.5f,-.035f+i*.404f,.058f,3.55f,.236f,i==2 ? Trim : Cloth,0,-23);
                 Detail(root,"Badge",.535f+i*.107f,2.0575f,2.411f,.067f,.313f,.056f,i==2 ? Accent : Opal,.007f,0,-12);
             }
             Studio();
             Wordmark();
-            Circuit();
+            Circuit(eastFinish);
+            Batch(eastFinish,"East end");
             Batch(root,"Hall");
             // Diffuse daylight from the privacy glass, angled down the arrival path.
             Spot("Entry spill",new Vector3(-1.1f,1.75f,-2.36f),new Vector3(-1.11f,.33f,.5f),"DFECFF",3.25f,121,false);
             Spot("Desk apron",new Vector3(-2.78f,.67f,-1.77f),new Vector3(-2.78f,.52f,-1f),"FFDDB5",.39f,138,false);
             Spot("Oak grazer",new Vector3(.172f,2.67f,1.91f),new Vector3(-.63f,1.27f,2.41f),"FFBD81",3,93,false);
             Spot("Indirect warm wash",new Vector3(-1.997f,1.82f,-.36f),new Vector3(-2.68f,1.27f,.03f),"FFDAB6",1.25f,109,false);
-            Spot("Circuit grazer",new Vector3(3.22f,2.677f,-1.511f),new Vector3(4,1.707f,-1.511f),"FFCCA4",3,104,false);
+            Spot("Circuit grazer",new Vector3(3.22f,2.677f,-1.511f),new Vector3(4,1.707f,-1.511f),"FFCCA4",3,104,false,eastFinish);
             Spot("Counter bounce",new Vector3(-3.31f,2.61f,-1.17f),new Vector3(-3.99f,1.47f,-.95f),"FFE0BF",1.54f,126,false);
             Spot("Reception",new Vector3(-2.9f,2.73f,-1.32f),new Vector3(-2.72f,.75f,-.45f),"FFEAD5",6.2f,109,true);
             Spot("Storage",new Vector3(-2.75f,2.76f,1.44f),new Vector3(-2.69f,0,1.36f),"FFF1DF",7,94,false);
@@ -478,14 +481,14 @@ namespace Club
             Spot("Rim",new Vector3(3.53f,2.756f,1.67f),new Vector3(1.66f,.635f,-.22f),"D3E0F4",11.9f,99,true);
             Spot("Wall wash",new Vector3(1.77f,2.76f,1.631f),new Vector3(1.77f,1.475f,2.48f),"D8E1ED",4.1f,122,false);
             Spot("Screen fill",new Vector3(1.02f,1.96f,2.26f),new Vector3(1.06f,.94f,-.116f),"D1E6FA",3.1f,91,false);
-            Spot("Side cove",new Vector3(3.12f,2.53f,.35f),new Vector3(4,.91f,.49f),"B7C8E2",6.1f,104,false);
+            Spot("Side cove",new Vector3(3.12f,2.53f,.35f),new Vector3(4,.91f,.49f),"B7C8E2",6.1f,104,false,eastFinish);
             Spot("Lounge",new Vector3(2.11f,2.68f,-1.59f),new Vector3(2.47f,.22f,-2.2f),"FFE1C5",9,101,true);
         }
 
-        void Plant(float x,float y,float z,float h)
+        void Plant(Transform parent,float x,float y,float z,float h)
         {
             var pot=new GameObject("Planter").transform;
-            pot.SetParent(root,false);
+            pot.SetParent(parent,false);
             pot.localPosition=new Vector3(x,y,z);
             pot.localScale=Vector3.one*h;
             Loft(pot,"Clay planter",Cloth,1,S(0,.28f,.28f),S(.022f,.325f,.325f),
@@ -506,7 +509,7 @@ namespace Club
             Batch(pot,"Fern");
         }
 
-        void Circuit()
+        void Circuit(Transform wall)
         {
             // The club's fictional circuit, drawn as a continuous raised light strip.
             var route=new [] {
@@ -517,7 +520,7 @@ namespace Club
                 new Vector2(-2.156f,1.927f),new Vector2(-1.956f,1.77f),new Vector2(-1.973f,1.695f),
                 new Vector2(-2.19f,1.568f),new Vector2(-2.209f,1.484f)
             };
-            Detail(root,"Circuit plaque",3.938f,1.815f,-1.56f,.058f,1.172f,1.583f,Dark,.024f);
+            Detail(wall,"Circuit plaque",3.938f,1.815f,-1.56f,.058f,1.172f,1.583f,Dark,.024f);
             for (int i=0;i<route.Length;i++)
             {
                 var a=route[i];
@@ -525,11 +528,11 @@ namespace Club
                 var centre=(a+b)*.5f;
                 float angle=-Mathf.Atan2(b.y-a.y,b.x-a.x)*Mathf.Rad2Deg;
                 var finish=i<3 ? Accent : Porcelain;
-                Detail(root,"Sector",3.899f,centre.y,centre.x,.021f,.024f,(b-a).magnitude+.004f,finish,0,angle);
-                Round(root,"Bend",3.899f,a.y,a.x,.024f,.021f,finish,0,90);
+                Detail(wall,"Sector",3.899f,centre.y,centre.x,.021f,.024f,(b-a).magnitude+.004f,finish,0,angle);
+                Round(wall,"Bend",3.899f,a.y,a.x,.024f,.021f,finish,0,90);
             }
             for (int i=0;i<6;i++)
-                Detail(root,"Finish line",3.884f,1.384f+i*.014f,-1.94f+(i%2)*.015f,.006f,.014f,.016f,Porcelain);
+                Detail(wall,"Finish line",3.884f,1.384f+i*.014f,-1.94f+(i%2)*.015f,.006f,.014f,.016f,Porcelain);
         }
     }
 }

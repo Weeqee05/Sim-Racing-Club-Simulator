@@ -100,7 +100,9 @@ namespace Club
                 foreach(float side in new[]{-.266f,.266f})
                     c.Patch(x+side,.002f,-2.352f,.041f,.61f,.02f,.115f,.59f);
             }
-            c.Patch(3.62f,.002f,-2.137f,.29f,.29f,.145f,.225f,.84f);
+            var planter=new Contacts();
+            planter.Patch(3.62f,.002f,-2.137f,.29f,.29f,.145f,.225f,.84f);
+            PlaceContacts(eastFinish,"Planter contact",planter);
             c.Patch(-2.78f,.002f,-.658f,2.05f,.735f,.02f,.187f,.75f);
             c.Patch(-2.72f,.002f,1.33f,1.21f,1.17f,.01f,.13f,.71f);
             c.Patch(1.5f,.002f,.25f,4.49f,3.49f,.006f,.05f,.46f);
