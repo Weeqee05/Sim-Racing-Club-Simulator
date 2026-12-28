@@ -128,7 +128,7 @@ namespace Club
         public long TodayPremiumRevenue => (long)TodayDirect*DirectFee+premiumSales.Except(startPremiumSales).PremiumDelta;
         public long TodayRevenue => TodayStandardRevenue+TodayPremiumRevenue;
         public int TodayCost => EquipmentPaid-startEquipment;
-        public long TodayNet => TodayRevenue-TodayCost-TodayWages;
+        public long TodayNet => TodayRevenue-TodayCost-TodayWages-TodayExpansionCost;
         public bool StartNextDay()
         {
             if(!closed || visits.Count!=0 || completedDays>=int.MaxValue-1) return false;
@@ -160,6 +160,10 @@ namespace Club
                 TodayDirect>TodaySessions || TodaySessions<visits.Count || startLost<0 ||
                 startLost>Walkouts || startLost>2L*startPaid || startEquipment<0) return false;
             if(completedDays==0 && (startPaid!=0 || startEquipment!=0)) return false;
+            if(annexDay<0 || annexDay>Day || (Expanded && (paidVisits<AnnexVisits ||
+                !stations.Exists(s=>s.InsideHall)))) return false;
+            bool expandedAtOpening=Expanded && annexDay<Day;
+            if(expandedAtOpening && (startPaid<AnnexVisits || startEquipment<Price)) return false;
             if(priorAttendantShifts<0 || priorAttendantShifts>completedDays ||
                 (priorAttendantShifts>0 && startEquipment<Price) || (TotalWages>0 && stations.Count==0) ||
                 TodayServices<0 || (!AttendantHired && TodayServices!=0)) return false;
@@ -169,7 +173,7 @@ namespace Club
             if(!startStandardSales.Fits(startPaid-startPremium) || !startPremiumSales.Fits(startPremium)) return false;
             long opening=Budget+(long)(startPaid-startPremium)*Fee+startStandardSales.StandardDelta
                 +(long)startPremium*DirectFee+startPremiumSales.PremiumDelta-startEquipment
-                -(long)priorAttendantShifts*AttendantWage;
+                -(long)priorAttendantShifts*AttendantWage-(expandedAtOpening ? AnnexPrice : 0);
             return opening>=0 && opening<=int.MaxValue;
         }
         // Missing counters in v1 saves default to zero. A walkout advances demand

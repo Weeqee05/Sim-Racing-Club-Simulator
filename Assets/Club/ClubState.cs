@@ -30,8 +30,9 @@ namespace Club
 
         public int HalfWidth => turns % 2 == 0 ? 2 : 4;
         public int HalfDepth => turns % 2 == 0 ? 4 : 2;
-        public bool InsideHall => turns >= 0 && turns < 4
-            && x >= -3 + HalfWidth && x <= 15 - HalfWidth
+        public bool InsideHall => InsideZone(-3,15);
+        internal bool InsideZone(int left,int right) => turns >= 0 && turns < 4
+            && x >= left + HalfWidth && x <= right - HalfWidth
             && z >= -6 + HalfDepth && z <= 8 - HalfDepth;
 
         public bool Overlaps(Station other) =>
@@ -52,6 +53,26 @@ namespace Club
         public List<Station> stations = new List<Station>();
 
         public static ClubState NewGame() => new ClubState { version = 1, money = Budget };
+
+        // Zero in older XML means the club still occupies only the original hall.
+        public const int AnnexPrice=2400, AnnexVisits=10;
+        public int annexDay;
+        public bool Expanded => annexDay>0;
+        public bool CanExpand => !Expanded && paidVisits>=AnnexVisits && money>=AnnexPrice;
+        public int TodayExpansionCost => annexDay==Day ? AnnexPrice : 0;
+        public int TotalExpansionCost => Expanded ? AnnexPrice : 0;
+
+        public bool Expand()
+        {
+            if(!CanExpand) return false;
+            money-=AnnexPrice;
+            annexDay=Day;
+            return true;
+        }
+
+        // Keep the whole footprint on one side of the divider at x=16.
+        public bool FitsHall(Station spot) => spot.InsideHall || (Expanded && spot.InsideZone(17,31));
+
         public ComponentPack shipment, fitted;
         public Station worksite;
         public bool Building => fitted != ComponentPack.None;
@@ -100,7 +121,7 @@ namespace Club
 
         public bool FitPart()
         {
-            if (!Building || delivery != Delivery.Kit || !Compatible(shipment)) return false;
+            if (!Building || delivery != Delivery.Kit || !ValidBuild()) return false;
             if (shipment == ComponentPack.Flat || shipment == ComponentPack.Wide)
             {
                 worksite.equipment = shipment == ComponentPack.Wide ? Equipment.DirectDrive : Equipment.Standard;
@@ -138,7 +159,7 @@ namespace Club
             if ((delivery == Delivery.None) != (shipment == ComponentPack.None) ||
                 (shipment != ComponentPack.None && !Compatible(shipment))) return false;
             if (!Building) return true;
-            if (Required == ComponentPack.None || !worksite.InsideHall ||
+            if (Required == ComponentPack.None || !FitsHall(worksite) ||
                 worksite.sessionsSinceClean!=0 || worksite.equipment != Equipment.Standard || stations.Exists(worksite.Overlaps)) return false;
             return true;
         }
@@ -192,7 +213,7 @@ namespace Club
         }
 
         public bool CanPlace(Station spot) => ReadyToPlace &&
-            spot.sessionsSinceClean==0 && spot.equipment == Equipment.Standard && spot.InsideHall && !stations.Exists(spot.Overlaps);
+            spot.sessionsSinceClean==0 && spot.equipment == Equipment.Standard && FitsHall(spot) && !stations.Exists(spot.Overlaps);
 
         public bool Place(Station spot)
         {
@@ -243,13 +264,13 @@ namespace Club
             if (!ValidBuild()) return false;
             if (premiumVisits < 0 || premiumVisits > paidVisits ||
                 (premiumVisits > 0 && !stations.Exists(s => s.equipment == Equipment.DirectDrive))) return false;
-            if (money < 0 || money != Budget + Revenue - EquipmentPaid - TotalWages) return false;
+            if (money < 0 || money != Budget + Revenue - EquipmentPaid - TotalWages - TotalExpansionCost) return false;
             for (int i = 0; i < stations.Count; i++)
             {
                 if(stations[i].sessionsSinceClean<0 || stations[i].sessionsSinceClean>Station.CleaningInterval ||
                     (stations[i].NeedsCleaning && IsBusy(i))) return false;
                 var equipment = stations[i].equipment;
-                if (!stations[i].InsideHall || !Enum.IsDefined(typeof(Equipment), equipment) ||
+                if (!FitsHall(stations[i]) || !Enum.IsDefined(typeof(Equipment), equipment) ||
                     (equipment == Equipment.Pending && !IsBusy(i))) return false;
                 for (int j = 0; j < i; j++)
                     if (stations[i].Overlaps(stations[j])) return false;
