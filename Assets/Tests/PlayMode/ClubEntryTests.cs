@@ -1173,6 +1173,65 @@ namespace Club.Tests
         }
 
         [UnityTest]
+        public IEnumerator BlockedTechnicianLeavesManualCleaningAndPaidAccess()
+        {
+            yield return SceneManager.LoadSceneAsync("Club");
+            yield return null;
+            var camera=Camera.main;
+            var game=camera.GetComponent<ClubGame>();
+            var root=game.GetComponent<UIDocument>().rootVisualElement;
+            var flow=Object.FindAnyObjectByType<VisitorFlow>();
+            game.enabled=flow.enabled=false;
+            game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
+                "club-tight-"+System.Guid.NewGuid().ToString("N")+".xml");
+            var club=ClubState.NewGame();
+            // A legal gap of 25 cm on each side leaves the centre wheel inaccessible.
+            foreach(int x in new[]{4,-1,9})
+            {
+                Assert.IsTrue(club.Order() && club.Receive() && club.Unpack() && club.Place(new Station(x,2,0)));
+                if(x!=4) continue;
+                for(int cycle=0;cycle<15;cycle++)
+                {
+                    if(club.stations[0].NeedsCleaning) Assert.IsTrue(club.Clean(0));
+                    Assert.IsTrue(club.TryCheckIn(0) && club.Seat(0));
+                    club.Advance(ClubState.SessionLength);
+                }
+            }
+            Assert.IsTrue(club.HireAttendant() && club.Valid());
+            try
+            {
+                SaveSlot.Store(game.slot,club);
+                game.Pause();
+                Press(root,"load");
+                flow.enabled=false;
+                flow.Tick(.05f);
+                Assert.IsTrue(flow.Blocked && !game.Current.Available(0));
+                game.Act(0,true,false);
+                Press(root,"staff");
+                StringAssert.Contains("вручную",root.Q<Label>("staff-status").text);
+                yield return Capture("SideAccess");
+                game.Escape();
+                game.Escape();
+                Aim(camera,new Vector3(1,.03f,-1.56f),new Vector3(1,.92f,.5f));
+                game.Act(0,false,false);
+                yield return Capture("TightRow");
+                game.Act(0,true,false);
+                game.Act(1.25f,false,false);
+                Assert.IsTrue(game.Current.Available(0));
+                for(int i=0;i<650 && !game.Current.IsBusy(0);i++) flow.Tick(.05f);
+                Assert.IsTrue(game.Current.IsBusy(0) && !flow.Blocked);
+                Assert.AreEqual(club.money+club.StandardPrice,game.Current.money);
+                Assert.AreEqual(0,game.Current.TodayServices);
+                Assert.IsTrue(game.Current.Valid());
+            }
+            finally
+            {
+                System.IO.File.Delete(game.slot);
+                System.IO.File.Delete(game.slot+".bak");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator CleanAtTheSeatAfterReload()
         {
             yield return SceneManager.LoadSceneAsync("Club");
