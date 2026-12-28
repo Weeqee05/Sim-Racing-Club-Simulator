@@ -27,6 +27,119 @@ namespace Club.Tests
         }
 
         [NUnit.Framework.Test]
+        public void TelemetrySharesDeliveryAndRefundsOnceAtEveryStage()
+        {
+            var s=ClubWithSessions(0);
+            Check(!s.CanOrderTelemetry(-1) && !s.OrderTelemetry(1));
+            foreach(var stage in new[]{Delivery.InTransit,Delivery.Box,Delivery.Kit})
+            {
+                Check(s.OrderTelemetry(0) && s.telemetryTarget==1 && s.money==2400);
+                Check(!s.Order() && !s.BuyPart(ComponentPack.Steel) && !s.OrderTelemetry(0));
+                Check(!s.AdvanceDelivery(1) && !s.InstallTelemetry(0) && s.Available(0));
+                if(stage!=Delivery.InTransit) Check(s.AdvanceDelivery(2) && s.Available(0));
+                if(stage==Delivery.Kit) Check(s.Unpack() && !s.Available(0));
+                s=ReloadState(s);
+                Check(s.delivery==stage && s.TelemetryPending && s.EquipmentPaid==2600);
+                Check(!s.ReadyToPlace && !s.Place(new Station(10,2,0)) && !s.ReturnParts());
+                Check(s.CancelTelemetry() && !s.CancelTelemetry() && s.money==3000 && s.Available(0));
+                Check(s.Valid() && !s.TelemetryPending && s.delivery==Delivery.None && s.transitElapsed==0);
+            }
+            Check(s.OrderTelemetry(0) && s.EndAdmissions() && s.StartNextDay());
+            s=ReloadState(s);
+            Check(s.CancelTelemetry() && s.TodayCost==-600 && s.TodayNet==600);
+            Check(s.BuyPart(ComponentPack.Steel) && !s.CanOrderTelemetry(0) && s.Receive() && s.Unpack());
+            Check(s.Place(new Station(10,2,0)) && !s.OrderTelemetry(0) && s.ReturnParts());
+            Check(s.Order() && !s.OrderTelemetry(0) && !s.CancelTelemetry());
+        }
+
+        [NUnit.Framework.Test]
+        public void UnpackedTelemetryReservesOnlyItsTargetAndAllowsCleaning()
+        {
+            var s=ClubWithSessions(2);
+            Check(s.Order() && s.Receive() && s.Unpack() && s.Place(new Station(10,2,0)));
+            Check(s.TryCheckIn(0) && s.Seat(0) && s.OrderTelemetry(0));
+            Check(s.Receive() && !s.InstallTelemetry(0) && s.Unpack());
+            Check(!s.InstallTelemetry(1) && !s.InstallTelemetry(0) && s.Available(1));
+            s=ReloadState(s);
+            s.Advance(ClubState.SessionLength);
+            Check(s.stations[0].NeedsCleaning && !s.InstallTelemetry(0) && s.Clean(0));
+            Check(!s.Available(0) && !s.TryCheckIn(0) && s.Available(1));
+            Check(s.InstallTelemetry(0) && !s.CancelTelemetry() && !s.InstallTelemetry(0));
+            s=ReloadState(s);
+            Check(s.stations[0].telemetry && !s.stations[1].telemetry && s.Available(0));
+            Check(!s.OrderTelemetry(0) && s.OrderTelemetry(1) && s.telemetryTarget==2);
+            Check(s.money==100 && s.Receive() && s.Unpack() && !s.InstallTelemetry(0));
+            Check(s.InstallTelemetry(1) && s.EquipmentPaid==5200 && s.Valid());
+        }
+
+        [NUnit.Framework.Test]
+        public void TelemetryLocksReceiptsAndSurvivesAPendingUpgradeAndRepricing()
+        {
+            var s=ClubWithSessions(0);
+            Check(s.OrderTelemetry(0) && s.Receive() && s.Unpack() && s.InstallTelemetry(0));
+            Check(s.TryCheckIn(0) && !s.TryCheckIn(0) && s.Seat(0) && s.Upgrade(0));
+            Check(s.Rate(0)==100 && s.visits[0].telemetryPaid && s.ChargedRate(s.visits[0])==125);
+            s=ReloadState(s);
+            Check(s.StandardRevenue==100 && s.TodayTelemetryRevenue==25 && s.money==725);
+            s.Advance(ClubState.SessionLength);
+            Check(s.IsDirect(0) && s.stations[0].telemetry && s.EndAdmissions() && s.StartNextDay());
+            // Budget $175 buys the rig alone. The following guest can spend $200.
+            Check(s.NextGuest.budget==175 && s.TryCheckIn(0) && s.Seat(0));
+            Check(!s.visits[0].telemetryPaid && s.ChargedRate(s.visits[0])==175);
+            s.Advance(ClubState.SessionLength);
+            Check(s.TryCheckIn(0) && s.visits[0].telemetryPaid && s.SetPrices(120,200));
+            s=ReloadState(s);
+            Check(s.ChargedRate(s.visits[0])==200 && s.PremiumRevenue==350 && s.TodayTelemetryRevenue==25);
+            Check(s.TodayRevenue==375 && s.TodayNet==375 && s.TelemetryRevenue==50 && s.Revenue==500);
+            Check(s.money==1100 && s.EquipmentMargin==-3900);
+        }
+
+        [NUnit.Framework.Test]
+        public void TelemetryNeverExceedsBudgetEvenAfterARejectedArrival()
+        {
+            var s=ClubWithSessions(3);
+            Check(s.Clean(0) && s.Upgrade(0) && s.SetPrices(100,200));
+            Check(s.OrderTelemetry(0) && s.Receive() && s.Unpack() && s.InstallTelemetry(0));
+            Check(!s.NextGuest.Accepts(s.Rate(0)));
+            s.overBudget++;
+            Check(!s.NextGuest.Accepts(s.Rate(0)));
+            s.overBudget++;
+            Check(s.NextGuest.needsDirect && s.NextGuest.budget==200 && s.TryCheckIn(0));
+            s=ReloadState(s);
+            Check(s.ChargedRate(s.visits[0])==200 && !s.visits[0].telemetryPaid && s.TelemetryRevenue==0);
+            s.visits[0].telemetryPaid=true;
+            s.telemetrySales++;
+            s.money+=ClubState.TelemetryFee;
+            Check(!s.Valid());
+        }
+
+        [NUnit.Framework.Test]
+        public void RejectForgedTelemetryOrdersAndReceipts()
+        {
+            var s=ClubWithSessions(0);
+            Check(s.Order() && s.Receive() && s.Unpack());
+            var fake=new Station(10,2,0) {telemetry=true};
+            Check(!s.Place(fake) && s.Valid());
+            s=ClubWithSessions(0);
+            Check(s.OrderTelemetry(0));
+            s.telemetryTarget=-1;
+            Check(!s.Valid() && !s.CancelTelemetry());
+            s.telemetryTarget=2;
+            Check(!s.Valid() && !s.CancelTelemetry());
+            s.telemetryTarget=1;
+            s.shipment=ComponentPack.Steel;
+            Check(!s.Valid() && !s.CancelTelemetry());
+            s.shipment=ComponentPack.None;
+            Check(s.Receive() && s.Unpack() && s.InstallTelemetry(0) && s.TryCheckIn(0) && s.Valid());
+            s.visits[0].telemetryPaid=false;
+            Check(!s.Valid());
+            s.visits[0].telemetryPaid=true;
+            s.telemetrySales++;
+            s.money+=ClubState.TelemetryFee;
+            Check(!s.Valid());
+        }
+
+        [NUnit.Framework.Test]
         public void AnnexChargesOnceAtClosingAndCarriesAcrossShifts()
         {
             var s=ClubWithSessions(9);
@@ -191,6 +304,7 @@ namespace Club.Tests
                 "<stations><Station><x>4</x><z>2</z></Station></stations></ClubState>";
             using var stream=new MemoryStream(System.Text.Encoding.UTF8.GetBytes(old));
             var s=SaveSlot.Read(stream);
+            Check(!s.TelemetryPending && !s.stations[0].telemetry && s.TelemetryRevenue==0);
             Check(!s.Expanded && s.TotalExpansionCost==0 && s.TodayExpansionCost==0);
             Check(!s.AttendantHired && s.TotalWages==0 && s.TodayServices==0 && s.CanHireAttendant);
             s.servicesThisShift=1;

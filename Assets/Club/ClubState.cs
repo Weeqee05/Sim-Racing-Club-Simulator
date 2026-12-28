@@ -16,11 +16,13 @@ namespace Club
     {
         public int x, z, turns;
         public Equipment equipment;
+        public bool telemetry;
         public const int CleaningInterval=3;
         public int sessionsSinceClean;
         public bool NeedsCleaning => sessionsSinceClean>=CleaningInterval;
         public Station(int x, int z, int turns)
         {
+            telemetry=false;
             sessionsSinceClean=0;
             equipment = Equipment.Standard;
             this.x = x;
@@ -78,7 +80,49 @@ namespace Club
         public bool Building => fitted != ComponentPack.None;
         public bool Modular => Building || shipment != ComponentPack.None;
         public bool CanOrder => !Modular && delivery == Delivery.None && money >= Price;
-        public bool ReadyToPlace => delivery == Delivery.Kit && !Building;
+        public bool ReadyToPlace => delivery == Delivery.Kit && !Building && !TelemetryPending;
+
+        public const int TelemetryPrice=600, TelemetryFee=25;
+        // One-based so that old saves have no pending T1 order.
+        public int telemetryTarget;
+        public bool TelemetryPending => telemetryTarget>0;
+        public bool CanOrderTelemetry(int index) => !Modular && delivery==Delivery.None && !TelemetryPending &&
+            index>=0 && index<stations.Count && !stations[index].telemetry && money>=TelemetryPrice;
+
+        public bool OrderTelemetry(int index)
+        {
+            if(!CanOrderTelemetry(index)) return false;
+            money-=TelemetryPrice;
+            telemetryTarget=index+1;
+            delivery=Delivery.InTransit;
+            return true;
+        }
+
+        bool ValidTelemetryOrder() => TelemetryPending && telemetryTarget<=stations.Count &&
+            !stations[telemetryTarget-1].telemetry && !Modular &&
+            (delivery==Delivery.InTransit || delivery==Delivery.Box || delivery==Delivery.Kit);
+
+        public bool InstallTelemetry(int index)
+        {
+            if(delivery!=Delivery.Kit || !ValidTelemetryOrder() || index!=telemetryTarget-1 ||
+                IsBusy(index) || stations[index].NeedsCleaning) return false;
+            var rig=stations[index];
+            rig.telemetry=true;
+            stations[index]=rig;
+            telemetryTarget=0;
+            delivery=Delivery.None;
+            return true;
+        }
+
+        public bool CancelTelemetry()
+        {
+            if(!ValidTelemetryOrder() || money>int.MaxValue-TelemetryPrice) return false;
+            money+=TelemetryPrice;
+            telemetryTarget=0;
+            transitElapsed=0;
+            delivery=Delivery.None;
+            return true;
+        }
 
         public static int Cost(ComponentPack pack) => pack switch
         {
@@ -155,6 +199,7 @@ namespace Club
 
         bool ValidBuild()
         {
+            if(worksite.telemetry) return false;
             if (!Modular) return true;
             if ((delivery == Delivery.None) != (shipment == ComponentPack.None) ||
                 (shipment != ComponentPack.None && !Compatible(shipment))) return false;
@@ -213,7 +258,8 @@ namespace Club
         }
 
         public bool CanPlace(Station spot) => ReadyToPlace &&
-            spot.sessionsSinceClean==0 && spot.equipment == Equipment.Standard && FitsHall(spot) && !stations.Exists(spot.Overlaps);
+            !spot.telemetry && spot.sessionsSinceClean==0 && spot.equipment == Equipment.Standard &&
+            FitsHall(spot) && !stations.Exists(spot.Overlaps);
 
         public bool Place(Station spot)
         {
@@ -231,7 +277,7 @@ namespace Club
 
         public long StandardRevenue => (long)(paidVisits-premiumVisits)*Fee+standardSales.StandardDelta;
         public long PremiumRevenue => (long)premiumVisits*DirectFee+premiumSales.PremiumDelta;
-        public long Revenue => StandardRevenue + PremiumRevenue;
+        public long Revenue => StandardRevenue + PremiumRevenue + TelemetryRevenue;
         // Pending purchases count once and refunds leave the total.
         public long EquipmentMargin => Revenue-EquipmentPaid;
         public long DirectUplift => PremiumRevenue-(long)premiumVisits*Fee-directAlternatives.StandardDelta;
@@ -247,11 +293,15 @@ namespace Club
         {
             get
             {
-                int kits = stations.Count + (delivery == Delivery.None || Modular ? 0 : 1);
+                int kits = stations.Count + (delivery == Delivery.None || Modular || TelemetryPending ? 0 : 1);
                 int upgrades = 0;
+                int screens = TelemetryPending ? 1 : 0;
                 foreach(var station in stations)
+                {
                     if(station.equipment!=Equipment.Standard) upgrades++;
-                return kits*Price + upgrades*UpgradePrice + PartsPaid;
+                    if(station.telemetry) screens++;
+                }
+                return kits*Price + upgrades*UpgradePrice + PartsPaid + screens*TelemetryPrice;
             }
         }
 
@@ -261,7 +311,7 @@ namespace Club
                 stations == null || stations.Count > 32 || !ValidVisits()) return false;
             if (!(transitElapsed >= 0 && transitElapsed < TransitSeconds) ||
                 (delivery != Delivery.InTransit && transitElapsed != 0)) return false;
-            if (!ValidBuild()) return false;
+            if (!ValidBuild() || (telemetryTarget!=0 && (!ValidTelemetryOrder() || money>int.MaxValue-TelemetryPrice))) return false;
             if (premiumVisits < 0 || premiumVisits > paidVisits ||
                 (premiumVisits > 0 && !stations.Exists(s => s.equipment == Equipment.DirectDrive))) return false;
             if (money < 0 || money != Budget + Revenue - EquipmentPaid - TotalWages - TotalExpansionCost) return false;
