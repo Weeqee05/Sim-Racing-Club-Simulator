@@ -5,12 +5,119 @@ namespace Club.Tests
     {
         static void Check(bool ok) { if (!ok) throw new System.Exception("Session invariant"); }
 
-        static ClubState ReloadPrices(ClubState state)
+        static ClubState ReloadState(ClubState state)
         {
             using var stream=new MemoryStream();
             SaveSlot.Write(stream,state);
             stream.Position=0;
             return SaveSlot.Read(stream);
+        }
+
+        [NUnit.Framework.Test]
+        public void AttendantRequiresAnOpenClubAnInstalledRigAndEnoughCash()
+        {
+            var s=ClubState.NewGame();
+            Check(!s.CanHireAttendant && !s.HireAttendant() && s.money==ClubState.Budget);
+            Check(s.Order() && s.Receive() && s.Unpack() && !s.HireAttendant());
+            Check(s.Place(new Station(4,2,0)) && s.Upgrade(0) && s.EndAdmissions());
+            Check(!s.CanHireAttendant && !s.HireAttendant() && s.TotalWages==0);
+            Check(s.StartNextDay() && s.money==1200);
+            for(int shift=0;shift<8;shift++)
+            {
+                Check(s.CanHireAttendant && s.HireAttendant() && !s.CanHireAttendant);
+                Check(!s.HireAttendant() && s.TodayNet==-150 && s.TodayCost==0);
+                Check(s.EndAdmissions() && s.StartNextDay() && !s.AttendantHired);
+            }
+            s=ReloadState(s);
+            Check(s.money==0 && !s.CanHireAttendant && !s.HireAttendant());
+            Check(s.TotalWages==1200 && s.TodayWages==0 && s.TodayNet==0 && s.EquipmentMargin==-3800);
+        }
+
+        [NUnit.Framework.Test]
+        public void HiringDuringAssemblyLeavesTheIncompleteRigRefundable()
+        {
+            var s=ClubState.NewGame();
+            Check(s.Order() && s.Receive() && s.Unpack() && s.Place(new Station(3,2,0)));
+            for(int i=0;i<8;i++)
+            {
+                Check(s.TryCheckIn(0) && s.Seat(0));
+                s.Advance(ClubState.SessionLength);
+                if(s.stations[0].NeedsCleaning) Check(s.Clean(0));
+            }
+            Check(s.BuyPart(ComponentPack.Profile) && s.Receive() && s.Unpack() && s.Place(new Station(10,2,0)));
+            Check(s.BuyPart(ComponentPack.Direct) && s.Receive() && s.Unpack() && s.FitPart());
+            Check(s.CanBuy(ComponentPack.Wide) && s.HireAttendant() && !s.CanBuy(ComponentPack.Wide));
+            s=ReloadState(s);
+            Check(s.money==1450 && s.PartsPaid==2200 && s.ReturnParts() && !s.ReturnParts());
+            Check(s.money==3650 && s.TotalWages==150 && s.AttendantHired && s.Available(0) && s.Valid());
+        }
+
+        [NUnit.Framework.Test]
+        public void PaidAttendantFinishesLastRigAfterClosingWithoutRenewingOnReload()
+        {
+            var s=ClubState.NewGame();
+            Check(s.Order() && s.Receive() && s.Unpack() && s.Place(new Station(4,2,0)));
+            Check(s.HireAttendant() && s.TodayWages==150 && s.money==2850);
+            Check(!s.ServiceRig(-1) && !s.ServiceRig(1) && !s.ServiceRig(0));
+            for(int i=0;i<Station.CleaningInterval;i++)
+            {
+                Check(s.TryCheckIn(0) && s.Seat(0) && !s.ServiceRig(0));
+                if(i+1<Station.CleaningInterval) s.Advance(ClubState.SessionLength);
+            }
+            Check(s.EndAdmissions() && !s.StartNextDay() && s.AttendantHired);
+            s=ReloadState(ReloadState(s));
+            Check(s.TodayServices==0 && s.TotalWages==150 && !s.HireAttendant());
+            s.Advance(ClubState.SessionLength);
+            Check(s.ServiceRig(0) && !s.ServiceRig(0) && s.Available(0));
+            s=ReloadState(s);
+            Check(s.TodayServices==1 && s.TodayCost==2000 && s.TodayNet==-1850 && s.money==3150);
+            Check(s.StartNextDay() && !s.AttendantHired && s.TodayServices==0 && s.TodayWages==0);
+            s=ReloadState(s);
+            Check(s.TodayNet==0 && s.TotalWages==150 && s.money==3150 && s.CanHireAttendant);
+            Check(s.HireAttendant() && s.TotalWages==300 && s.money==3000 && s.Valid());
+        }
+
+        [NUnit.Framework.Test]
+        public void CarriedDirtCanBeServicedOnceAndManualCleaningEarnsNoService()
+        {
+            var s=ClubState.NewGame();
+            foreach(int x in new[]{3,10})
+                Check(s.Order() && s.Receive() && s.Unpack() && s.Place(new Station(x,2,0)));
+            for(int i=0;i<Station.CleaningInterval;i++)
+            {
+                Check(s.TryCheckIn(0) && s.Seat(0) && s.TryCheckIn(1) && s.Seat(1));
+                s.Advance(ClubState.SessionLength);
+            }
+            Check(s.EndAdmissions() && s.StartNextDay() && !s.ServiceRig(0) && !s.Available(0));
+            Check(s.HireAttendant() && s.Clean(1) && !s.ServiceRig(1) && s.TodayServices==0);
+            Check(s.ServiceRig(0) && !s.Clean(0));
+            s=ReloadState(s);
+            Check(s.TodayServices==1 && s.TodaySessions==0 && s.TodayNet==-150);
+        }
+
+        [NUnit.Framework.Test]
+        public void LegacyPayrollDefaultsAndInvalidShiftRecords()
+        {
+            const string old="<ClubState><version>1</version><money>3000</money>"+
+                "<stations><Station><x>4</x><z>2</z></Station></stations></ClubState>";
+            using var stream=new MemoryStream(System.Text.Encoding.UTF8.GetBytes(old));
+            var s=SaveSlot.Read(stream);
+            Check(!s.AttendantHired && s.TotalWages==0 && s.TodayServices==0 && s.CanHireAttendant);
+            s.servicesThisShift=1;
+            Check(!s.Valid());
+            s.servicesThisShift=0;
+            Check(s.HireAttendant() && s.Valid());
+            s.money+=ClubState.AttendantWage;
+            Check(!s.Valid());
+            s.money-=ClubState.AttendantWage;
+            s.servicesThisShift=-1;
+            Check(!s.Valid());
+            s.servicesThisShift=1;
+            Check(!s.Valid());
+            s.servicesThisShift=0;
+            s.priorAttendantShifts=1;
+            s.money-=ClubState.AttendantWage;
+            Check(!s.Valid());
         }
 
         [NUnit.Framework.Test]
@@ -32,7 +139,7 @@ namespace Club.Tests
             }
             Check(s.Upgrade(1) && s.AdmissionDelaySeconds==5 && s.EndAdmissions());
             Check(s.SetPrices(120,200) && !s.TryCheckIn(0) && s.TodayRevenue==810);
-            s=ReloadPrices(s);
+            s=ReloadState(s);
             Check(s.closed && s.Rate(0)==120 && s.Rate(1)==200 && s.StartNextDay());
             Check(s.AdmissionDelaySeconds==4 && s.PreviewDelay(90,150)==2);
             Check(s.SetPrices(90,150) && s.AdmissionDelaySeconds==2 && s.TodayNet==0);
@@ -47,17 +154,17 @@ namespace Club.Tests
             Check(s.ChargedRate(s.visits[0])==120 && s.Rate(0)==90 && s.Seat(0));
             s.Advance(30);
             Check(s.TryCheckIn(0) && s.Upgrade(0) && s.Seat(0) && !s.IsDirect(0));
-            s=ReloadPrices(s);
+            s=ReloadState(s);
             Check(s.ChargedRate(s.visits[0])==90 && s.TodayStandardRevenue==210);
             s.Advance(30);
             Check(s.IsDirect(0) && s.TryCheckIn(0) && !s.TryCheckIn(0) && s.Seat(0));
             Check(s.SetPrices(120,200) && s.EndAdmissions());
-            s=ReloadPrices(s);
+            s=ReloadState(s);
             Check(s.ChargedRate(s.visits[0])==150 && s.Rate(0)==200 && s.DirectUplift==60);
             Check(s.TodayPremiumRevenue==150 && s.TodayRevenue==360 && s.money==1560);
             s.Advance(30);
             Check(s.Clean(0) && s.StartNextDay() && s.TryCheckIn(0));
-            s=ReloadPrices(s);
+            s=ReloadState(s);
             Check(s.TodayStandardRevenue==0 && s.TodayPremiumRevenue==200 && s.TodayNet==200);
             Check(s.StandardRevenue==210 && s.PremiumRevenue==350 && s.DirectUplift==140);
             Check(s.EquipmentMargin==-3240 && s.money==1760);
@@ -83,7 +190,7 @@ namespace Club.Tests
                 }
                 else s.overBudget++;
                 if(i==4) Check(s.paidVisits==2 && s.Walkouts==3 && s.EndAdmissions() && s.StartNextDay());
-                s=ReloadPrices(s);
+                s=ReloadState(s);
             }
             Check(s.overBudget==3 && s.missingDirect==0 && s.premiumVisits==3);
             Check(s.Revenue==600 && s.TodayRevenue==200 && s.NextGuest.Accepts(200));
