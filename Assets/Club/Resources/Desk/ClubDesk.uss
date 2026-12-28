@@ -112,12 +112,13 @@
     border-bottom-width: 3px;
     border-bottom-color: transparent;
 }
-#rail #seat { width: 162px; }
-#rail #parts { width: 213px; }
-#rail #floor { width: 177px; }
-#rail #day { width: 134px; }
-#rail #report { width: 191px; }
-#rail #prices { width: 157px; }
+#rail #seat { width: 145px; }
+#rail #parts { width: 204px; }
+#rail #floor { width: 154px; }
+#rail #day { width: 126px; }
+#rail #report { width: 168px; }
+#rail #prices { width: 140px; }
+#rail #staff { width: 151px; }
 #rail .current { background-color: white; border-bottom-color: var(--blue); color: var(--blue); }
 #rail Button:hover { background-color: #d7e6f5; }
 #rail Button:focus { background-color: #c9dff6; border-bottom-color: #104783; }
@@ -219,3 +220,8 @@
 .shift-total { flex-direction: row; height: 48px; align-items: center; justify-content: space-between; }
 .shift-sheet Button { height: 46px; padding-left: 45px; -unity-text-align: middle-left; align-self: flex-end; min-width: 240px; }
 .shift-sheet .sub { color: var(--quiet); }
+.with-wages .shift-line { height: 51px; }
+.staff-copy, .staff-status { white-space: normal; color: var(--quiet); height: 98px; }
+.staff-status { color: var(--blue); }
+#hire-actions { justify-content: flex-end; }
+#hire-actions Button { width: 208px; margin-left: 12px; padding: 0 14px; align-self: center; }

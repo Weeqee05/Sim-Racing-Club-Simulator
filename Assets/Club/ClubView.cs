@@ -28,6 +28,7 @@ namespace Club
         string lastHint;
         VisualElement rail,workspace,front;
         Button first;
+        Action cancelStaffReview;
         bool english;
         string T(string ru,string en)=>english?en:ru;
 
@@ -102,6 +103,10 @@ namespace Club
                     case "open-day":Path(false,5,10,19,10,19,21,5,21,5,10);Path(false,8,10,8,7,10,4,14,4,16,7);Path(false,12,15,12,17);break;
                     case "report":Path(false,3,3,3,21,21,21);Path(false,8,16,8,11);Path(false,13,16,13,5);Path(false,18,16,18,8);break;
                     case "prices":Path(false,3,3,12,3,22,13,13,22,3,12,3,3);Path(false,7,7,8,7,8,8,7,8,7,7);break;
+                    case "staff":
+                        Path(false,12,3,15,4,16,7,15,10,12,11,9,10,8,7,9,4,12,3);
+                        Path(false,4,21,4,18,6,15,10,14,12,17,14,14,18,15,20,18,20,21,4,21);
+                        break;
                     case "check":Path(false,3,12,9,18,21,5);break;
                     case "parts":Path(false,3,7,12,3,21,7,21,17,12,21,3,17,3,7,12,11,21,7);Path(false,12,11,12,21);Path(false,8,5,16,9);break;
                     case "cart":Path(false,2,4,5,4,8,15,19,15,22,7,6,7);Path(false,10,19,10,20);Path(false,18,19,18,20);break;
@@ -186,6 +191,7 @@ namespace Club
 
         void Reset(bool play=false,bool side=false)
         {
+            cancelStaffReview=null;
             first=null;
             rail=workspace=front=taskbar=null;
             Message("");
@@ -594,10 +600,95 @@ namespace Club
             FocusControl("s1-"+standard);
         }
 
+        public bool CancelStaffConfirmation()
+        {
+            if(cancelStaffReview==null) return false;
+            var restore=cancelStaffReview;
+            cancelStaffReview=null;
+            restore();
+            return true;
+        }
+
+        public void Staff(string funds,ClubState state,int wage,bool hired,int services,string status,Action hire,Action cancel)
+        {
+            var row=Catalogue(T("Персонал","Staff"),funds,T("День ","Day ")+state.Day+
+                T("   ·   Наём до начала следующего дня, без автопродления.",
+                  "   ·   The shift ends when the next day starts. No automatic renewal."),"staff");
+            var job=Box(row,"shift-sheet");
+            var pay=Box(row,"shift-sheet");
+            void Line(VisualElement parent,string caption,string value,string id)
+            {
+                var line=Box(parent,"row between shift-line");
+                Write(line,caption,18);
+                Write(line,value,21,"",bold).name=id;
+            }
+            Write(job,T("Техник по уборке","Cleaning technician"),23,"shift-caption",bold);
+            Write(job,T("Протирает рули и кресла по очереди, даже после закрытия клуба. Вы можете помочь с уборкой.",
+                "Cleans each rig in turn, even after closing. You can help by wiping down a wheel and seat yourself."),18,"staff-copy");
+            int dirty=0;
+            foreach(var rig in state.stations) if(rig.NeedsCleaning) dirty++;
+            Line(job,T("Ждут уборки","Rigs needing cleaning"),dirty.ToString(),"staff-queue");
+            Line(job,T("Уборок за смену","Cleanings this shift"),services.ToString(),"staff-services");
+            Write(job,status,19,"staff-status",bold).name="staff-status";
+
+            Write(pay,T("Оплата смены","Shift pay"),23,"shift-caption",bold);
+            Line(pay,hired?T("Выплачено","Paid"):T("К выплате при найме","Due on hire"),"$"+wage,"staff-wage");
+            if(!hired)
+            {
+                int remaining=state.money-wage;
+                Line(pay,remaining>=0?T("Останется на счёте","Balance after hire"):T("Не хватает","Short by"),
+                    "$"+Math.Abs(remaining),"staff-after");
+            }
+            string reason=hired?T("Смена оплачена. Повторного списания не будет.","Shift paid. No further charge today."):
+                state.closed?T("Нанять техника можно только в открытом клубе.","Open the club before hiring a technician."):
+                state.stations.Count==0?T("Сначала установите хотя бы один кокпит.","Install at least one rig before hiring."):
+                state.money<wage?T("Недостаточно средств для оплаты смены.","Insufficient funds to pay for this shift."):"";
+            bool available=reason.Length==0;
+            var prompt=Write(pay,reason,18,"staff-copy",bold);
+            prompt.name="hire-prompt";
+            Spacer(pay);
+            var actions=Box(pay,"row","hire-actions");
+            void OfferHire()
+            {
+                actions.Clear();
+                prompt.text=available?T("Зарплата списывается сразу после подтверждения.",
+                    "The wage is charged as soon as you confirm."):reason;
+                AddButton(actions,"hire-staff",hired?T("На смене","On duty"):T("Нанять на смену","Hire for shift"),
+                    Review,available,true);
+            }
+            void Review()
+            {
+                if(!available || actions.panel==null || cancelStaffReview!=null) return;
+                var back=taskbar.Q<Button>("back");
+                string previous=back?.text;
+                if(back!=null) back.text=T("Назад","Back");
+                prompt.text=T("Нанять техника и списать $","Hire the technician and pay $")+wage+T(" сейчас?"," now?");
+                actions.Clear();
+                void Restore()
+                {
+                    if(back!=null) back.text=previous;
+                    OfferHire();
+                    FocusControl("hire-staff");
+                }
+                cancelStaffReview=Restore;
+                AddButton(actions,"confirm-hire",T("Оплатить $","Pay $")+wage,()=>
+                {
+                    if(cancelStaffReview!=Restore) return;
+                    cancelStaffReview=null;
+                    hire();
+                },true,true);
+                // A second click at the original position must never confirm a payment.
+                AddButton(actions,"cancel-hire",T("Отмена","Cancel"),cancel,true);
+                FocusControl("cancel-hire");
+            }
+            OfferHire();
+        }
+
         public void Shift(VisualElement row,ClubState state,bool closing,Action toggle,
-            long? standardRevenue=null,long? directRevenue=null)
+            long? standardRevenue=null,long? directRevenue=null,int wages=0)
         {
             var ledger=Box(row,"shift-sheet");
+            if(wages>0) ledger.AddToClassList("with-wages");
             string Signed(long n)=>(n<0?"−$":n>0?"+$":"$")+Math.Abs(n);
             void Line(string id,string caption,string value,bool strong=false)
             {
@@ -609,6 +700,7 @@ namespace Club
             Line("day-start",T("На начало дня","Opening funds"),"$"+(state.money-state.TodayNet));
             Line("day-sales",T("Выручка","Revenue"),Signed(state.TodayRevenue));
             Line("day-cost",T("Оборудование","Equipment"),Signed(-state.TodayCost));
+            if(wages>0) Line("day-wages",T("Зарплата","Wages"),Signed(-wages));
             Line("day-net",T("Изменение баланса","Net cash flow"),Signed(state.TodayNet),true);
             Spacer(ledger);
             var total=Box(ledger,"shift-total");
