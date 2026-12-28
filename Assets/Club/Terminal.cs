@@ -228,7 +228,6 @@ namespace Club
             models.Add(labelMesh.name,labelMesh);
             sticker=Part(box,"Shipping label",labelMesh,Dark);
             sticker.GetComponent<Renderer>().sharedMaterial=paper;
-            sticker.localPosition=new Vector3(.503f,.067f,0);
             return box.gameObject;
         }
 
@@ -247,7 +246,12 @@ namespace Club
             parcel.transform.localScale=size;
             // Dedicated PET strapping distinguishes frame, controls and display cartons.
             Paint(PackingBand).color=Tint(target>0?"267464":full?"23282B":frame?PackingBand:controls?"255882":"AD4A26");
-            sticker.localScale=new Vector3(1,.21f/size.y,.42f/size.z);
+            // A lid flap only fits 16 cm between tape and strap. Keep the full 2:1
+            // print on the approach face, inside both bands and below the tape return.
+            float width=target>0?.382f:.42f;
+            sticker.localPosition=new Vector3(.503f,target>0?.05f:.067f,0);
+            sticker.localScale=new Vector3(1,width*.5f/size.y,width/size.z);
+            sticker.GetComponent<Renderer>().sharedMaterial.color=target>0?Color.white*1.42f:Color.white;
             if(target>0)
             {
                 packNumber.text="T1   /   "+T("Место ","Rig ")+target;

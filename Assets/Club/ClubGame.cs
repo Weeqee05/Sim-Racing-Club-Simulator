@@ -765,10 +765,10 @@ namespace Club
                 if(index>=0 && state.TelemetryPending && state.delivery==Delivery.Kit)
                 {
                     if(index+1!=state.telemetryTarget)
-                        return T("T1 заказан для места ","T1 is for rig ")+state.telemetryTarget;
+                        return T("Место ","Rig ")+(index+1)+T(" · T1 для места "," · T1 is for rig ")+state.telemetryTarget;
                     if(state.IsBusy(index) || !room.Vacated(index) || room.Service.AssignedRig==index)
                         return T("Дождитесь освобождения места","Wait for a clear rig");
-                    if(!use) return T("E    Установить экран T1","E    Fit T1 display");
+                    if(!use) return T("E    Установить T1 на место ","E    Fit T1 on rig ")+(index+1);
                     if(state.InstallTelemetry(index))
                     {
                         room.SyncEquipment(index);
