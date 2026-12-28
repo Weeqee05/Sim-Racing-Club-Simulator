@@ -82,6 +82,33 @@ namespace Club
         public long startLost;
         public bool closed;
         public int Day => completedDays+1;
+
+        // Legacy slots default to zero paid shifts. Keep the active contract
+        // until the next opening, even while the last drivers finish.
+        public const int AttendantWage=150;
+        public int priorAttendantShifts, servicesThisShift;
+        public bool attendantOnDuty;
+        public bool AttendantHired => attendantOnDuty;
+        public bool CanHireAttendant => !closed && !AttendantHired && stations.Count>0 && money>=AttendantWage;
+        public int TodayServices => servicesThisShift;
+        public int TodayWages => AttendantHired ? AttendantWage : 0;
+        public long TotalWages => (long)priorAttendantShifts*AttendantWage+TodayWages;
+
+        public bool HireAttendant()
+        {
+            if(!CanHireAttendant) return false;
+            money-=AttendantWage;
+            attendantOnDuty=true;
+            return true;
+        }
+
+        public bool ServiceRig(int index)
+        {
+            if(!AttendantHired || !Clean(index)) return false;
+            servicesThisShift++;
+            return true;
+        }
+
         // Regulars arrive sooner when another rig is free. Only past shifts count.
         int DiscountedTiers(int standard,int premium)
         {
@@ -101,7 +128,7 @@ namespace Club
         public long TodayPremiumRevenue => (long)TodayDirect*DirectFee+premiumSales.Except(startPremiumSales).PremiumDelta;
         public long TodayRevenue => TodayStandardRevenue+TodayPremiumRevenue;
         public int TodayCost => EquipmentPaid-startEquipment;
-        public long TodayNet => TodayRevenue-TodayCost;
+        public long TodayNet => TodayRevenue-TodayCost-TodayWages;
         public bool StartNextDay()
         {
             if(!closed || visits.Count!=0 || completedDays>=int.MaxValue-1) return false;
@@ -111,6 +138,9 @@ namespace Club
             startPremiumSales=premiumSales;
             startEquipment=EquipmentPaid;
             startLost=Walkouts;
+            if(AttendantHired) priorAttendantShifts++;
+            attendantOnDuty=false;
+            servicesThisShift=0;
             completedDays++;
             closed=false;
             return true;
@@ -130,9 +160,16 @@ namespace Club
                 TodayDirect>TodaySessions || TodaySessions<visits.Count || startLost<0 ||
                 startLost>Walkouts || startLost>2L*startPaid || startEquipment<0) return false;
             if(completedDays==0 && (startPaid!=0 || startEquipment!=0)) return false;
+            if(priorAttendantShifts<0 || priorAttendantShifts>completedDays ||
+                (priorAttendantShifts>0 && startEquipment<Price) || (TotalWages>0 && stations.Count==0) ||
+                TodayServices<0 || (!AttendantHired && TodayServices!=0)) return false;
+            // Up to one full cleaning interval per rig can carry into this shift.
+            int carried=Math.Min(startPaid,stations.Count*Station.CleaningInterval);
+            if(TodayServices>(carried+TodaySessions-visits.Count)/Station.CleaningInterval) return false;
             if(!startStandardSales.Fits(startPaid-startPremium) || !startPremiumSales.Fits(startPremium)) return false;
             long opening=Budget+(long)(startPaid-startPremium)*Fee+startStandardSales.StandardDelta
-                +(long)startPremium*DirectFee+startPremiumSales.PremiumDelta-startEquipment;
+                +(long)startPremium*DirectFee+startPremiumSales.PremiumDelta-startEquipment
+                -(long)priorAttendantShifts*AttendantWage;
             return opening>=0 && opening<=int.MaxValue;
         }
         // Missing counters in v1 saves default to zero. A walkout advances demand

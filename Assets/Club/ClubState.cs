@@ -243,7 +243,7 @@ namespace Club
             if (!ValidBuild()) return false;
             if (premiumVisits < 0 || premiumVisits > paidVisits ||
                 (premiumVisits > 0 && !stations.Exists(s => s.equipment == Equipment.DirectDrive))) return false;
-            if (money < 0 || money != Budget + Revenue - EquipmentPaid) return false;
+            if (money < 0 || money != Budget + Revenue - EquipmentPaid - TotalWages) return false;
             for (int i = 0; i < stations.Count; i++)
             {
                 if(stations[i].sessionsSinceClean<0 || stations[i].sessionsSinceClean>Station.CleaningInterval ||
