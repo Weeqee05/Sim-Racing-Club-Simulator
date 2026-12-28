@@ -176,6 +176,7 @@
 #bill .estimate { margin-top: 12px; height: 38px; border-top-width: 1px; border-top-color: var(--line); }
 .entry { height: 50px; border-bottom-width: 1px; border-bottom-color: var(--line); padding: 0 8px; }
 .compact-ledger .entry { height: 40px; }
+.full-ledger .entry { height: 36px; }
 .entry.subtotal { background-color: var(--pale); }
 .entry .muted { color: var(--quiet); }
 #site { width: 538px; height: 409px; color: var(--quiet); }
@@ -189,11 +190,19 @@
 #layout .pin:active { background-color: #96c4ea; }
 #layout .monitor { position: absolute; background-color: #2c546f; }
 .club .occupied { position: absolute; color: #933621; left: 0; right: 0; -unity-text-align: middle-center; }
-#inspection, #annex-review { width: 494px; height: 404px; padding: 12px 14px 12px 32px; border-left-width: 1px; border-left-color: var(--line); }
+#inspection, #annex-review, #telemetry-review { width: 494px; height: 404px; padding: 12px 14px 12px 32px; border-left-width: 1px; border-left-color: var(--line); }
 #section #expand { width: 312px; flex-shrink: 0; height: 40px; }
-#annex-review Button { width: 214px; }
+#annex-review Button, #telemetry-review Button { width: 214px; }
+#rig-profile { height: 132px; margin-bottom: 10px; }
+#rig-profile Image { width: 212px; height: 125px; }
+#rig-profile .spec-lines { width: 215px; height: 105px; justify-content: space-around; }
+#inspection .rig-option { height: 62px; border-top-width: 1px; border-top-color: var(--line); }
+#inspection .rig-option Button { width: 195px; padding: 0 10px; }
+#inspection #return-telemetry { color: #8c4327; }
 #inspection .gain { color: var(--green); }
 #inspection .explanation { color: var(--quiet); height: 43px; white-space: normal; margin-bottom: 6px; }
+#telemetry-review .terms { height: 69px; white-space: normal; }
+#telemetry-review .instructions { height: 123px; color: var(--quiet); white-space: normal; }
 #price-list { width: 1032px; height: 414px; }
 .price-head { height: 46px; color: var(--quiet); }
 .price-row { height: 112px; border-bottom-width: 1px; border-bottom-color: var(--line); }
@@ -222,6 +231,7 @@
 .shift-sheet { width: 492px; height: 410px; padding: 14px 0 20px; }
 .shift-caption { height: 36px; }
 .shift-line, .tier-caption, .shift-count { height: 63px; border-bottom-color: var(--line); border-bottom-width: 1px; }
+.with-telemetry .tier-caption, .with-telemetry .shift-count { height: 50px; }
 .shift-total { flex-direction: row; height: 48px; align-items: center; justify-content: space-between; }
 .shift-sheet Button { height: 46px; padding-left: 45px; -unity-text-align: middle-left; align-self: flex-end; min-width: 240px; }
 .shift-sheet .sub { color: var(--quiet); }
