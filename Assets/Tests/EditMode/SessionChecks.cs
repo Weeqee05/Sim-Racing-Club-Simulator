@@ -13,6 +13,95 @@ namespace Club.Tests
             return SaveSlot.Read(stream);
         }
 
+        static ClubState ClubWithSessions(int count)
+        {
+            var s=ClubState.NewGame();
+            Check(s.Order() && s.Receive() && s.Unpack() && s.Place(new Station(4,2,0)));
+            for(int i=0;i<count;i++)
+            {
+                if(s.stations[0].NeedsCleaning) Check(s.Clean(0));
+                Check(s.TryCheckIn(0) && s.Seat(0));
+                s.Advance(ClubState.SessionLength);
+            }
+            return s;
+        }
+
+        [NUnit.Framework.Test]
+        public void AnnexChargesOnceAtClosingAndCarriesAcrossShifts()
+        {
+            var s=ClubWithSessions(9);
+            Check(!s.CanExpand && !s.Expand() && s.money==3900);
+            Check(s.Clean(0) && s.TryCheckIn(0) && s.Seat(0));
+            s.Advance(ClubState.SessionLength);
+            Check(s.HireAttendant() && s.EndAdmissions() && s.CanExpand && s.Expand());
+            s=ReloadState(s);
+            Check(s.Expanded && !s.CanExpand && !s.Expand() && s.money==1450);
+            Check(s.TodayExpansionCost==2400 && s.TodayCost==2000 && s.EquipmentMargin==-1000);
+            Check(s.TodayNet==-3550 && s.StartNextDay());
+            s=ReloadState(s);
+            Check(s.TotalExpansionCost==2400 && s.TodayExpansionCost==0 && s.TodayNet==0);
+            Check(!s.Expand() && s.money==1450 && s.TotalWages==150);
+        }
+
+        [NUnit.Framework.Test]
+        public void AnnexRequiresAvailableCashAndContainsTheEntireKit()
+        {
+            var s=ClubWithSessions(10);
+            var corner=new Station(19,-2,0);
+            Check(s.Order() && s.Receive() && s.Unpack() && !s.Place(corner));
+            Check(!s.CanExpand && !s.Expand() && s.money==2000);
+            for(int i=0;i<4;i++)
+            {
+                if(s.stations[0].NeedsCleaning) Check(s.Clean(0));
+                Check(s.TryCheckIn(0) && s.Seat(0));
+                s.Advance(ClubState.SessionLength);
+            }
+            Check(s.Expand() && s.money==0 && s.FitsHall(new Station(13,4,0)));
+            Check(!s.FitsHall(new Station(14,4,0)) && !s.FitsHall(new Station(18,0,0)));
+            Check(s.FitsHall(new Station(29,4,0)) && !s.FitsHall(new Station(30,4,0)));
+            Check(s.FitsHall(new Station(27,6,1)) && !s.FitsHall(new Station(28,6,1)));
+            Check(!s.FitsHall(new Station(27,7,1)) && !s.FitsHall(new Station(int.MaxValue,0,1)));
+            Check(!s.Place(new Station(20,0,1)) && s.Place(corner));
+            s=ReloadState(s);
+            Check(s.stations.Count==2 && s.TryCheckIn(1) && s.Valid());
+        }
+
+        [NUnit.Framework.Test]
+        public void AnnexWorksiteSurvivesReloadAndCannotCrossDivider()
+        {
+            var s=ClubWithSessions(14);
+            Check(s.BuyPart(ComponentPack.Steel) && s.Receive() && s.Unpack());
+            var spot=new Station(21,0,1);
+            Check(!s.Place(spot) && s.Expand() && s.Place(spot));
+            s=ReloadState(s);
+            Check(s.BuyPart(ComponentPack.Belt) && s.Receive() && s.Unpack());
+            s.worksite.x=20;
+            Check(!s.Valid() && !s.FitPart());
+            s.worksite=spot;
+            Check(s.FitPart() && s.BuyPart(ComponentPack.Flat) && s.Receive() && s.Unpack());
+            s=ReloadState(s);
+            Check(s.FitPart() && s.stations.Count==2 && s.money==0 && s.Valid());
+            s.annexDay=0;
+            s.money+=ClubState.AnnexPrice;
+            Check(!s.Valid());
+        }
+
+        [NUnit.Framework.Test]
+        public void AnnexRejectsImpossiblePurchaseDaysAndMissingPayment()
+        {
+            var s=ClubWithSessions(9);
+            s.annexDay=1;
+            s.money-=ClubState.AnnexPrice;
+            Check(!s.Valid());
+            s=ClubWithSessions(10);
+            s.annexDay=1;
+            Check(!s.Valid());
+            s.money-=ClubState.AnnexPrice;
+            Check(s.Valid());
+            s.annexDay=2;
+            Check(!s.Valid());
+        }
+
         [NUnit.Framework.Test]
         public void AttendantRequiresAnOpenClubAnInstalledRigAndEnoughCash()
         {
@@ -102,6 +191,7 @@ namespace Club.Tests
                 "<stations><Station><x>4</x><z>2</z></Station></stations></ClubState>";
             using var stream=new MemoryStream(System.Text.Encoding.UTF8.GetBytes(old));
             var s=SaveSlot.Read(stream);
+            Check(!s.Expanded && s.TotalExpansionCost==0 && s.TodayExpansionCost==0);
             Check(!s.AttendantHired && s.TotalWages==0 && s.TodayServices==0 && s.CanHireAttendant);
             s.servicesThisShift=1;
             Check(!s.Valid());
