@@ -28,7 +28,7 @@ namespace Club
         string lastHint;
         VisualElement rail,workspace,front;
         Button first;
-        Action cancelStaffReview,cancelExpansionReview;
+        Action cancelStaffReview,cancelExpansionReview,cancelTelemetryReview;
         bool english;
         string T(string ru,string en)=>english?en:ru;
 
@@ -191,7 +191,7 @@ namespace Club
 
         void Reset(bool play=false,bool side=false)
         {
-            cancelStaffReview=cancelExpansionReview=null;
+            cancelStaffReview=cancelExpansionReview=cancelTelemetryReview=null;
             first=null;
             rail=workspace=front=taskbar=null;
             Message("");
@@ -519,7 +519,9 @@ namespace Club
 
         public void FloorPlan(string funds,ClubState state,int selected,Action<int> pick,Action review,
             int standard=ClubState.Fee,int premiumRate=ClubState.DirectFee,
-            bool expanded=false,int price=2400,int requiredVisits=10,Action expand=null)
+            bool expanded=false,int price=2400,int requiredVisits=10,Action expand=null,
+            Func<int,bool> hasTelemetry=null,int telemetryTarget=0,Action<int> orderTelemetry=null,
+            Action cancelTelemetry=null,int telemetryPrice=600,int telemetryFee=25)
         {
             string summary=expanded?T("60 м²   ·   Правое крыло открыто. Кокпиты приобретаются отдельно.",
                 "60 m²   ·   Right wing open. Purchase rigs separately."):
@@ -539,33 +541,37 @@ namespace Club
             bool busy=state.IsBusy(selected);
             bool pending=rig.equipment==Equipment.Pending;
             bool premium=rig.equipment==Equipment.DirectDrive;
-            Write(card,T("Место ","Rig ")+(selected+1),24,"",bold).name="station-number";
+            bool reserved=telemetryTarget==selected+1 && state.delivery==Delivery.Kit;
+            var profile=Box(card,"row between","rig-profile");
             var still=new Image{image=Resources.Load<Texture2D>(premium?"Desk/D10":"Desk/S10"),scaleMode=ScaleMode.ScaleToFit};
             still.style.backgroundColor=(Color)new Color32(222,229,232,255);
-            still.style.width=448;
-            still.style.height=163;
-            still.style.marginTop=6;
-            still.style.marginBottom=8;
-            card.Add(still);
-            var header=Box(card,"row between");
+            profile.Add(still);
+            var specs=Box(profile,"spec-lines");
+            var header=Box(specs,"row between");
+            Write(header,T("Место ","Rig ")+(selected+1),23,"",bold).name="station-number";
             Write(header,premium?"D1":"S1",20,"",bold);
-            Write(header,busy?T("Занято","Occupied"):rig.NeedsCleaning?T("Нужна уборка","Needs cleaning"):T("Свободно","Available"),17,"",bold);
-            Write(card,"$"+state.Rate(selected)+T(" за сеанс"," per session"),18,"",bold).name="active-fee";
+            Write(specs,busy?T("Занято","Occupied"):rig.NeedsCleaning?T("Нужна уборка","Needs cleaning"):
+                reserved?T("Резерв для T1","Reserved for T1"):T("Свободно","Available"),17);
+            Write(specs,"$"+state.Rate(selected)+T(" за сеанс"," per session"),18,"",bold).name="active-fee";
             int cost=ClubState.UpgradePrice;
+            var drive=Box(card,"row between rig-option");
             if(!premium&&!pending)
             {
                 int gain=premiumRate-standard;
-                Write(card,"D1   +$"+gain+T(" за сеанс"," per session"),17,"gain",bold).name="uplift";
+                Write(drive,"D1   +$"+gain+T(" за сеанс"," per session"),17,"gain",bold).name="uplift";
             }
-            Spacer(card);
+            else Write(drive,T("Прямой привод D1","D1 direct drive"),18,"",bold);
             var info=pending?T("Оплачено. Установка D1 после сеанса.","Paid. Fitting D1 after this session."):
                 premium?T("Установлен прямой привод.","Direct drive fitted."):
                 state.money<cost?T("Для улучшения не хватает $","Upgrade shortfall   $")+(cost-state.money):
                 busy?T("Замена после сеанса. Текущая цена сохранится.","Fitting after this session. Current fee unchanged."):
                 T("Установка сразу после оплаты.","Ready to fit after payment.");
+            AddButton(drive,"fit",pending?T("Оплачено","Paid"):premium?T("Установлено","Installed"):
+                T("Улучшить   $","Upgrade   $")+cost,review,!pending&&!premium&&state.money>=cost,true);
             Write(card,info,16,"explanation");
-            AddButton(card,"fit",pending?T("Оплачено","Paid"):premium?T("Установлено","Installed"):
-                T("Улучшить до D1   $","Upgrade to D1   $")+cost,review,!pending&&!premium&&state.money>=cost,true);
+            if(hasTelemetry!=null || orderTelemetry!=null || telemetryTarget>0)
+                TelemetryOption(row,card,state,selected,hasTelemetry?.Invoke(selected)==true,telemetryTarget,
+                    orderTelemetry,cancelTelemetry,telemetryPrice,telemetryFee,pending?premiumRate:state.Rate(selected));
             if(expanded || expand==null) return;
             var section=workspace.Q("section");
             var caption=section.Q<Label>("section-summary");
@@ -576,7 +582,7 @@ namespace Club
 
             void ReviewExpansion()
             {
-                if(!ready || row.panel==null || cancelExpansionReview!=null) return;
+                if(!ready || row.panel==null || cancelExpansionReview!=null || cancelTelemetryReview!=null) return;
                 var back=taskbar.Q<Button>("back");
                 string previous=back?.text;
                 if(back!=null) back.text=T("Назад","Back");
@@ -626,6 +632,100 @@ namespace Club
             cancelExpansionReview=null;
             restore();
             return true;
+        }
+
+        public bool CancelTelemetryReview()
+        {
+            if(cancelTelemetryReview==null) return false;
+            var restore=cancelTelemetryReview;
+            cancelTelemetryReview=null;
+            restore();
+            return true;
+        }
+
+        void TelemetryOption(VisualElement row,VisualElement card,ClubState state,int index,bool installed,
+            int target,Action<int> order,Action refund,int price,int fee,int rate)
+        {
+            int number=index+1;
+            var line=Box(card,"row between rig-option");
+            Write(line,T("Экран телеметрии T1","T1 telemetry display"),18,"",bold);
+            var status=Write(card,"",16,"explanation");
+            status.name="telemetry-status";
+            if(target==number)
+            {
+                status.text=state.delivery switch
+                {
+                    Delivery.Box=>T("На складе. Нажмите E у коробки, чтобы распаковать T1.",
+                        "In storage. Press E at the box to unpack T1."),
+                    Delivery.Kit=>state.IsBusy(index)?T("Место в резерве. Дождитесь конца сеанса.",
+                        "Reserved. Wait for the current session to end."):
+                        state.stations[index].NeedsCleaning?T("Место в резерве. Сначала очистите кокпит.",
+                            "Reserved. Clean the rig before fitting T1."):
+                        T("Место в резерве. Нажмите E у кокпита, чтобы установить T1.",
+                            "Reserved. Press E at the rig to fit T1."),
+                    _=>T("T1 оплачен. Доставка на склад.","T1 paid for. On the way to storage.")
+                };
+                AddButton(line,"return-telemetry",T("Вернуть $","Refund $")+price,refund,refund!=null);
+                return;
+            }
+
+            const int maxGuestBudget=200;
+            string terms=rate+fee>maxGuestBudget ?
+                T("При тарифе $","At $")+rate+T(" гости не доплатят за T1. Снизьте тариф.",
+                    " guests cannot afford T1. Lower the rate to earn extra."):
+                "+$"+fee+T(" за сеанс, если у гостя есть $"," per session if the guest can spend $")+(rate+fee)+".";
+            string blocked=target>0?T("T1 уже заказан для места ","T1 already ordered for rig ")+target+".":
+                state.Modular?T("Сначала завершите сборку.","Finish assembling the rig first."):
+                state.delivery!=Delivery.None?T("Сначала завершите текущий заказ.","Finish the current order first."):
+                state.money<price?T("Не хватает $","Short by $")+(price-state.money):"";
+            status.text=installed || blocked.Length==0?terms:blocked;
+            bool available=!installed && blocked.Length==0 && order!=null;
+            AddButton(line,"telemetry",installed?T("Установлен","Installed"):T("Заказать   $","Order   $")+price,
+                Review,available,true);
+
+            void Review()
+            {
+                if(!available || card.panel==null || cancelExpansionReview!=null || cancelTelemetryReview!=null) return;
+                var back=taskbar.Q<Button>("back");
+                var offer=workspace.Q<Button>("expand");
+                var caption=workspace.Q<Label>("section-summary");
+                string previous=back?.text,summary=caption.text;
+                if(back!=null) back.text=T("Назад","Back");
+                if(offer!=null) offer.style.display=DisplayStyle.None;
+                caption.text=T("Экран телеметрии T1   ·   Место ","T1 telemetry display   ·   Rig ")+number;
+                card.style.display=DisplayStyle.None;
+                var bill=Box(row,"","telemetry-review");
+                Write(bill,T("Разовая оплата   $","One-time cost   $")+price,23,"",bold);
+                Write(bill,terms,18,"terms",bold);
+                int count=(price+fee-1)/fee;
+                Write(bill,T("До окупаемости   ","Break-even   ")+count+T(" доплаты по $"," surcharges of $")+fee,
+                    17,"",bold).name="telemetry-payback";
+                Write(bill,T("После доставки на склад распакуйте коробку (E). Место будет в резерве. Установите T1 на чистый свободный кокпит (E). До установки можно вернуть всю сумму.",
+                    "Unpack the delivery in storage (E) to reserve the rig. Fit T1 at the clean, vacant rig (E). You can cancel for a full refund until installation."),17,"instructions");
+                var balance=Box(bill,"row between");
+                Write(balance,T("Останется на счёте","Balance after purchase"),18);
+                Write(balance,"$"+(state.money-price),21,"",bold).name="telemetry-after";
+                Spacer(bill);
+                var actions=Box(bill,"row between");
+                void Restore()
+                {
+                    if(back!=null) back.text=previous;
+                    if(offer!=null) offer.style.display=DisplayStyle.Flex;
+                    caption.text=summary;
+                    bill.RemoveFromHierarchy();
+                    card.style.display=DisplayStyle.Flex;
+                    FocusControl("telemetry");
+                }
+                cancelTelemetryReview=Restore;
+                AddButton(actions,"confirm-telemetry",T("Оплатить $","Pay $")+price,()=>
+                {
+                    if(cancelTelemetryReview!=Restore) return;
+                    cancelTelemetryReview=null;
+                    order(index);
+                },true,true);
+                AddButton(actions,"cancel-telemetry",T("Отмена","Cancel"),()=>CancelTelemetryReview(),true);
+                FocusControl("cancel-telemetry");
+            }
         }
 
         public void Prices(string funds,int standard,int premium,Action<int,int> apply,Action cancel,
@@ -788,7 +888,7 @@ namespace Club
         }
 
         public void Shift(VisualElement row,ClubState state,bool closing,Action toggle,
-            long? standardRevenue=null,long? directRevenue=null,int wages=0,int expansionCost=0)
+            long? standardRevenue=null,long? directRevenue=null,int wages=0,int expansionCost=0,long telemetryRevenue=0)
         {
             var ledger=Box(row,"shift-sheet");
             if(wages>0 || expansionCost>0) ledger.AddToClassList(wages>0 && expansionCost>0?"six-lines":"five-lines");
@@ -826,6 +926,13 @@ namespace Club
             int basicCount=state.TodaySessions-state.TodayDirect;
             Tier("S1",basicCount,standardRevenue??(long)basicCount*ClubState.Fee);
             Tier("D1",state.TodayDirect,directRevenue??(long)state.TodayDirect*ClubState.DirectFee);
+            if(telemetryRevenue>0)
+            {
+                visitors.AddToClassList("with-telemetry");
+                var extra=Box(visitors,"row between tier-caption");
+                Write(extra,T("Доплаты за T1","T1 surcharges"),18);
+                Write(extra,"$"+telemetryRevenue,19,"",bold).name="day-telemetry";
+            }
             void Count(string id,string text,long value)
             {
                 var caption=Box(visitors,"row between shift-count");
@@ -842,8 +949,11 @@ namespace Club
 
         public void LedgerRow(string id,string title,string detail,string amount,bool highlight=false)
         {
-            if(id=="wages" || id=="expansion") workspace.AddToClassList("compact-ledger");
             var row=Box(workspace,"row entry");
+            // The section title and the empty spread precede all ledger rows.
+            int entries=workspace.childCount-2;
+            if(entries==9) workspace.AddToClassList("compact-ledger");
+            if(entries==11) workspace.AddToClassList("full-ledger");
             if(id=="available" || id=="total") row.AddToClassList("subtotal");
             Write(row,title,18,"",bold).style.width=270;
             Write(row,detail,17,"muted");
