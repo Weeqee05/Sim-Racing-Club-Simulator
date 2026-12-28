@@ -211,7 +211,7 @@
 .price-now, .price-rule { color: var(--quiet); }
 #price-list .price-column { width: 116px; -unity-text-align: middle-center; }
 #price-list .price-impact { width: 390px; margin-left: 28px; white-space: normal; }
-#price-list .price-warning { color: #8c4327; }
+#inspection .price-warning, #telemetry-review .price-warning, #price-list .price-warning { color: #8c4327; }
 .price-row Button {
     width: 108px;
     margin: 0 4px;

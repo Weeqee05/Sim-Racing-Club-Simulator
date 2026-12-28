@@ -232,7 +232,7 @@ namespace Club
             return box.gameObject;
         }
 
-        void SetShipment(ComponentPack pack)
+        void SetShipment(ComponentPack pack,int target)
         {
             string T(string ru,string en)=>deskEnglish?en:ru;
             bool d1=pack==ComponentPack.Profile || pack==ComponentPack.Direct || pack==ComponentPack.Wide;
@@ -240,14 +240,20 @@ namespace Club
             bool frame=pack==ComponentPack.Steel || pack==ComponentPack.Profile;
             bool controls=pack==ComponentPack.Belt || pack==ComponentPack.Direct;
             bool full=pack==ComponentPack.None;
-            var size=full?new Vector3(1.04f,.86f,.98f) :
+            var size=target>0?new Vector3(.41f,.32f,.53f) : full?new Vector3(1.04f,.86f,.98f) :
                 frame?new Vector3(.84f,.69f,1.09f) :
                 controls?new Vector3(.56f,.396f,.717f) : new Vector3(.64f,.626f,d1?1.09f:.885f);
             parcel.transform.localPosition=new Vector3(-2.72f,.153f+size.y*.5f,1.33f);
             parcel.transform.localScale=size;
             // Dedicated PET strapping distinguishes frame, controls and display cartons.
-            Paint(PackingBand).color=Tint(full?"23282B":frame?PackingBand:controls?"255882":"AD4A26");
+            Paint(PackingBand).color=Tint(target>0?"267464":full?"23282B":frame?PackingBand:controls?"255882":"AD4A26");
             sticker.localScale=new Vector3(1,.21f/size.y,.42f/size.z);
+            if(target>0)
+            {
+                packNumber.text="T1   /   "+T("Место ","Rig ")+target;
+                manifest.text=T("Экран телеметрии","Timing display");
+                return;
+            }
             packNumber.text=tier+"   "+(full?"1 / 1":frame?"1 / 3":controls?"2 / 3":"3 / 3");
             manifest.text=full?T("Полный комплект","Complete kit"):
                 frame?T("Рама и кресло","Frame and seat"):
@@ -355,7 +361,7 @@ namespace Club
         {
             deskEnglish=english;
             UpdateOffer(state);
-            if (parcel.activeSelf) SetShipment(state.shipment);
+            if (parcel.activeSelf) SetShipment(state.shipment,state.telemetryTarget);
         }
 
         // Update on order transitions, including a delivery that arrives while the player walks.
@@ -378,6 +384,16 @@ namespace Club
                 dayRevenue.text="$"+state.TodayRevenue;
                 daySessions.text=T("Сеансы","Sessions");
                 dayCount.text=state.TodaySessions.ToString();
+                return;
+            }
+            if(state.TelemetryPending)
+            {
+                Product(state.IsDirect(state.telemetryTarget-1)?"D1":"S1",0);
+                model.text="T1";
+                contents.text=T("Экран · место ","Display · rig ")+state.telemetryTarget;
+                cost.text=state.delivery==Delivery.Box?T("На складе","In storage"):
+                    state.delivery==Delivery.Kit?T("К установке","Ready to fit"):T("В пути","In transit");
+                cost.style.color=Tint("176449");
                 return;
             }
             if (state.Modular)

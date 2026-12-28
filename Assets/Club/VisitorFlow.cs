@@ -223,7 +223,9 @@ namespace Club
                     foreach (var visit in state.visits)
                     {
                         if (visit.station!=index) continue;
-                        visitor.Drive(room.Mount(index),ClubState.SessionLength-visit.remaining);
+                        float elapsed=ClubState.SessionLength-visit.remaining;
+                        visitor.Drive(room.Mount(index),elapsed);
+                        if(state.stations[index].telemetry) room.AnimateTimingDisplay(room.Mount(index),elapsed,true);
                         break;
                     }
                 }

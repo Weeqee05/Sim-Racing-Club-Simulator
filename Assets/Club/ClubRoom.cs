@@ -122,7 +122,13 @@ namespace Club
 
         internal void SyncEquipment(int index)
         {
-            Equip(Mount(index),renderedState.stations[index].equipment==Equipment.DirectDrive);
+            bool direct=renderedState.IsDirect(index);
+            Equip(Mount(index),direct);
+            if(renderedState.stations[index].telemetry)
+            {
+                SetTimingDisplay(Mount(index),true,direct);
+                AnimateTimingDisplay(Mount(index),0,false);
+            }
         }
 
         internal static Renderer Monitor(Transform mount)
@@ -207,14 +213,22 @@ namespace Club
             else actions.Remove(collider);
         }
 
+        // Receiving a carton must not restart active visitors or the cleaner.
+        internal void RefreshShipment(ClubState state)
+        {
+            // Unpacking parts also makes the unfinished frame interactable.
+            RefreshWorksite(state);
+            parcel.SetActive(state.delivery==Delivery.Box);
+            if(parcel.activeSelf) SetShipment(state.shipment,state.telemetryTarget);
+            UpdateOffer(state);
+            Physics.SyncTransforms();
+        }
+
         public void Refresh(ClubState state)
         {
             HidePreview();
             SetAnnex(state.Expanded);
-            RefreshWorksite(state);
-            parcel.SetActive(state.delivery == Delivery.Box);
-            if (parcel.activeSelf) SetShipment(state.shipment);
-            UpdateOffer(state);
+            RefreshShipment(state);
             // Placement only appends stations. Preserve the wheel and its driver on delivery updates.
             if (state!=renderedState)
             {
@@ -228,6 +242,7 @@ namespace Club
                 Monitor(obj.transform).SetPropertyBlock(null);
                 Locate(obj,state.stations[stations.Count]);
                 stations.Add(obj);
+                if(state.stations[stations.Count-1].telemetry) SyncEquipment(stations.Count-1);
             }
             visitors.Bind(this,state);
             Physics.SyncTransforms();

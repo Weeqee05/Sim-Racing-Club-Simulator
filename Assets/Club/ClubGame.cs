@@ -184,9 +184,12 @@ namespace Club
             if (deskCamera)
             {
                 if(next==Page.Floor) ui.FloorPlan(funds,state,selectedRig,OpenPlan,()=>ReviewUpgrade(selectedRig),
-                    state.StandardPrice,state.PremiumPrice,state.Expanded,ClubState.AnnexPrice,ClubState.AnnexVisits,ExpandHall);
+                    state.StandardPrice,state.PremiumPrice,state.Expanded,ClubState.AnnexPrice,ClubState.AnnexVisits,ExpandHall,
+                    i=>state.stations[i].telemetry,state.telemetryTarget,OrderTiming,ReturnTiming,
+                    ClubState.TelemetryPrice,ClubState.TelemetryFee);
                 else if(next==Page.Prices) ui.Prices(funds,state.StandardPrice,state.PremiumPrice,
-                    ApplyPrices,Escape,state.PreviewDelay);
+                    ApplyPrices,Escape,state.PreviewDelay,
+                    state.stations.Exists(s=>s.telemetry && s.equipment!=Equipment.Standard));
                 else if(next==Page.Staff) ui.Staff(funds,state,ClubState.AttendantWage,state.AttendantHired,
                     state.TodayServices,ServiceStatus(),Hire,Escape);
                 else if(next==Page.Day) DayReport(funds);
@@ -234,7 +237,7 @@ namespace Club
             ui.Action("seat",T("Кокпиты","Cockpits"),()=>Navigate(Page.Shop),!state.Modular);
             ui.Action("parts",T("Комплектующие","Parts"),()=>Navigate(state.Modular?Page.Shop:Page.Parts),
                 state.Modular || state.delivery==Delivery.None);
-            ui.Action("floor",T("План зала","Floor plan"),()=>OpenPlan(selectedRig),state.stations.Count>0);
+            ui.Action("floor",T("План зала","Floor plan"),()=>OpenPlan(state.TelemetryPending?state.telemetryTarget-1:selectedRig),state.stations.Count>0);
             ui.Action("day",T("Смена","Shift"),()=>Navigate(Page.Day));
             ui.Action("report",T("Отчёт клуба","Club report"),()=>Navigate(Page.Report));
             ui.Action("prices",T("Тарифы","Rates"),()=>Navigate(Page.Prices));
@@ -310,7 +313,7 @@ namespace Club
             {
                 if(page!=Page.Day || opening!=state.closed) return;
                 if(opening?state.StartNextDay():state.EndAdmissions()) Navigate(Page.Playing);
-            },state.TodayStandardRevenue,state.TodayPremiumRevenue,state.TodayWages,state.TodayExpansionCost);
+            },state.TodayStandardRevenue,state.TodayPremiumRevenue,state.TodayWages,state.TodayExpansionCost,state.TodayTelemetryRevenue);
         }
 
         void Report(string funds)
@@ -328,6 +331,9 @@ namespace Club
             if(state.premiumVisits>0)
                 directDetail+=T("    На $","    $")+state.DirectUplift+T(" больше тарифа S1"," above the S1 rate");
             ui.LedgerRow("d1-takings","D1    /    "+T("Сеансы","Sessions"),directDetail,"$"+state.PremiumRevenue);
+            if(state.TelemetryRevenue>0)
+                ui.LedgerRow("t1-takings",T("Телеметрия T1","T1 telemetry"),
+                    state.TelemetryRevenue/ClubState.TelemetryFee+" × $"+ClubState.TelemetryFee,"$"+state.TelemetryRevenue);
             ui.LedgerRow("total",T("Выручка","Session revenue"),T("Всего сеансов   ","Total sessions   ")+
                 state.paidVisits,"$"+state.Revenue,true);
             ui.LedgerRow("outlay",T("Оборудование","Equipment"),
@@ -361,15 +367,17 @@ namespace Club
                 T("Для первого места нужен комплект S1.","Start with an S1 kit.") :
                 T("В зале   ","Installed   ") + "S1 × " + (state.stations.Count-direct) + "     D1 × " + direct;
             if (pending>0) summary+=T("   ·   Оплачено улучшений  ","   ·   Upgrades pending  ") + pending;
-            if(state.stations.Count>0 && !state.Expanded && !state.Modular)
-                summary+=T("    ·    План зала: ещё 20 м²","    ·    Floor plan: add 20 m²");
+            if(state.TelemetryPending)
+                summary+=T("    ·    T1 для места ","    ·    T1 for rig ")+state.telemetryTarget;
+            else if(state.stations.Count>0 && !state.Modular)
+                summary+=T("    ·    План зала: T1","    ·    Floor plan: T1")+(state.Expanded?"":" / +20 m²");
             var options=ui.Catalogue(T("Оборудование","Equipment"),funds,summary,"seat");
             string Balance(int price) => state.money >= price ?
                 T("После покупки   $","Balance after purchase   $") + (state.money-price) :
                 T("Не хватает   $","Short by   $") + (price-state.money);
             string rate=T(" за сеанс"," per session");
-            bool ordered=state.delivery != Delivery.None;
-            string shipment=state.delivery switch
+            bool ordered=state.delivery != Delivery.None && !state.TelemetryPending;
+            string shipment=state.TelemetryPending ? T("Сначала установите или верните T1","Install or return T1 first") : state.delivery switch
             {
                 Delivery.InTransit=>T("Оплачено   /   Доставка на склад","Paid   /   Delivery to storage"),
                 Delivery.Box=>T("На складе   /   Распакуйте коробку","In storage   /   Unpack the box"),
@@ -380,7 +388,7 @@ namespace Club
                 T("Ременной привод, педали, кресло, ПК и монитор 31,5″. Самостоятельная установка.",
                   "Belt drive, pedals, seat, PC and 31.5″ screen. Set up the kit yourself."),
                 "$"+state.StandardPrice+rate,shipment,
-                "order",ordered ? T("Заказ оплачен","Order paid") :
+                "order",state.TelemetryPending ? T("Доставка занята","Delivery busy") : ordered ? T("Заказ оплачен","Order paid") :
                     T("Купить S1","Buy S1"),Buy,state.CanOrder,ClubState.Price,0,Review,ordered);
 
             int index=state.NextUpgrade;
@@ -398,6 +406,19 @@ namespace Club
                 installed ? T("Улучшить место ","Upgrade rig ")+(index+1) : T("Недоступно","Unavailable"),
                 ()=>{if(choose) OpenPlan(index); else ReviewUpgrade(index);},
                 installed && state.money>=ClubState.UpgradePrice,ClubState.UpgradePrice,0);
+        }
+
+        void OrderTiming(int index)
+        {
+            if(page!=Page.Floor || index!=selectedRig || !state.OrderTelemetry(index)) return;
+            Navigate(Page.Playing);
+        }
+
+        void ReturnTiming()
+        {
+            if(page!=Page.Floor || !state.CancelTelemetry()) return;
+            room.RefreshShipment(state);
+            Navigate(Page.Floor);
         }
 
         void ExpandHall()
@@ -524,12 +545,22 @@ namespace Club
         void Unpack()
         {
             if (!state.Unpack()) return;
-            room.Refresh(state);
+            room.RefreshShipment(state);
             placing = state.ReadyToPlace;
         }
 
         string Objective()
         {
+            if(state.TelemetryPending)
+            {
+                int rig=state.telemetryTarget-1;
+                string label=T("T1 · место ","T1 · rig ")+(rig+1)+"   ";
+                if(state.delivery==Delivery.InTransit) return label+T("В пути","In transit")+"   "+Mathf.CeilToInt(state.Remaining)+T(" с"," s");
+                if(state.delivery==Delivery.Box) return label+T("Заберите коробку на складе","Collect the box in storage");
+                if(state.IsBusy(rig)) return label+T("Дождитесь конца сеанса","Wait for session end");
+                if(state.stations[rig].NeedsCleaning) return label+T("Сначала нужна уборка","Clean the rig first");
+                return label+T("Установите экран на кокпит","Fit the display on the rig");
+            }
             switch (state.delivery)
             {
                 case Delivery.InTransit: return T("Доставка на склад","Delivery to storage") + "  " + Mathf.CeilToInt(state.Remaining)+T(" с"," s");
@@ -553,7 +584,7 @@ namespace Club
                             string status=visit.stage==VisitStage.Walking ? T("Идёт к месту","Walking to rig") :
                                 Mathf.CeilToInt(visit.remaining)+T(" с"," s");
                             return T("Место ","Rig ")+(visit.station+1)+(state.IsDirect(visit.station)?"   D1":"   S1")+
-                                "   ·   $"+rate+"   ·   "+status;
+                                "   ·   $"+rate+(visit.telemetryPaid?" (T1)":"")+"   ·   "+status;
                         }
                         if(state.visits.Count==1) return Line(0);
                         int first=0,second=1;
@@ -585,7 +616,7 @@ namespace Club
 
         internal void Escape()
         {
-            if(page==Page.Floor && ui.CancelExpansionReview()) return;
+            if(page==Page.Floor && (ui.CancelTelemetryReview() || ui.CancelExpansionReview())) return;
             if(page==Page.Staff && ui.CancelStaffConfirmation()) return;
             if (page==Page.Cart)
             {
@@ -628,7 +659,7 @@ namespace Club
         {
             if (page != Page.Playing) return;
             if (state.AdvanceDelivery(dt))
-                room.Refresh(state);
+                room.RefreshShipment(state);
             if (state.ReadyToPlace && Input.GetKeyDown(KeyCode.B))
             {
                 placing = !placing;
@@ -731,6 +762,19 @@ namespace Club
                 if(index>=0 && state.stations[index].NeedsCleaning)
                     return Wipe(index,use,dt);
                 StopWipe();
+                if(index>=0 && state.TelemetryPending && state.delivery==Delivery.Kit)
+                {
+                    if(index+1!=state.telemetryTarget)
+                        return T("T1 заказан для места ","T1 is for rig ")+state.telemetryTarget;
+                    if(state.IsBusy(index) || !room.Vacated(index) || room.Service.AssignedRig==index)
+                        return T("Дождитесь освобождения места","Wait for a clear rig");
+                    if(!use) return T("E    Установить экран T1","E    Fit T1 display");
+                    if(state.InstallTelemetry(index))
+                    {
+                        room.SyncEquipment(index);
+                        return T("Экран T1 установлен","T1 display installed");
+                    }
+                }
                 if(index>=0 && index==cleanedRig && Time.time<cleanNoticeUntil && state.Available(index))
                     return T("Кокпит готов","Rig ready");
             }

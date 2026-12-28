@@ -671,14 +671,15 @@ namespace Club
 
             const int maxGuestBudget=200;
             string terms=rate+fee>maxGuestBudget ?
-                T("При тарифе $","At $")+rate+T(" гости не доплатят за T1. Снизьте тариф.",
-                    " guests cannot afford T1. Lower the rate to earn extra."):
+                T("При тарифе $","At $")+rate+T(" доплат за T1 нет. Снизьте тариф до $",
+                    " guests cannot pay extra for T1. Lower the rate to $")+(maxGuestBudget-fee)+T(" или ниже."," or less."):
                 "+$"+fee+T(" за сеанс, если у гостя есть $"," per session if the guest can spend $")+(rate+fee)+".";
             string blocked=target>0?T("T1 уже заказан для места ","T1 already ordered for rig ")+target+".":
                 state.Modular?T("Сначала завершите сборку.","Finish assembling the rig first."):
                 state.delivery!=Delivery.None?T("Сначала завершите текущий заказ.","Finish the current order first."):
                 state.money<price?T("Не хватает $","Short by $")+(price-state.money):"";
             status.text=installed || blocked.Length==0?terms:blocked;
+            if(status.text==terms && rate+fee>maxGuestBudget) status.AddToClassList("price-warning");
             bool available=!installed && blocked.Length==0 && order!=null;
             AddButton(line,"telemetry",installed?T("Установлен","Installed"):T("Заказать   $","Order   $")+price,
                 Review,available,true);
@@ -696,7 +697,7 @@ namespace Club
                 card.style.display=DisplayStyle.None;
                 var bill=Box(row,"","telemetry-review");
                 Write(bill,T("Разовая оплата   $","One-time cost   $")+price,23,"",bold);
-                Write(bill,terms,18,"terms",bold);
+                Write(bill,terms,18,"terms",bold).EnableInClassList("price-warning",rate+fee>maxGuestBudget);
                 int count=(price+fee-1)/fee;
                 Write(bill,T("До окупаемости   ","Break-even   ")+count+T(" доплаты по $"," surcharges of $")+fee,
                     17,"",bold).name="telemetry-payback";
@@ -729,7 +730,7 @@ namespace Club
         }
 
         public void Prices(string funds,int standard,int premium,Action<int,int> apply,Action cancel,
-            Func<int,int,int> delay=null)
+            Func<int,int,int> delay=null,bool hasDirectTelemetry=false)
         {
             var row=Catalogue(T("Тарифы за сеанс","Session rates"),funds,
                 T("Новые цены действуют со следующей оплаты. Уже оплаченные сеансы не изменятся.",
@@ -776,7 +777,10 @@ namespace Club
                     foreach(var item in options.Children())
                         item.EnableInClassList("selected",item.name==prefix+amount);
                     effect.EnableInClassList("price-warning",amount==high);
-                    effect.text=amount==low ?
+                    effect.text=hasDirectTelemetry && model=="D1" && amount==high ?
+                        T("При бюджете $175 D1 недоступен. Доплат за T1 не будет.",
+                          "Guests with $175 cannot book D1. No T1 surcharges.") :
+                        amount==low ?
                         T("Гости приходят быстрее, если в зале есть ","Guests arrive sooner with an installed ")+model+"." :
                         amount==normal ? T("Доступно при бюджете от $","Available to guests with at least $")+amount+"." :
                         T("Гости с бюджетом $","Guests with a $")+normal+

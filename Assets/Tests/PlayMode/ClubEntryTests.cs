@@ -31,9 +31,66 @@ namespace Club.Tests
             Physics.SyncTransforms();
         }
 
+        // In batch mode the Editor's back buffer stays at 640x480. Direct both the
+        // scene camera and its UI Toolkit panel into a native-size test surface.
+        static RenderTexture buffer;
+        static string frames;
+        static IEnumerator EnterClub()
+        {
+            yield return SceneManager.LoadSceneAsync("Club");
+            if (!Application.isBatchMode) yield break;
+            var args=System.Environment.GetCommandLineArgs();
+            int dst=System.Array.IndexOf(args,"-clubFrames");
+            if(dst<0) yield break;
+            frames=args[dst+1];
+            int width=int.Parse(args[System.Array.IndexOf(args,"-screen-width")+1]);
+            int height=int.Parse(args[System.Array.IndexOf(args,"-screen-height")+1]);
+            buffer=new RenderTexture(width,height,24,RenderTextureFormat.ARGB32);
+            buffer.Create();
+            var eye=Camera.main;
+            eye.targetTexture=buffer;
+            eye.aspect=(float)width/height;
+            yield return null;
+            var panel=eye.GetComponent<UIDocument>().panelSettings;
+            panel.clearColor=false;
+            panel.targetTexture=buffer;
+            yield return null;
+        }
+
+        [TearDown]
+        public void ReleaseSurface()
+        {
+            if(!buffer) return;
+            var eye=Camera.main;
+            if(eye)
+            {
+                eye.targetTexture=null;
+                var doc=eye.GetComponent<UIDocument>();
+                if(doc && doc.panelSettings) doc.panelSettings.targetTexture=null;
+            }
+            Object.Destroy(buffer);
+            buffer=null;
+        }
+
         static IEnumerator Capture(string name)
         {
 #if UNITY_EDITOR
+            if(buffer && (name.StartsWith("Timing") || name=="AnnexOffer" || name=="EastOccupied" || name=="Paid"))
+            {
+                for(int i=0;i<5;i++) yield return null;
+                Camera.main.Render();
+                yield return null;
+                var old=RenderTexture.active;
+                var pixels=new Texture2D(buffer.width,buffer.height,TextureFormat.RGB24,false);
+                try
+                {
+                    RenderTexture.active=buffer;
+                    pixels.ReadPixels(new Rect(0,0,buffer.width,buffer.height),0,0);
+                    System.IO.File.WriteAllBytes(System.IO.Path.Combine(frames,name+".png"),pixels.EncodeToPNG());
+                    Debug.Log($"Club frame {name} {buffer.width}x{buffer.height}");
+                }
+                finally {RenderTexture.active=old; Object.Destroy(pixels);}
+            }
             if (!Application.isBatchMode && System.IO.File.Exists("Logs/ClubShots.request"))
             {
                 // Wait for the first fully shaded frame in a cold editor session.
@@ -59,7 +116,7 @@ namespace Club.Tests
         [UnityTest]
         public IEnumerator CheckoutEscapeAndReload()
         {
-            yield return SceneManager.LoadSceneAsync("Club");
+            yield return EnterClub();
             yield return null;
             var game=Camera.main.GetComponent<ClubGame>();
             var root=game.GetComponent<UIDocument>().rootVisualElement;
@@ -170,7 +227,7 @@ namespace Club.Tests
                 yield return Capture("Ready");
                 game.Escape();
                 Assert.AreEqual(3000,game.Current.money);
-                Debug.Log($"Club checkout {Screen.width}x{Screen.height} Esc / double submit / paid reload passed");
+                Debug.Log($"Club checkout {eye.pixelWidth}x{eye.pixelHeight} Esc / double submit / paid reload passed");
             }
             finally
             {
@@ -182,7 +239,7 @@ namespace Club.Tests
         [UnityTest]
         public IEnumerator OrderInstallAndServe()
         {
-            yield return SceneManager.LoadSceneAsync("Club");
+            yield return EnterClub();
             yield return null;
             var camera = Camera.main;
             var game = camera.GetComponent<ClubGame>();
@@ -412,7 +469,7 @@ namespace Club.Tests
         [UnityTest]
         public IEnumerator RotatedDriverTracksWheelAndPedals()
         {
-            yield return SceneManager.LoadSceneAsync("Club");
+            yield return EnterClub();
             yield return null;
             var game=Camera.main.GetComponent<ClubGame>();
             var root=game.GetComponent<UIDocument>().rootVisualElement;
@@ -517,7 +574,7 @@ namespace Club.Tests
         [UnityTest]
         public IEnumerator CancelUnfinishedStationInEnglish()
         {
-            yield return SceneManager.LoadSceneAsync("Club");
+            yield return EnterClub();
             yield return null;
             var camera=Camera.main;
             var game=camera.GetComponent<ClubGame>();
@@ -558,7 +615,7 @@ namespace Club.Tests
         [UnityTest]
         public IEnumerator AssemblePremiumFromThreeDeliveries()
         {
-            yield return SceneManager.LoadSceneAsync("Club");
+            yield return EnterClub();
             yield return null;
             var camera=Camera.main;
             var game=camera.GetComponent<ClubGame>();
@@ -672,7 +729,7 @@ namespace Club.Tests
         [UnityTest]
         public IEnumerator PickSpecificRigFromFloorPlan()
         {
-            yield return SceneManager.LoadSceneAsync("Club");
+            yield return EnterClub();
             yield return null;
             var game=Camera.main.GetComponent<ClubGame>();
             var root=game.GetComponent<UIDocument>().rootVisualElement;
@@ -745,7 +802,7 @@ namespace Club.Tests
         [UnityTest]
         public IEnumerator LoadRestoresDistinctDriversWithTrackedEyesAndGrip()
         {
-            yield return SceneManager.LoadSceneAsync("Club");
+            yield return EnterClub();
             yield return null;
             var camera=Camera.main;
             var game=camera.GetComponent<ClubGame>();
@@ -810,7 +867,7 @@ namespace Club.Tests
         [UnityTest]
         public IEnumerator ChangePricesFromDeskAndKeepPaidReceipts()
         {
-            yield return SceneManager.LoadSceneAsync("Club");
+            yield return EnterClub();
             yield return null;
             var camera=Camera.main;
             var game=camera.GetComponent<ClubGame>();
@@ -892,7 +949,7 @@ namespace Club.Tests
         [UnityTest]
         public IEnumerator CloseFromTerminalReloadFinishAndReopen()
         {
-            yield return SceneManager.LoadSceneAsync("Club");
+            yield return EnterClub();
             yield return null;
             var camera=Camera.main;
             var game=camera.GetComponent<ClubGame>();
@@ -1007,7 +1064,7 @@ namespace Club.Tests
         [UnityTest]
         public IEnumerator HireOnShiftAndServiceAfterReload()
         {
-            yield return SceneManager.LoadSceneAsync("Club");
+            yield return EnterClub();
             yield return null;
             var camera=Camera.main;
             var game=camera.GetComponent<ClubGame>();
@@ -1119,7 +1176,7 @@ namespace Club.Tests
         [UnityTest]
         public IEnumerator OneTechnicianQueuesTwoRigsAndRespectsManualWork()
         {
-            yield return SceneManager.LoadSceneAsync("Club");
+            yield return EnterClub();
             yield return null;
             var camera=Camera.main;
             var game=camera.GetComponent<ClubGame>();
@@ -1172,10 +1229,236 @@ namespace Club.Tests
             }
         }
 
+        // Detail inspection at the driver's shoulder, separate from the standing aisle view.
+        static IEnumerator InspectTiming(Camera eye,Transform mount,string label)
+        {
+            var original=eye.transform.position;
+            var rotation=eye.transform.rotation;
+            try
+            {
+                eye.transform.position=mount.TransformPoint(new Vector3(.325f,1.134f,-.174f));
+                eye.transform.LookAt(mount.Find("T1/Swivel head").position);
+                yield return Capture(label);
+            }
+            finally { eye.transform.SetPositionAndRotation(original,rotation); }
+        }
+
+        [UnityTest]
+        public IEnumerator TimingSurvivesDriveUpgradeAtTheGuestBudgetLimit()
+        {
+            yield return EnterClub();
+            yield return null;
+            var eye=Camera.main;
+            var game=eye.GetComponent<ClubGame>();
+            var root=game.GetComponent<UIDocument>().rootVisualElement;
+            var flow=Object.FindAnyObjectByType<VisitorFlow>();
+            game.enabled=flow.enabled=false;
+            game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
+                "club-t1-upgrade-"+System.Guid.NewGuid().ToString("N")+".xml");
+            void Desk()
+            {
+                Aim(eye,new(-2.7f,.03f,-2.05f),ClubRoom.ScreenCentre);
+                game.Act(0,true,false);
+            }
+            try
+            {
+                // Prepare a club with every optional report line and a full-price next guest.
+                var s=ClubState.NewGame();
+                Assert.IsTrue(s.Order() && s.Receive() && s.Unpack() && s.Place(new Station(10,2,0)));
+                Assert.IsTrue(s.OrderTelemetry(0) && s.Receive() && s.Unpack() && s.InstallTelemetry(0));
+                for(int i=0;i<24;i++)
+                {
+                    if(s.NextGuest.needsDirect) {s.missingDirect++; continue;}
+                    Assert.IsTrue(s.TryCheckIn(0) && s.Seat(0));
+                    s.Advance(ClubState.SessionLength);
+                    if(s.stations[0].NeedsCleaning) Assert.IsTrue(s.Clean(0));
+                }
+                Assert.IsTrue(s.HireAttendant() && s.Expand() && s.Valid());
+                SaveSlot.Store(game.slot,s);
+                game.Pause();
+                Press(root,"load");
+                flow.enabled=false;
+                Desk();
+                Press(root,"floor");
+                Press(root,"fit");
+                Press(root,"pay");
+                Press(root,"prices");
+                Press(root,"d1-200");
+                StringAssert.Contains("T1",root.Q<Label>("d1-effect").text);
+                yield return Capture("TimingRates");
+                Press(root,"apply-prices");
+                Press(root,"floor");
+                StringAssert.Contains("$200",root.Q<Label>("telemetry-status").text);
+                Assert.IsFalse(root.Q<Button>("telemetry").enabledInHierarchy);
+                yield return Capture("TimingLimit");
+                game.Escape();
+                game.Escape();
+                Assert.IsTrue(game.Current.IsDirect(0) && game.Current.stations[0].telemetry);
+                Assert.AreEqual(450,game.Current.money);
+                for(int i=0;i<400 && !game.Current.visits.Exists(v=>v.stage==VisitStage.Driving);i++) flow.Tick(.05f);
+                Assert.IsTrue(game.Current.visits.Exists(v=>v.stage==VisitStage.Driving));
+                Assert.AreEqual(650,game.Current.money);
+                Assert.AreEqual(400,game.Current.TelemetryRevenue);
+                Assert.IsFalse(game.Current.visits[0].telemetryPaid);
+                var mount=Object.FindAnyObjectByType<TimingDisplay>().transform;
+                Assert.IsTrue(mount.Find("D1").gameObject.activeInHierarchy);
+                Assert.IsTrue(mount.Find("T1").gameObject.activeInHierarchy);
+                yield return InspectTiming(eye,mount,"TimingD1");
+                Desk();
+                Press(root,"report");
+                Assert.AreEqual("$650",root.Q<Label>("available").text);
+                yield return Capture("TimingLedger");
+                yield return null;
+                Assert.Less(root.Q<Label>("walkouts").worldBound.yMax,root.Q<Button>("back").worldBound.yMin);
+                Press(root,"day");
+                Assert.AreEqual("$400",root.Q<Label>("day-telemetry").text);
+                Assert.AreEqual("$650",root.Q<Label>("day-end").text);
+                yield return Capture("TimingFullShift");
+                Assert.IsTrue(game.Current.Valid());
+            }
+            finally
+            {
+                System.IO.File.Delete(game.slot);
+                System.IO.File.Delete(game.slot+".bak");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TimingKitFromFloorPlanToPaidSession()
+        {
+            yield return EnterClub();
+            yield return null;
+            var eye=Camera.main;
+            var game=eye.GetComponent<ClubGame>();
+            var root=game.GetComponent<UIDocument>().rootVisualElement;
+            var flow=Object.FindAnyObjectByType<VisitorFlow>();
+            game.enabled=flow.enabled=false;
+            game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
+                "club-t1-"+System.Guid.NewGuid().ToString("N")+".xml");
+            void Look(Vector3 feet,Vector3 point,bool interact=false)
+            {
+                Aim(eye,feet,point);
+                game.Act(0,interact,false);
+            }
+            void Desk() => Look(new(-2.7f,.03f,-2.05f),ClubRoom.ScreenCentre,true);
+            void Parcel() => Look(new(-1.28f,.03f,1.12f),GameObject.Find("Delivery").transform.position,true);
+            void SelectSecond()
+            {
+                Desk();
+                Press(root,"floor");
+                Press(root,"rig-1");
+            }
+            void Checkpoint()
+            {
+                game.Pause();
+                Press(root,"save");
+                Press(root,"load");
+                flow.enabled=false;
+            }
+            void Aisle() => Look(new(1.55f,.03f,-1.33f),new(2.5f,1.04f,.73f));
+            void Sample(string label)
+            {
+                if(!buffer) return;
+                var start=Time.realtimeSinceStartupAsDouble;
+                for(int i=0;i<40;i++) eye.Render();
+                double elapsed=Time.realtimeSinceStartupAsDouble-start;
+                Debug.Log($"Club sample {label} {buffer.width}x{buffer.height} 40 camera renders {elapsed*25:F2} ms/render");
+            }
+            try
+            {
+                Press(root,"new");
+                foreach(float x in new[]{.5f,2.5f})
+                {
+                    Desk();
+                    Press(root,"order");
+                    Press(root,"pay");
+                    game.Act(3.1f,false,false);
+                    Parcel();
+                    Aim(eye,new Vector3(x,.03f,-1.5f),new Vector3(x,0,.5f));
+                    game.Act(0,false,true);
+                }
+                Assert.AreEqual(2,game.Current.stations.Count);
+                flow.enabled=false;
+                Aisle();
+                yield return Capture("TimingBefore");
+                Sample("S1");
+                SelectSecond();
+                yield return Capture("TimingPlan");
+                Press(root,"telemetry");
+                Assert.AreEqual("$400",root.Q<Label>("telemetry-after").text);
+                yield return Capture("TimingReview");
+                game.Escape();
+                Assert.AreEqual(1000,game.Current.money);
+                Press(root,"telemetry");
+                Press(root,"confirm-telemetry");
+                Assert.AreEqual(400,game.Current.money);
+                Assert.AreEqual(2,game.Current.telemetryTarget);
+                Checkpoint();
+                SelectSecond();
+                Press(root,"return-telemetry");
+                Assert.AreEqual(1000,game.Current.money);
+                Press(root,"telemetry");
+                Press(root,"confirm-telemetry");
+                game.Act(3.1f,false,false);
+                Assert.AreEqual(Delivery.Box,game.Current.delivery);
+                Look(new(-1.62f,.03f,1.21f),GameObject.Find("Delivery").transform.position);
+                yield return Capture("TimingBox");
+                Parcel();
+                Assert.AreEqual(Delivery.Kit,game.Current.delivery);
+                Checkpoint();
+                Assert.IsFalse(game.Current.Available(1));
+                Look(new(.5f,.03f,-1.5f),new(.5f,.9f,.5f),true);
+                Assert.IsFalse(game.Current.stations[0].telemetry);
+                Aisle();
+                yield return Capture("TimingPrompt");
+                game.Act(0,true,false);
+                Assert.IsTrue(game.Current.stations[1].telemetry);
+                Aisle();
+                yield return Capture("TimingAfter");
+                Sample("S1+T1");
+                Checkpoint();
+                var display=Object.FindAnyObjectByType<TimingDisplay>();
+                Assert.IsNotNull(display);
+                for(int i=0;i<400 && !game.Current.visits.Exists(v=>v.stage==VisitStage.Driving);i++) flow.Tick(.05f);
+                Assert.IsTrue(game.Current.IsBusy(1));
+                Assert.AreEqual(525,game.Current.money);
+                Assert.AreEqual(25,game.Current.TelemetryRevenue);
+                for(int i=0;i<48;i++) flow.Tick(.05f);
+                Aisle();
+                yield return Capture("TimingGuest");
+                var rig=display.transform;
+                var mesh=rig.Find("T1/Swivel head/Telemetry").GetComponent<MeshFilter>().sharedMesh;
+                var idle=mesh.vertices;
+                yield return InspectTiming(eye,rig,"TimingDetail");
+                for(int i=0;i<16;i++) flow.Tick(.05f);
+                CollectionAssert.AreNotEqual(idle,mesh.vertices);
+                game.Pause();
+                Press(root,"language");
+                Press(root,"save");
+                Press(root,"load");
+                flow.enabled=false;
+                Assert.AreEqual(125,game.Current.ChargedRate(game.Current.visits[0]));
+                SelectSecond();
+                yield return Capture("TimingPlanEN");
+                Press(root,"report");
+                Assert.AreEqual("$25",root.Q<Label>("t1-takings").text);
+                yield return Capture("TimingReport");
+                Press(root,"day");
+                Assert.AreEqual("$25",root.Q<Label>("day-telemetry").text);
+                yield return Capture("TimingShift");
+                Assert.IsTrue(game.Current.Valid());
+            }
+            finally
+            {
+                System.IO.File.Delete(game.slot);
+                System.IO.File.Delete(game.slot+".bak");
+            }
+        }
+
         [UnityTest]
         public IEnumerator EastHallFromFirstOrderToPaidSeatAndService()
         {
-            yield return SceneManager.LoadSceneAsync("Club");
+            yield return EnterClub();
             yield return null;
             var camera=Camera.main;
             var motor=camera.GetComponentInParent<CharacterController>();
@@ -1327,7 +1610,7 @@ namespace Club.Tests
         [UnityTest]
         public IEnumerator BlockedTechnicianLeavesManualCleaningAndPaidAccess()
         {
-            yield return SceneManager.LoadSceneAsync("Club");
+            yield return EnterClub();
             yield return null;
             var camera=Camera.main;
             var game=camera.GetComponent<ClubGame>();
@@ -1386,7 +1669,7 @@ namespace Club.Tests
         [UnityTest]
         public IEnumerator CleanAtTheSeatAfterReload()
         {
-            yield return SceneManager.LoadSceneAsync("Club");
+            yield return EnterClub();
             yield return null;
             var camera=Camera.main;
             var game=camera.GetComponent<ClubGame>();
@@ -1489,7 +1772,7 @@ namespace Club.Tests
         [UnityTest]
         public IEnumerator UnsuitableRigCostsOneGuestAndNeverCharges()
         {
-            yield return SceneManager.LoadSceneAsync("Club");
+            yield return EnterClub();
             yield return null;
             var game=Camera.main.GetComponent<ClubGame>();
             var root=game.GetComponent<UIDocument>().rootVisualElement;
@@ -1576,7 +1859,7 @@ namespace Club.Tests
         [UnityTest]
         public IEnumerator GuestsChooseReachableTierAndPayOnce()
         {
-            yield return SceneManager.LoadSceneAsync("Club");
+            yield return EnterClub();
             yield return null;
             var game=Camera.main.GetComponent<ClubGame>();
             var root=game.GetComponent<UIDocument>().rootVisualElement;
@@ -1647,7 +1930,7 @@ namespace Club.Tests
         [UnityTest]
         public IEnumerator PlantedFootStaysStillAtDifferentFrameRates()
         {
-            yield return SceneManager.LoadSceneAsync("Club");
+            yield return EnterClub();
             yield return null;
             var game=Camera.main.GetComponent<ClubGame>();
             game.enabled=false;
@@ -1674,7 +1957,7 @@ namespace Club.Tests
         [UnityTest]
         public IEnumerator KeepWalkToAndFromStationClear()
         {
-            yield return SceneManager.LoadSceneAsync("Club");
+            yield return EnterClub();
             yield return null;
             var camera=Camera.main;
             var game=camera.GetComponent<ClubGame>();
@@ -1721,7 +2004,7 @@ namespace Club.Tests
         [UnityTest]
         public IEnumerator SecondStationWhileServing()
         {
-            yield return SceneManager.LoadSceneAsync("Club");
+            yield return EnterClub();
             yield return null;
             var camera=Camera.main;
             var game=camera.GetComponent<ClubGame>();
@@ -1839,7 +2122,7 @@ namespace Club.Tests
         [UnityTest]
         public IEnumerator CompareRigTiersAtTheSameStation()
         {
-            yield return SceneManager.LoadSceneAsync("Club");
+            yield return EnterClub();
             yield return null;
             var camera=Camera.main;
             var game=camera.GetComponent<ClubGame>();
@@ -1912,7 +2195,7 @@ namespace Club.Tests
         [UnityTest]
         public IEnumerator UpgradeFromCatalogueBetweenSessions()
         {
-            yield return SceneManager.LoadSceneAsync("Club");
+            yield return EnterClub();
             yield return null;
             var camera=Camera.main;
             var game=camera.GetComponent<ClubGame>();
@@ -1990,7 +2273,7 @@ namespace Club.Tests
         [UnityTest]
         public IEnumerator TitleToReception()
         {
-            yield return SceneManager.LoadSceneAsync("Club");
+            yield return EnterClub();
             yield return null;
             var camera = Camera.main;
             var root = camera.GetComponent<UIDocument>().rootVisualElement;
