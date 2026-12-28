@@ -38,7 +38,7 @@ namespace Club
             Box(root, "Floor", 0,-.1f,0, 8,.2f,5, Rubber);
             Box(root, "Back", 0,1.5f,2.6f, 8,3,.2f, Wall);
             Box(root, "West", -4.1f,1.5f,0, .2f,3,5, Frame);
-            Box(root, "East", 4.1f,1.5f,0, .2f,3,5, Frame);
+            eastWall=Box(root, "East", 4.1f,1.5f,0, .2f,3,5, Frame).transform;
             Box(root, "Ceiling", 0,3.1f,0, 8,.2f,5, Wall);
             Box(root, "Storage", -2.7f,1.5f,.12f, 2.6f,3,.14f, Wall);
             Box(root, "Storage return", -1.47f,1.5f,2.02f, .14f,3,.96f, Wall);
@@ -84,6 +84,7 @@ namespace Club
 
         public void Showcase(bool show)
         {
+            SetAnnex(!show && renderedState!=null && renderedState.Expanded);
             if (!show) presenter.StopReplay();
             display.SetActive(show);
             if (worksite) worksite.SetActive(!show);
@@ -209,6 +210,7 @@ namespace Club
         public void Refresh(ClubState state)
         {
             HidePreview();
+            SetAnnex(state.Expanded);
             RefreshWorksite(state);
             parcel.SetActive(state.delivery == Delivery.Box);
             if (parcel.activeSelf) SetShipment(state.shipment);
@@ -270,7 +272,7 @@ namespace Club
             var rotation=Quaternion.Euler(0,90*spot.turns,0);
             footprint.SetPositionAndRotation(position,rotation);
             footprint.gameObject.SetActive(true);
-            var fit=!spot.InsideHall ? Fit.Outside : !state.CanPlace(spot) ? Fit.Occupied :
+            var fit=!state.FitsHall(spot) ? Fit.Outside : !state.CanPlace(spot) ? Fit.Occupied :
                 Physics.CheckBox(position+Vector3.up*.78f,new Vector3(.51f,.75f,1.01f),
                     rotation,Physics.AllLayers,QueryTriggerInteraction.Ignore) ? Fit.Blocked : Fit.Clear;
             if (fit==Fit.Clear && visitors.UsesFootprint(spot)) fit=Fit.Passage;

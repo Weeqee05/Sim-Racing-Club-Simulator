@@ -1173,6 +1173,158 @@ namespace Club.Tests
         }
 
         [UnityTest]
+        public IEnumerator EastHallFromFirstOrderToPaidSeatAndService()
+        {
+            yield return SceneManager.LoadSceneAsync("Club");
+            yield return null;
+            var camera=Camera.main;
+            var motor=camera.GetComponentInParent<CharacterController>();
+            var game=camera.GetComponent<ClubGame>();
+            var root=game.GetComponent<UIDocument>().rootVisualElement;
+            var flow=Object.FindAnyObjectByType<VisitorFlow>();
+            game.enabled=flow.enabled=false;
+            game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
+                "club-east-"+System.Guid.NewGuid().ToString("N")+".xml");
+            void Desk()
+            {
+                Aim(camera,new Vector3(-2.7f,.03f,-2.05f),new Vector3(-2.7f,1.29f,-.65f));
+                game.Act(0,true,false);
+            }
+            void Order()
+            {
+                Press(root,"order");
+                Press(root,"pay");
+                game.Act(3.1f,false,false);
+                Aim(camera,new Vector3(-1.15f,.03f,1),GameObject.Find("Delivery").transform.position);
+                game.Act(0,true,false);
+            }
+            void View()
+            {
+                Aim(camera,new Vector3(1.88f,.03f,-1.35f),new Vector3(6,1.19f,.34f));
+                game.Act(0,false,false);
+            }
+            void WalkEast()
+            {
+                for(int i=0;i<40;i++) motor.Move(Vector3.right*.1f);
+            }
+            try
+            {
+                Assert.AreEqual("UniversalRenderPipelineAsset",
+                    UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline.GetType().Name);
+                Press(root,"new");
+                Desk();
+                Order();
+                Aim(camera,new Vector3(-1,.03f,-1),new Vector3(1,0,.5f));
+                game.Act(0,false,true);
+                Desk();
+                Press(root,"floor");
+                Assert.IsFalse(root.Q<Button>("expand").enabledInHierarchy);
+                yield return Capture("AnnexLocked");
+                game.Escape();
+                game.Escape();
+                // Advance actual guest paths and wipe the first rig from its rear aisle.
+                flow.enabled=false;
+                for(int i=0;i<22000 && game.Current.paidVisits<17;i++)
+                {
+                    flow.Tick(.05f);
+                    if(!game.Current.stations[0].NeedsCleaning) continue;
+                    Aim(camera,new Vector3(1,.03f,-1.56f),new Vector3(1,.92f,.5f));
+                    game.Act(0,true,false);
+                    game.Act(1.25f,false,false);
+                }
+                Assert.AreEqual(4700,game.Current.money);
+                View();
+                yield return Capture("EastBefore");
+                WalkEast();
+                Assert.Less(motor.transform.position.x,4);
+                game.Pause();
+                Press(root,"save");
+                Press(root,"resume");
+                Desk();
+                Press(root,"floor");
+                Press(root,"expand");
+                yield return Capture("AnnexOffer");
+                game.Escape();
+                Assert.AreEqual(4700,game.Current.money);
+                Press(root,"expand");
+                Press(root,"confirm-expand");
+                Assert.AreEqual(2300,game.Current.money);
+                Assert.IsTrue(game.Current.Expanded);
+                yield return Capture("AnnexPurchased");
+                Press(root,"day");
+                Assert.AreEqual("−$2400",root.Q<Label>("day-expansion").text);
+                game.Escape();
+                game.Escape();
+                flow.enabled=false;
+                View();
+                yield return Capture("EastAfter");
+                WalkEast();
+                Assert.Greater(motor.transform.position.x,5);
+                // Reload the smaller hall, then expand once more from that save.
+                game.Pause();
+                Press(root,"load");
+                Assert.IsFalse(game.Current.Expanded);
+                View();
+                WalkEast();
+                Assert.Less(motor.transform.position.x,4);
+                Desk();
+                Press(root,"floor");
+                Press(root,"expand");
+                Press(root,"confirm-expand");
+                Press(root,"staff");
+                Press(root,"hire-staff");
+                Press(root,"confirm-hire");
+                Press(root,"seat");
+                Order();
+                Aim(camera,new Vector3(4,.03f,-1),new Vector3(6,0,.5f));
+                game.Act(0,false,true);
+                Assert.AreEqual(2,game.Current.stations.Count);
+                Assert.AreEqual(24,game.Current.stations[1].x);
+                Assert.AreEqual(150,game.Current.money);
+                game.Pause();
+                Press(root,"language");
+                Press(root,"save");
+                Press(root,"load");
+                Desk();
+                Press(root,"floor");
+                Press(root,"rig-1");
+                yield return Capture("AnnexPlanEN");
+                Press(root,"report");
+                Assert.AreEqual("−$2400",root.Q<Label>("expansion").text);
+                yield return Capture("AnnexReport");
+                Press(root,"day");
+                yield return Capture("AnnexShift");
+                game.Escape();
+                game.Escape();
+                flow.enabled=false;
+                for(int i=0;i<1200 && !game.Current.visits.Exists(v=>v.station==1 && v.stage==VisitStage.Driving);i++)
+                    flow.Tick(.05f);
+                Assert.IsTrue(game.Current.visits.Exists(v=>v.station==1 && v.stage==VisitStage.Driving));
+                View();
+                yield return Capture("EastOccupied");
+                bool reached=false;
+                for(int i=0;i<5600 && !reached;i++)
+                {
+                    flow.Tick(.05f);
+                    reached=flow.AssignedRig==1 && flow.Servicing;
+                }
+                Assert.IsTrue(reached,"Technician must reach the new wing");
+                for(int i=0;i<35;i++) flow.Tick(.05f);
+                Aim(camera,new Vector3(4.33f,.03f,-1.47f),new Vector3(5.9f,1.03f,.52f));
+                game.Act(0,false,false);
+                yield return Capture("AnnexService");
+                for(int i=0;i<50;i++) flow.Tick(.05f);
+                Assert.IsFalse(game.Current.stations[1].NeedsCleaning);
+                Assert.IsTrue(game.Current.Valid());
+            }
+            finally
+            {
+                System.IO.File.Delete(game.slot);
+                System.IO.File.Delete(game.slot+".bak");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator BlockedTechnicianLeavesManualCleaningAndPaidAccess()
         {
             yield return SceneManager.LoadSceneAsync("Club");

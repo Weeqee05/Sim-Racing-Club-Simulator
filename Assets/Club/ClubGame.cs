@@ -184,7 +184,7 @@ namespace Club
             if (deskCamera)
             {
                 if(next==Page.Floor) ui.FloorPlan(funds,state,selectedRig,OpenPlan,()=>ReviewUpgrade(selectedRig),
-                    state.StandardPrice,state.PremiumPrice);
+                    state.StandardPrice,state.PremiumPrice,state.Expanded,ClubState.AnnexPrice,ClubState.AnnexVisits,ExpandHall);
                 else if(next==Page.Prices) ui.Prices(funds,state.StandardPrice,state.PremiumPrice,
                     ApplyPrices,Escape,state.PreviewDelay);
                 else if(next==Page.Staff) ui.Staff(funds,state,ClubState.AttendantWage,state.AttendantHired,
@@ -310,7 +310,7 @@ namespace Club
             {
                 if(page!=Page.Day || opening!=state.closed) return;
                 if(opening?state.StartNextDay():state.EndAdmissions()) Navigate(Page.Playing);
-            },state.TodayStandardRevenue,state.TodayPremiumRevenue,state.TodayWages);
+            },state.TodayStandardRevenue,state.TodayPremiumRevenue,state.TodayWages,state.TodayExpansionCost);
         }
 
         void Report(string funds)
@@ -336,7 +336,10 @@ namespace Club
             if(state.TotalWages>0)
                 ui.LedgerRow("wages",T("Зарплаты","Wages"),T("Смен с техником   ","Staffed shifts   ")+
                     state.TotalWages/ClubState.AttendantWage,"−$"+state.TotalWages);
-            long margin=state.EquipmentMargin-state.TotalWages;
+            if(state.Expanded)
+                ui.LedgerRow("expansion",T("Расширение","Expansion"),T("Восточный зал · 20 м²","East hall · 20 m²"),
+                    "−$"+state.TotalExpansionCost);
+            long margin=state.EquipmentMargin-state.TotalWages-state.TotalExpansionCost;
             ui.LedgerRow("coverage",margin<0?T("До окупаемости","Left to break even"):T("Сверх затрат","Above break-even"),
                 margin<0?T("Осталось покрыть выручкой","Still to recover from sessions"):T("Выручка минус все расходы","Session revenue less expenses"),
                 (margin>0?"+$":"$")+Math.Abs(margin),margin>=0);
@@ -358,6 +361,8 @@ namespace Club
                 T("Для первого места нужен комплект S1.","Start with an S1 kit.") :
                 T("В зале   ","Installed   ") + "S1 × " + (state.stations.Count-direct) + "     D1 × " + direct;
             if (pending>0) summary+=T("   ·   Оплачено улучшений  ","   ·   Upgrades pending  ") + pending;
+            if(state.stations.Count>0 && !state.Expanded && !state.Modular)
+                summary+=T("    ·    План зала: ещё 20 м²","    ·    Floor plan: add 20 m²");
             var options=ui.Catalogue(T("Оборудование","Equipment"),funds,summary,"seat");
             string Balance(int price) => state.money >= price ?
                 T("После покупки   $","Balance after purchase   $") + (state.money-price) :
@@ -393,6 +398,13 @@ namespace Club
                 installed ? T("Улучшить место ","Upgrade rig ")+(index+1) : T("Недоступно","Unavailable"),
                 ()=>{if(choose) OpenPlan(index); else ReviewUpgrade(index);},
                 installed && state.money>=ClubState.UpgradePrice,ClubState.UpgradePrice,0);
+        }
+
+        void ExpandHall()
+        {
+            if(page!=Page.Floor || !state.Expand()) return;
+            room.Refresh(state);
+            Navigate(Page.Floor);
         }
 
         void OpenPlan(int index)
@@ -573,6 +585,7 @@ namespace Club
 
         internal void Escape()
         {
+            if(page==Page.Floor && ui.CancelExpansionReview()) return;
             if(page==Page.Staff && ui.CancelStaffConfirmation()) return;
             if (page==Page.Cart)
             {

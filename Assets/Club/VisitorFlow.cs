@@ -372,6 +372,7 @@ namespace Club
         {
             path = new Queue<Vector3>();
             Station target = state.stations[index];
+            int eastEdge=state.Expanded ? 31 : 15;
             var start = new Vector2Int(-4,service?4:-7);
             var open = new Queue<Vector2Int>();
             var prev = new Dictionary<Vector2Int,Vector2Int> { [start] = start };
@@ -399,7 +400,7 @@ namespace Club
                 foreach (var step in steps)
                 {
                     var q = p + step;
-                    if (q.x < -4 || q.x > 15 || q.y < -7 || q.y > 9 || prev.ContainsKey(q)) continue;
+                    if (q.x < -4 || q.x > eastEdge || q.y < -7 || q.y > 9 || prev.ContainsKey(q)) continue;
                     var site = state.worksite;
                     if (state.Building && Mathf.Abs(q.x-site.x) <= site.HalfWidth &&
                         Mathf.Abs(q.y-site.z) <= site.HalfDepth) continue;
