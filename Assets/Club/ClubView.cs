@@ -496,6 +496,12 @@ namespace Club
                     var marker=Write(pin,station.NeedsCleaning?T("УБОРКА","CLEAN"):T("ЗАНЯТО","BUSY"),wide?11:12,"occupied",bold);
                     marker.style.top=station.turns%2==0?(wide?71:109):(wide?34:59);
                 }
+                else if(state.delivery==Delivery.Kit && state.telemetryTarget==i+1)
+                {
+                    var marker=Write(pin,"T1",wide?11:12,"occupied",bold);
+                    marker.name="t1-reserved";
+                    marker.style.top=station.turns%2==0?(wide?71:109):(wide?34:59);
+                }
                 if(!preview && selected==i)
                 {
                     pin.AddToClassList("chosen");
