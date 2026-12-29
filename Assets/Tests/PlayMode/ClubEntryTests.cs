@@ -1373,6 +1373,14 @@ namespace Club.Tests
                 var machine=GameObject.Find("Coffee station").transform;
                 Assert.IsTrue(machine.Find("Paper cups").gameObject.activeSelf);
                 yield return Capture("CoffeeLast");
+                int funds=game.Current.money;
+                game.Act(0,true,false);
+                Press(root,"coffee-order");
+                game.Escape();
+                Assert.IsNotNull(root.Q<Button>("coffee-order"));
+                game.Escape();
+                Assert.AreEqual(1,Time.timeScale);
+                Assert.AreEqual(funds,game.Current.money);
                 for(int i=0;i<400 && game.Current.CoffeeStock!=0;i++) flow.Tick(.05f);
                 Counter();
                 Assert.AreEqual(0,game.Current.CoffeeStock);
@@ -1386,6 +1394,19 @@ namespace Club.Tests
                 Assert.AreEqual(1,game.Current.visits.Count);
                 Assert.AreEqual(0,game.Current.visits[0].coffeePaid);
                 Assert.AreEqual(96,game.Current.CoffeeRevenue);
+                Counter();
+                funds=game.Current.money;
+                game.Act(0,true,false);
+                Press(root,"coffee-order");
+                Press(root,"coffee-pay");
+                Counter();
+                game.Act(0,true,false);
+                Assert.AreEqual(1,Time.timeScale);
+                Assert.AreEqual(funds-36,game.Current.money);
+                Assert.IsTrue(game.Current.CoffeePending);
+                game.Act(4,false,false);
+                Assert.AreEqual(Delivery.Box,game.Current.delivery);
+                yield return Capture("CoffeeCollect");
                 Assert.IsTrue(game.Current.Valid());
             }
             finally

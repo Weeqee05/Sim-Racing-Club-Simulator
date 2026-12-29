@@ -143,6 +143,7 @@ namespace Club
             StopWipe();
             FocusDesk(next==Page.Shop || next==Page.Floor || next==Page.Report || next==Page.Day ||
                 next==Page.Parts || next==Page.Prices || next==Page.Staff || next==Page.Coffee);
+            if(next!=Page.Coffee) coffeeFromCounter=false;
             ConfirmCheckout=null;
             bool title = next == Page.Title || next == Page.Confirm;
             ui.Localize(english);
@@ -250,7 +251,7 @@ namespace Club
                     ()=>Navigate(Page.ReturnParts));
             if (page==Page.Day && state.closed)
                 ui.Action("return-floor",T("Вернуться в зал","Return to floor"),()=>Navigate(Page.Playing));
-            ui.Action("back",page==Page.Shop?T("Выйти","Exit"):state.Modular?T("К сборке","Assembly"):T("К каталогу","Catalogue"),Escape);
+            ui.Action("back",page==Page.Shop || coffeeFromCounter?T("Выйти","Exit"):state.Modular?T("К сборке","Assembly"):T("К каталогу","Catalogue"),Escape);
         }
 
         string CoffeeStatus()
@@ -303,9 +304,21 @@ namespace Club
                 return refill?T("E    Загрузить 12 порций","E    Restock 12 portions"):
                     T("E    Установить кофемашину","E    Fit coffee machine");
             }
-            return state.CoffeeStock>0 ? T("Кофе   $","Coffee   $")+state.CoffeePrice+
-                T("   ·   Осталось: ","   ·   Remaining: ")+state.CoffeeStock :
-                T("Кофе закончился. Закажите ещё на ПК","Out of coffee. Reorder at the desk");
+            if(state.CoffeePending) return CoffeeStatus();
+            if(state.CoffeeStock<=3)
+            {
+                if(use)
+                {
+                    coffeeFromCounter=true;
+                    Navigate(Page.Coffee);
+                    return "";
+                }
+                string stock=state.CoffeeStock==0 ? T("Кофе закончился","Out of coffee") :
+                    T("Осталось порций: ","Servings left: ")+state.CoffeeStock;
+                return stock+T("   ·   E    Запасы кофе","   ·   E    Coffee supplies");
+            }
+            return T("Кофе   $","Coffee   $")+state.CoffeePrice+
+                T("   ·   Осталось: ","   ·   Remaining: ")+state.CoffeeStock;
         }
 
         void Hire()
@@ -675,7 +688,7 @@ namespace Club
                     if(!state.HasAvailableRig() && state.stations.Count>0)
                         return T("Подойдите к кокпиту и нажмите E","Approach the rig and press E");
                     if(state.CoffeeInstalled && state.CoffeeStock==0)
-                        return T("Кофе закончился   ·   Закажите на ПК","Out of coffee   ·   Reorder at the desk");
+                        return T("Кофе закончился   ·   E у кофемашины","Out of coffee   ·   E at the machine");
                     if(room.Approaching) return T("Гость идёт к стойке","Guest approaching");
                     if(room.LastMiss.HasValue) return T("Ждём следующего гостя","Waiting for next guest");
                     return state.stations.Count > 0 ? "" :
@@ -686,6 +699,7 @@ namespace Club
         internal void Escape()
         {
             if(page==Page.Coffee && ui.CancelCoffeeReview()) return;
+            if(coffeeFromCounter) { Navigate(Page.Playing); return; }
             if(page==Page.Floor && (ui.CancelTelemetryReview() || ui.CancelExpansionReview())) return;
             if(page==Page.Staff && ui.CancelStaffConfirmation()) return;
             if (page==Page.Cart)
@@ -825,7 +839,7 @@ namespace Club
             return T("Кокпит готов","Rig ready");
         }
 
-        bool overMachine;
+        bool overMachine, coffeeFromCounter;
         string Interact(float dt,bool use)
         {
             overMachine=false;
