@@ -15,6 +15,7 @@ namespace Club
         readonly Label cash,occupancy,objective,note,day,guest;
         readonly VisualElement seats,cleaning,progress;
         readonly Label wipeStage,serviceMarker;
+        Label optionsCountdown;
         int markedRig;
         VisualElement taskbar;
         string currentApp;
@@ -196,6 +197,7 @@ namespace Club
 
         void Reset(bool play=false,bool side=false)
         {
+            optionsCountdown=null;
             cancelStaffReview=cancelExpansionReview=cancelTelemetryReview=cancelCoffeeReview=null;
             first=null;
             rail=workspace=front=taskbar=null;
@@ -298,6 +300,142 @@ namespace Club
         }
 
         static void Spacer(VisualElement parent)=>Box(parent).style.flexGrow=1;
+
+        VisualElement SettingsPanel(string id,string title)
+        {
+            Reset();
+            var panel=Box(menu,"settings-panel",id);
+            var heading=Box(panel,"row settings-heading");
+            Mark(heading,"brand",30,Color.white).style.marginRight=14;
+            Write(heading,title,32,"",bold);
+            return panel;
+        }
+
+        public void Options(int music,int effects,int sensitivity,Vector2Int[] modes,int selected,
+            bool fullscreen,int quality,int fps,Action<int,int,int,int,bool,int,int> apply,Action cancel)
+        {
+            var panel=SettingsPanel("options",T("Настройки","Settings"));
+            int[] limits={60,100,120,0};
+            string[] levels={T("Низкое","Low"),T("Среднее","Medium"),T("Высокое","High")};
+            int limit=Array.IndexOf(limits,fps);
+            if(limit<0) limit=2;
+            quality=Mathf.Clamp(quality,0,2);
+            if(modes==null || modes.Length==0)
+                modes=new[]{new Vector2Int(UnityEngine.Screen.width,UnityEngine.Screen.height)};
+            selected=Mathf.Clamp(selected,0,modes.Length-1);
+
+            VisualElement Row(string caption)
+            {
+                var row=Box(panel,"row between settings-row");
+                Write(row,caption,20);
+                return Box(row,"row between settings-control");
+            }
+            SliderInt Slider(string id,string caption,int initial,int low,int high)
+            {
+                var control=Row(caption);
+                var slider=new SliderInt {name=id,lowValue=low,highValue=high,value=Mathf.Clamp(initial,low,high)};
+                control.Add(slider);
+                var value=Write(control,slider.value+"%",20,"settings-percent",bold);
+                value.name=id+"-value";
+                slider.RegisterValueChangedCallback(e=>value.text=e.newValue+"%");
+                slider.RegisterCallback<FocusInEvent>(_=>control.AddToClassList("adjusting"));
+                slider.RegisterCallback<FocusOutEvent>(_=>control.RemoveFromClassList("adjusting"));
+                return slider;
+            }
+            Label Selector(string id,string caption,int count,Action<int> move)
+            {
+                var control=Row(caption);
+                AddButton(control,id+"-prev","‹",()=>move(-1),count>1).AddToClassList("step");
+                var value=Write(control,"",20,"settings-choice",bold);
+                value.name=id+"-value";
+                AddButton(control,id+"-next","›",()=>move(1),count>1).AddToClassList("step");
+                control.RegisterCallback<NavigationMoveEvent>(e=>
+                {
+                    if(e.direction==NavigationMoveEvent.Direction.Left) move(-1);
+                    else if(e.direction==NavigationMoveEvent.Direction.Right) move(1);
+                    else return;
+                    e.StopPropagation();
+                });
+                return value;
+            }
+
+            Write(panel,T("Звук и управление","Audio and controls"),17,"settings-section",bold);
+            var musicLevel=Slider("music",T("Музыка","Music"),music,0,100);
+            var effectsLevel=Slider("effects",T("Звуковые эффекты","Sound effects"),effects,0,100);
+            var mouse=Slider("sensitivity",T("Чувствительность мыши","Mouse sensitivity"),sensitivity,25,200);
+
+            Write(panel,T("Изображение","Display"),17,"settings-section",bold);
+            Label resolution=null,graphics=null,cap=null;
+            Button window=null;
+            resolution=Selector("resolution",T("Разрешение","Resolution"),modes.Length,delta=>
+            {
+                selected=(selected+delta+modes.Length)%modes.Length;
+                Refresh();
+            });
+            window=AddButton(Row(T("Режим экрана","Display mode")),"fullscreen","",()=>
+            {
+                fullscreen=!fullscreen;
+                Refresh();
+            },true);
+            graphics=Selector("quality",T("Качество графики","Graphics quality"),levels.Length,delta=>
+            {
+                quality=(quality+delta+levels.Length)%levels.Length;
+                Refresh();
+            });
+            cap=Selector("fps",T("Частота кадров","Frame rate limit"),limits.Length,delta=>
+            {
+                limit=(limit+delta+limits.Length)%limits.Length;
+                Refresh();
+            });
+            void Refresh()
+            {
+                var mode=modes[selected];
+                resolution.text=mode.x+" × "+mode.y+(selected==modes.Length-1?T("  (родное)","  (native)"):"");
+                window.text=fullscreen?T("Во весь экран","Fullscreen"):T("В окне","Windowed");
+                graphics.text=levels[quality];
+                cap.text=limits[limit]==0?T("Без ограничений","Unlimited"):limits[limit]+" FPS";
+            }
+            Refresh();
+            var actions=Box(panel,"row settings-actions");
+            Shortcut(AddButton(actions,"options-cancel",T("Назад","Back"),cancel,true));
+            Spacer(actions);
+            AddButton(actions,"options-reset",T("Рекомендуемые","Recommended"),()=>
+            {
+                musicLevel.value=35;
+                effectsLevel.value=80;
+                mouse.value=100;
+                selected=modes.Length-1;
+                fullscreen=true;
+                quality=2;
+                limit=2;
+                Refresh();
+            },true);
+            AddButton(actions,"options-apply",T("Применить","Apply"),()=>
+            {
+                if(panel.panel!=null) apply(musicLevel.value,effectsLevel.value,mouse.value,
+                    selected,fullscreen,quality,limits[limit]);
+            },true).AddToClassList("primary");
+            first=null;
+            musicLevel.schedule.Execute(()=>{if(panel.panel!=null && first==null) musicLevel.Focus();});
+        }
+
+        public void VerifyOptions(Action keep,Action revert)
+        {
+            var panel=SettingsPanel("verify-options",T("Сохранить изменения?","Keep these settings?"));
+            var timer=Box(panel,"row between settings-timer");
+            Write(timer,T("Возврат к прежним настройкам через","Restoring previous settings in"),20);
+            optionsCountdown=Write(timer,"",26,"",bold);
+            optionsCountdown.name="options-seconds";
+            SecondsLeft(15);
+            var actions=Box(panel,"row between settings-actions");
+            Shortcut(AddButton(actions,"options-revert",T("Вернуть","Revert"),revert,true));
+            AddButton(actions,"options-keep",T("Сохранить","Keep changes"),keep,true).AddToClassList("primary");
+        }
+
+        public void SecondsLeft(int seconds)
+        {
+            if(optionsCountdown!=null) optionsCountdown.text=Mathf.Max(0,seconds)+T(" с"," s");
+        }
 
         VisualElement Display(string title,string funds,string icon)
         {
