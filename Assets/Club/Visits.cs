@@ -14,6 +14,8 @@ namespace Club
         public float remaining;
         public int charged; // Zero in legacy XML: the original fixed rate for this rig.
         public bool telemetryPaid;
+        public int coffeePaid;
+        public long coffeeGuest;
         public long telemetryGuest; // One-based arrival number to check the original budget on reload.
         public int standardAlternative=ClubState.Fee;
     }
@@ -131,15 +133,16 @@ namespace Club
         public long TodayLost => Walkouts-startLost;
         public long TodayStandardRevenue => (long)(TodaySessions-TodayDirect)*Fee+standardSales.Except(startStandardSales).StandardDelta;
         public long TodayPremiumRevenue => (long)TodayDirect*DirectFee+premiumSales.Except(startPremiumSales).PremiumDelta;
-        public long TodayRevenue => TodayStandardRevenue+TodayPremiumRevenue+TodayTelemetryRevenue;
+        public long TodayRevenue => TodayStandardRevenue+TodayPremiumRevenue+TodayTelemetryRevenue+TodayCoffeeRevenue;
         public int TodayCost => EquipmentPaid-startEquipment;
-        public long TodayNet => TodayRevenue-TodayCost-TodayWages-TodayExpansionCost;
+        public long TodayNet => TodayRevenue-TodayCost-TodayWages-TodayExpansionCost-TodayCoffeeSpent;
         public bool StartNextDay()
         {
             if(!closed || visits.Count!=0 || completedDays>=int.MaxValue-1) return false;
             startPaid=paidVisits;
             startPremium=premiumVisits;
             startTelemetrySales=telemetrySales;
+            startCoffee=coffee;
             startStandardSales=standardSales;
             startPremiumSales=premiumSales;
             startEquipment=EquipmentPaid;
@@ -183,7 +186,8 @@ namespace Club
             if(!startStandardSales.Fits(startPaid-startPremium) || !startPremiumSales.Fits(startPremium)) return false;
             // A full-price $200 D1 leaves no guest with enough for the add-on.
             if(startTelemetrySales>startPaid-startPremiumSales.raised) return false;
-            long opening=Budget+(long)(startPaid-startPremium)*Fee+startStandardSales.StandardDelta
+            if(!ValidCoffee()) return false;
+            long opening=Budget+startCoffee.Revenue-startCoffee.Spent+(long)(startPaid-startPremium)*Fee+startStandardSales.StandardDelta
                 +(long)startPremium*DirectFee+startPremiumSales.PremiumDelta-startEquipment
                 +(long)startTelemetrySales*TelemetryFee-(long)priorAttendantShifts*AttendantWage
                 -(expandedAtOpening ? AnnexPrice : 0);
@@ -194,6 +198,12 @@ namespace Club
         public int overBudget, missingDirect;
         public long Walkouts => (long)overBudget+missingDirect;
         public GuestRequest NextGuest => GuestAt(paidVisits+Walkouts);
+        static int DrinkLimit(long ordinal) => (ordinal%6) switch
+        {
+            0 or 5 => 16,
+            1 or 4 => 12,
+            _ => 8
+        };
         static GuestRequest GuestAt(long ordinal) => (ordinal%6) switch
         {
             0 => new GuestRequest(Fee,200),
@@ -238,9 +248,13 @@ namespace Club
             int fee = Rate(index);
             bool extra=WantsTelemetry(index,NextGuest);
             int total=fee+(extra ? TelemetryFee : 0);
-            // Keep room for the full refund until the T1 is installed.
-            if (money > int.MaxValue-total-(TelemetryPending ? TelemetryPrice : 0)) return false;
+            int refund=TelemetryPending ? TelemetryPrice : CoffeePending ? coffee.OrderCost : 0;
+            if (money > int.MaxValue-total-refund) return false;
+            long ordinal=paidVisits+Walkouts;
+            int drink=CoffeeStock>0 && CoffeePrice<=DrinkLimit(ordinal) && total+CoffeePrice<=NextGuest.budget &&
+                money<=int.MaxValue-total-refund-CoffeePrice ? CoffeePrice : 0;
             visits.Add(new Visit {station=index, appearance=NextAppearance, remaining=SessionLength,
+                coffeePaid=drink, coffeeGuest=drink>0 ? ordinal+1 : 0,
                 charged=fee, standardAlternative=StandardPrice, telemetryPaid=extra,
                 telemetryGuest=stations[index].telemetry ? paidVisits+Walkouts+1 : 0});
             if(extra) telemetrySales++;
@@ -252,7 +266,8 @@ namespace Club
                 directAlternatives.Record(StandardPrice,Fee);
             }
             else standardSales.Record(fee,Fee);
-            money += total;
+            coffee.Sell(drink);
+            money += total+drink;
             return true;
         }
 
@@ -295,6 +310,8 @@ namespace Club
             PriceBands activeStandard=default, activeDirect=default, activeAlternatives=default;
             int activePremium = 0, activeTelemetry=0;
             long lastTelemetryGuest=startPaid+startLost;
+            long lastDrinkGuest=startPaid+startLost;
+            var accounted=startCoffee;
             var occupied = new HashSet<int>();
             foreach (var v in visits)
             {
@@ -313,6 +330,17 @@ namespace Club
                     if(v.telemetryPaid) activeTelemetry++;
                 }
                 else if(v.telemetryPaid || v.telemetryGuest!=0) return false;
+                if(v.coffeePaid!=0)
+                {
+                    long ordinal=v.coffeeGuest-1;
+                    if(!DrinkPriceAllowed(v.coffeePaid) || v.coffeeGuest<=lastDrinkGuest ||
+                        v.coffeeGuest>paidVisits+Walkouts || v.appearance!=ordinal%3 ||
+                        (v.telemetryGuest!=0 && v.coffeeGuest!=v.telemetryGuest) ||
+                        v.coffeePaid>DrinkLimit(ordinal) || ChargedRate(v)+v.coffeePaid>GuestAt(ordinal).budget) return false;
+                    accounted.Sell(v.coffeePaid);
+                    lastDrinkGuest=v.coffeeGuest;
+                }
+                else if(v.coffeeGuest!=0) return false;
                 if(IsDirect(v.station))
                 {
                     if(!IsPremiumPrice(fare) || !IsStandardPrice(v.standardAlternative)) return false;
@@ -329,6 +357,8 @@ namespace Club
             // After removing active receipts, the remaining counts must still
             // describe a possible set of completed sessions for the shift.
             int activeBasic=visits.Count-activePremium;
+            if(accounted.small>coffee.small || accounted.regular>coffee.regular || accounted.large>coffee.large ||
+                CoffeeSold-accounted.Sold>TodaySessions-visits.Count) return false;
             int completedExtras=telemetrySales-startTelemetrySales-activeTelemetry;
             var completedPremium=premiumSales.Except(startPremiumSales).Except(activeDirect);
             return completedPremium.Fits(TodayDirect-activePremium)
