@@ -27,6 +27,63 @@ namespace Club.Tests
         }
 
         [NUnit.Framework.Test]
+        public void CoffeeDeliveryIsExclusiveAndRefundableAcrossShifts()
+        {
+            Check(!ClubState.NewGame().OrderCoffee());
+            var s=ClubWithSessions(0);
+            Check(s.OrderCoffee() && !s.OrderTelemetry(0) && !s.Order() && !s.BuyPart(ComponentPack.Steel));
+            Check(!s.AdvanceDelivery(2) && !s.FitCoffee() && s.CancelCoffee() && s.money==3000);
+            Check(s.OrderCoffee() && s.AdvanceDelivery(3) && !s.FitCoffee() && s.Unpack());
+            Check(!s.ReadyToPlace && !s.Place(new Station(10,2,0)) && s.EquipmentPaid==2000);
+            Check(s.EndAdmissions() && s.StartNextDay());
+            s=ReloadState(s);
+            Check(s.CancelCoffee() && !s.CancelCoffee() && s.TodayCoffeeSpent==-240 && s.TodayNet==240);
+            Check(s.OrderTelemetry(0) && !s.OrderCoffee() && s.CancelTelemetry() && s.Valid());
+        }
+
+        [NUnit.Framework.Test]
+        public void CoffeeDemandAndRestockSurviveReload()
+        {
+            var s=ClubWithSessions(0);
+            Check(s.OrderCoffee() && s.Receive() && s.Unpack() && s.FitCoffee() && !s.FitCoffee());
+            Check(s.CoffeeStock==12 && s.OrderCoffee() && s.Receive() && s.Unpack() && s.FitCoffee());
+            Check(s.CoffeeStock==24 && !s.CanOrderCoffee && s.CoffeeSpent==276 && !s.SetCoffeePrice(9));
+            foreach(int drink in new[]{16,12,0,0,12,16})
+            {
+                if(s.stations[0].NeedsCleaning) Check(s.Clean(0));
+                Check(s.SetCoffeePrice(drink==0?12:drink) && s.TryCheckIn(0) && s.Seat(0));
+                Check(s.SetCoffeePrice(8) && !s.TryCheckIn(0));
+                s=ReloadState(s);
+                Check(s.visits[0].coffeePaid==drink && s.ChargedRate(s.visits[0])==100);
+                s.Advance(30);
+            }
+            Check(s.TodayCoffeeRevenue==56 && s.TodayCoffeeSold==4 && s.CoffeeStock==20 && s.money==3380);
+            Check(s.EndAdmissions() && s.StartNextDay());
+            s=ReloadState(s);
+            Check(s.TodayNet==0 && s.CoffeeRevenue==56 && s.TodayCoffeeSold==0 && s.CoffeePrice==8);
+        }
+
+        [NUnit.Framework.Test]
+        public void TelemetryPrecedesCoffeeAndInvalidReceiptsFailValidation()
+        {
+            var s=ClubWithSessions(0);
+            Check(s.Upgrade(0) && s.OrderTelemetry(0) && s.Receive() && s.Unpack() && s.InstallTelemetry(0));
+            Check(s.OrderCoffee() && s.Receive() && s.Unpack() && s.FitCoffee() && s.SetCoffeePrice(8));
+            Check(s.TryCheckIn(0) && s.Seat(0) && s.ChargedRate(s.visits[0])==200 && s.CoffeeSold==0);
+            s.Advance(30);
+            Check(s.TryCheckIn(0) && s.Seat(0) && s.CoffeeStock==12);
+            s.Advance(30);
+            Check(s.SetPrices(90,150) && s.TryCheckIn(0));
+            s=ReloadState(s);
+            Check(s.ChargedRate(s.visits[0])==175 && s.visits[0].coffeePaid==8 && s.CoffeeSold==1);
+            s.visits[0].coffeePaid=16;
+            Check(!s.Valid());
+            s.visits[0].coffeePaid=8;
+            s.coffee.batches=int.MaxValue;
+            Check(!s.Valid());
+        }
+
+        [NUnit.Framework.Test]
         public void TelemetrySharesDeliveryAndRefundsOnceAtEveryStage()
         {
             var s=ClubWithSessions(0);

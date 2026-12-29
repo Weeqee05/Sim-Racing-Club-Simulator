@@ -42,6 +42,33 @@ namespace Club
             Math.Abs(z - other.z) < HalfDepth + other.HalfDepth + 1;
     }
 
+    // The first fitted batch includes the machine. An unfilled order is paid
+    // for immediately but its drinks cannot be sold until the player fits it.
+    [Serializable]
+    public struct CoffeeLedger
+    {
+        public int batches, small, regular, large;
+        public bool pending;
+        internal int Sold => small+regular+large;
+        internal int Stock => batches*12-Sold;
+        internal int OrderCost => batches==0 ? 240 : 36;
+        internal long Spent => (batches==0 ? 0 : 240+(batches-1)*36L)+(pending ? OrderCost : 0);
+        internal long Revenue => small*8L+regular*12L+large*16L;
+        internal void Sell(int price)
+        {
+            if(price==8) small++;
+            if(price==12) regular++;
+            if(price==16) large++;
+        }
+        internal bool Valid(int sessions)
+        {
+            long sold=(long)small+regular+large;
+            long stock=12L*batches-sold;
+            return batches>=0 && small>=0 && regular>=0 && large>=0 && sold<=sessions &&
+                stock>=0 && stock<=(pending ? 12 : 24);
+        }
+    }
+
     public sealed partial class ClubState
     {
         public const int Budget = 5000, Price = 2000, UpgradePrice = 1800;
@@ -80,7 +107,71 @@ namespace Club
         public bool Building => fitted != ComponentPack.None;
         public bool Modular => Building || shipment != ComponentPack.None;
         public bool CanOrder => !Modular && delivery == Delivery.None && money >= Price;
-        public bool ReadyToPlace => delivery == Delivery.Kit && !Building && !TelemetryPending;
+        public bool ReadyToPlace => delivery == Delivery.Kit && !Building && !TelemetryPending && !CoffeePending;
+
+        public CoffeeLedger coffee, startCoffee;
+        public int drinkPrice=12;
+        public bool CoffeeInstalled => coffee.batches>0;
+        public bool CoffeePending => coffee.pending;
+        public int CoffeeStock => coffee.Stock;
+        public int CoffeePrice => drinkPrice;
+        public int CoffeeSold => coffee.Sold;
+        public int TodayCoffeeSold => CoffeeSold-startCoffee.Sold;
+        public long CoffeeRevenue => coffee.Revenue;
+        public long TodayCoffeeRevenue => CoffeeRevenue-startCoffee.Revenue;
+        public long CoffeeSpent => coffee.Spent;
+        public long TodayCoffeeSpent => CoffeeSpent-startCoffee.Spent;
+        public bool CanOrderCoffee => stations.Count>0 && !Modular && !TelemetryPending && !CoffeePending &&
+            delivery==Delivery.None && CoffeeStock<=12 && money>=coffee.OrderCost;
+        static bool DrinkPriceAllowed(int price) => price==8 || price==12 || price==16;
+
+        public bool SetCoffeePrice(int price)
+        {
+            if(!DrinkPriceAllowed(price)) return false;
+            drinkPrice=price;
+            return true;
+        }
+
+        public bool OrderCoffee()
+        {
+            if(!CanOrderCoffee) return false;
+            money-=coffee.OrderCost;
+            coffee.pending=true;
+            delivery=Delivery.InTransit;
+            return true;
+        }
+
+        bool CoffeeShipment => CoffeePending && !Modular && !TelemetryPending && delivery!=Delivery.None;
+
+        public bool CancelCoffee()
+        {
+            if(!CoffeeShipment || money>int.MaxValue-coffee.OrderCost) return false;
+            money+=coffee.OrderCost;
+            coffee.pending=false;
+            transitElapsed=0;
+            delivery=Delivery.None;
+            return true;
+        }
+
+        public bool FitCoffee()
+        {
+            if(!CoffeeShipment || delivery!=Delivery.Kit || CoffeeStock>12) return false;
+            coffee.batches++;
+            coffee.pending=false;
+            delivery=Delivery.None;
+            return true;
+        }
+
+        bool ValidCoffee()
+        {
+            if(!DrinkPriceAllowed(CoffeePrice) || !coffee.Valid(paidVisits) || !startCoffee.Valid(startPaid) ||
+                coffee.batches<startCoffee.batches || coffee.small<startCoffee.small ||
+                coffee.regular<startCoffee.regular || coffee.large<startCoffee.large ||
+                TodayCoffeeSold>TodaySessions) return false;
+            if(startCoffee.Spent>0 && (completedDays==0 || startEquipment<Price)) return false;
+            if((CoffeeSpent>0 || startCoffee.Spent>0) && stations.Count==0) return false;
+            return !CoffeePending || (CoffeeShipment && money<=int.MaxValue-coffee.OrderCost);
+        }
 
         public const int TelemetryPrice=600, TelemetryFee=25;
         // One-based so that old saves have no pending T1 order.
@@ -277,7 +368,7 @@ namespace Club
 
         public long StandardRevenue => (long)(paidVisits-premiumVisits)*Fee+standardSales.StandardDelta;
         public long PremiumRevenue => (long)premiumVisits*DirectFee+premiumSales.PremiumDelta;
-        public long Revenue => StandardRevenue + PremiumRevenue + TelemetryRevenue;
+        public long Revenue => StandardRevenue + PremiumRevenue + TelemetryRevenue + CoffeeRevenue;
         // Pending purchases count once and refunds leave the total.
         public long EquipmentMargin => Revenue-EquipmentPaid;
         public long DirectUplift => PremiumRevenue-(long)premiumVisits*Fee-directAlternatives.StandardDelta;
@@ -293,7 +384,7 @@ namespace Club
         {
             get
             {
-                int kits = stations.Count + (delivery == Delivery.None || Modular || TelemetryPending ? 0 : 1);
+                int kits = stations.Count + (delivery == Delivery.None || Modular || TelemetryPending || CoffeePending ? 0 : 1);
                 int upgrades = 0;
                 int screens = TelemetryPending ? 1 : 0;
                 foreach(var station in stations)
@@ -314,7 +405,7 @@ namespace Club
             if (!ValidBuild() || (telemetryTarget!=0 && (!ValidTelemetryOrder() || money>int.MaxValue-TelemetryPrice))) return false;
             if (premiumVisits < 0 || premiumVisits > paidVisits ||
                 (premiumVisits > 0 && !stations.Exists(s => s.equipment == Equipment.DirectDrive))) return false;
-            if (money < 0 || money != Budget + Revenue - EquipmentPaid - TotalWages - TotalExpansionCost) return false;
+            if (money < 0 || money != Budget + Revenue - EquipmentPaid - TotalWages - TotalExpansionCost - CoffeeSpent) return false;
             for (int i = 0; i < stations.Count; i++)
             {
                 if(stations[i].sessionsSinceClean<0 || stations[i].sessionsSinceClean>Station.CleaningInterval ||
