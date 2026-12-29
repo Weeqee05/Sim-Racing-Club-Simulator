@@ -28,7 +28,7 @@ namespace Club
         string lastHint;
         VisualElement rail,workspace,front;
         Button first;
-        Action cancelStaffReview,cancelExpansionReview,cancelTelemetryReview;
+        Action cancelStaffReview,cancelExpansionReview,cancelTelemetryReview,cancelCoffeeReview;
         bool english;
         string T(string ru,string en)=>english?en:ru;
 
@@ -103,6 +103,11 @@ namespace Club
                     case "open-day":Path(false,5,10,19,10,19,21,5,21,5,10);Path(false,8,10,8,7,10,4,14,4,16,7);Path(false,12,15,12,17);break;
                     case "report":Path(false,3,3,3,21,21,21);Path(false,8,16,8,11);Path(false,13,16,13,5);Path(false,18,16,18,8);break;
                     case "prices":Path(false,3,3,12,3,22,13,13,22,3,12,3,3);Path(false,7,7,8,7,8,8,7,8,7,7);break;
+                    case "coffee":
+                        Path(false,3,8,17,8,17,15,15,18,6,18,3,15,3,8);
+                        Path(false,17,9,20,9,22,11,21,14,17,15);
+                        Path(false,2,21,20,21); Path(false,8,5,7,2); Path(false,13,5,12,2);
+                        break;
                     case "staff":
                         Path(false,12,3,15,4,16,7,15,10,12,11,9,10,8,7,9,4,12,3);
                         Path(false,4,21,4,18,6,15,10,14,12,17,14,14,18,15,20,18,20,21,4,21);
@@ -191,7 +196,7 @@ namespace Club
 
         void Reset(bool play=false,bool side=false)
         {
-            cancelStaffReview=cancelExpansionReview=cancelTelemetryReview=null;
+            cancelStaffReview=cancelExpansionReview=cancelTelemetryReview=cancelCoffeeReview=null;
             first=null;
             rail=workspace=front=taskbar=null;
             Message("");
@@ -238,16 +243,16 @@ namespace Club
             if(enabled && hot)b.AddToClassList("hot");
             if(icon!=null)
             {
-                bool tab=parent==rail;
+                bool tab=parent==rail || id=="coffee";
                 var symbol=Mark(b,icon,21,!enabled?new Color32(128,142,154,255):
                     tab?(id==currentApp?Blue:Ink):Color.white);
                 symbol.style.position=Position.Absolute;
                 symbol.style.left=tab?13:9;
-                symbol.style.top=tab?13:11;
+                symbol.style.top=id=="coffee"?9:tab?13:11;
             }
             parent.Add(b);
             b.SetEnabled(enabled);
-            if(enabled && first==null && parent!=rail && id!="return" && id!="refund")
+            if(enabled && first==null && parent!=rail && id!="return" && id!="refund" && id!="coffee" && id!="coffee-refund")
             {
                 first=b;
                 b.schedule.Execute(()=>{if(first==b && b.panel!=null)b.Focus();});
@@ -273,9 +278,9 @@ namespace Club
         {
             if(rail!=null)
             {
-                bool bottom=id=="back" || id=="return-floor" || id=="return";
+                bool bottom=id=="back" || id=="return-floor" || id=="return" || id=="coffee";
                 if(id==currentApp) callback=()=>{};
-                var action=AddButton(bottom?taskbar:rail,id,text,callback,available,false,bottom?null:id);
+                var action=AddButton(bottom?taskbar:rail,id,text,callback,available,false,bottom && id!="coffee"?null:id);
                 if(id==currentApp) action.AddToClassList("current");
                 if(id=="back")
                 {
@@ -897,11 +902,128 @@ namespace Club
             OfferHire();
         }
 
+        public bool CancelCoffeeReview()
+        {
+            if(cancelCoffeeReview==null) return false;
+            var restore=cancelCoffeeReview;
+            cancelCoffeeReview=null;
+            restore();
+            return true;
+        }
+
+        public void Coffee(string funds,bool installed,bool canOrder,int stock,int price,int sold,
+            long revenue,long spent,string status,Action order,Action refund,Action<int> changePrice)
+        {
+            int cost=installed?36:240;
+            bool pending=refund!=null;
+            bool available=canOrder && !pending && (!installed || stock<=12);
+            var row=Catalogue(T("Кофе на стойке","Counter coffee"),funds,
+                string.IsNullOrWhiteSpace(status)?(installed?
+                    T("Кофемашина установлена на стойке.","The coffee machine is at reception."):
+                    canOrder?T("Кофемашина доступна для заказа.","The coffee machine is available to order."):
+                    T("Для установки нужен хотя бы один кокпит.","Install at least one rig before ordering.")):status,"coffee");
+            var supply=Box(row,"coffee-sheet");
+            var sales=Box(row,"coffee-sheet");
+            void Line(VisualElement owner,string id,string title,string value,bool total=false)
+            {
+                var line=Box(owner,"row between coffee-line");
+                Write(line,title,18,"",total?bold:regular);
+                Write(line,value,total?22:19,total && revenue>=spent?"positive":"",bold).name=id;
+            }
+            Write(supply,T("Кофемашина","Coffee machine"),22,"shift-caption",bold);
+            Line(supply,"coffee-stock",T("Запас порций","Servings in stock"),stock+" / 24");
+            Write(supply,installed?
+                T("Новая партия доступна, когда остаётся 12 порций или меньше.",
+                  "Order another batch when 12 or fewer servings remain."):
+                T("Первые 12 порций входят в стоимость. Пополнение стоит $36 за 12 порций.",
+                  "The first 12 servings are included. A refill costs $36 for 12 servings."),17,"coffee-note");
+            Line(supply,"coffee-cost",installed?T("Пополнение на 12 порций","12-serving refill"):
+                T("Машина и 12 порций","Machine and 12 servings"),"$"+cost);
+            Write(supply,T("Через 3 с распакуйте коробку на складе (E). ","After 3 s, unpack the box in storage (E). ")+
+                (installed?T("Пополните запас у стойки (E).","Refill the machine at reception (E)."):
+                 T("Установите машину у стойки (E).","Install the machine at reception (E).")),17,"coffee-note");
+            var question=Write(supply,"",18,"",bold);
+            question.name="coffee-question";
+            Spacer(supply);
+            var actions=Box(supply,"row","coffee-actions");
+
+            Write(sales,T("Цена за чашку","Price per cup"),22,"shift-caption",bold);
+            var rates=Box(sales,"row between price-row","coffee-rates");
+            foreach(var (amount,interested) in new[]{(8,6),(12,4),(16,2)})
+            {
+                var choice=Box(rates,"middle");
+                var button=AddButton(choice,"coffee-"+amount,"$"+amount,()=>
+                {
+                    if(rates.panel==null || cancelCoffeeReview!=null || amount==price) return;
+                    changePrice(amount);
+                    if(rates.panel!=null)
+                    {
+                        price=amount;
+                        foreach(var option in rates.Children())
+                        {
+                            var key=option.Q<Button>();
+                            key.EnableInClassList("selected",key.name=="coffee-"+price);
+                        }
+                    }
+                    FocusControl("coffee-"+amount);
+                },installed);
+                button.EnableInClassList("selected",price==amount);
+                Mark(button,"check",17,Color.white).AddToClassList("tick");
+                Write(choice,interested+T(" из 6 гостей"," of 6 guests"),16,"coffee-count");
+            }
+            Write(sales,T("Столько гостей хотят кофе. Купят только те, у кого хватит денег после сеанса и доплаты за T1.",
+                "These guests want coffee. They buy only if they have enough left after the session and any T1 fee."),17,"coffee-note");
+            Line(sales,"coffee-sold",T("Продано чашек","Cups sold"),sold.ToString());
+            Line(sales,"coffee-revenue",T("Выручка","Revenue"),"$"+revenue);
+            Line(sales,"coffee-spent",T("Машина и закупки","Machine and supplies"),"$"+spent);
+            Line(sales,"coffee-net",T("Доход за вычетом затрат","Net earnings"),
+                (revenue<spent?"−$":revenue>spent?"+$":"$")+Math.Abs(revenue-spent),true);
+
+            void Offer()
+            {
+                actions.Clear();
+                question.text="";
+                if(pending) AddButton(actions,"coffee-refund",T("Вернуть $","Refund $")+cost,refund,true);
+                else AddButton(actions,"coffee-order",T("Заказать   $","Order   $")+cost,Review,available,true);
+            }
+            void Review()
+            {
+                if(!available || actions.panel==null || cancelCoffeeReview!=null) return;
+                var back=taskbar.Q<Button>("back");
+                string previous=back?.text;
+                if(back!=null) back.text=T("Назад","Back");
+                rates.SetEnabled(false);
+                actions.Clear();
+                question.text=T("После оплаты останется $","Balance after payment   $")+(game.Current.money-cost);
+                void Restore()
+                {
+                    if(back!=null) back.text=previous;
+                    rates.SetEnabled(true);
+                    Offer();
+                    FocusControl("coffee-order");
+                }
+                cancelCoffeeReview=Restore;
+                AddButton(actions,"coffee-pay",T("Оплатить   $","Pay   $")+cost,()=>
+                {
+                    if(cancelCoffeeReview!=Restore) return;
+                    cancelCoffeeReview=null;
+                    order();
+                },true,true);
+                AddButton(actions,"coffee-cancel",T("Отмена","Cancel"),()=>CancelCoffeeReview(),true);
+                FocusControl("coffee-cancel");
+            }
+            Offer();
+            if(available) FocusControl("coffee-order");
+            else if(installed) FocusControl("coffee-"+price);
+        }
+
         public void Shift(VisualElement row,ClubState state,bool closing,Action toggle,
-            long? standardRevenue=null,long? directRevenue=null,int wages=0,int expansionCost=0,long telemetryRevenue=0)
+            long? standardRevenue=null,long? directRevenue=null,int wages=0,int expansionCost=0,long telemetryRevenue=0,
+            long coffeeRevenue=0,long coffeeSpent=0)
         {
             var ledger=Box(row,"shift-sheet");
             if(wages>0 || expansionCost>0) ledger.AddToClassList(wages>0 && expansionCost>0?"six-lines":"five-lines");
+            if(coffeeRevenue>0 || coffeeSpent>0) ledger.AddToClassList("coffee-ledger");
             string Signed(long n)=>(n<0?"−$":n>0?"+$":"$")+Math.Abs(n);
             void Line(string id,string caption,string value,bool strong=false)
             {
@@ -912,7 +1034,9 @@ namespace Club
             Write(ledger,T("Движение средств","Cash flow"),21,"shift-caption",bold);
             Line("day-start",T("На начало дня","Opening funds"),"$"+(state.money-state.TodayNet));
             Line("day-sales",T("Выручка","Revenue"),Signed(state.TodayRevenue));
+            if(coffeeRevenue>0) Line("day-coffee-sales",T("    Из неё кофе","    Coffee included"),Signed(coffeeRevenue));
             Line("day-cost",T("Оборудование","Equipment"),Signed(-state.TodayCost));
+            if(coffeeSpent>0) Line("day-coffee-spent",T("Закупки кофе","Coffee purchases"),Signed(-coffeeSpent));
             if(wages>0) Line("day-wages",T("Зарплата","Wages"),Signed(-wages));
             if(expansionCost>0) Line("day-expansion",T("Правое крыло","Right wing"),Signed(-expansionCost));
             Line("day-net",T("Изменение баланса","Net cash flow"),Signed(state.TodayNet),true);
@@ -964,6 +1088,7 @@ namespace Club
             int entries=workspace.childCount-2;
             if(entries==9) workspace.AddToClassList("compact-ledger");
             if(entries==11) workspace.AddToClassList("full-ledger");
+            if(entries==12) workspace.AddToClassList("long-ledger");
             if(id=="available" || id=="total") row.AddToClassList("subtotal");
             Write(row,title,18,"",bold).style.width=270;
             Write(row,detail,17,"muted");

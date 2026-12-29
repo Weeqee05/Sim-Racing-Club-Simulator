@@ -129,6 +129,9 @@
 #taskbar #return-floor { width: 195px; }
 #taskbar #return { width: 345px; }
 #taskbar Button:hover, #taskbar Button:focus { background-color: #d2e0ea; }
+#taskbar #coffee { width: 136px; padding-left: 40px; background-color: white; }
+#taskbar #coffee.current { color: var(--blue); border-bottom-width: 3px; border-bottom-color: var(--blue); }
+#taskbar #coffee:hover, #taskbar #coffee:focus { background-color: #c9dff6; }
 #taskbar .danger { color: #933621; }
 .club Button .shortcut {
     position: absolute; left: 11px; top: 8px; height: 24px; width: 38px;
@@ -177,6 +180,7 @@
 .entry { height: 50px; border-bottom-width: 1px; border-bottom-color: var(--line); padding: 0 8px; }
 .compact-ledger .entry { height: 40px; }
 .full-ledger .entry { height: 36px; }
+.long-ledger .entry { height: 31px; }
 .entry.subtotal { background-color: var(--pale); }
 .entry .muted { color: var(--quiet); }
 #site { width: 538px; height: 409px; color: var(--quiet); }
@@ -237,6 +241,19 @@
 .shift-sheet .sub { color: var(--quiet); }
 .five-lines .shift-line { height: 51px; }
 .six-lines .shift-line { height: 43px; }
+.coffee-ledger .shift-line { height: 34px; }
+.coffee-sheet { width: 490px; height: 412px; padding: 12px 0 16px; }
+.coffee-line { height: 44px; border-bottom-width: 1px; border-bottom-color: var(--line); }
+.coffee-note { height: 76px; white-space: normal; color: var(--quiet); }
+#coffee-rates { height: 90px; }
+#coffee-rates Button { width: 140px; }
+#coffee-rates Button:disabled { background-color: var(--pale); color: var(--quiet); }
+#coffee-rates Button.selected:disabled { border-color: #8297aa; }
+#coffee-rates Button:disabled .tick { opacity: 0; }
+#coffee-rates .coffee-count { margin-top: 4px; color: var(--quiet); }
+#coffee-actions { justify-content: flex-end; }
+#coffee-actions Button { width: 212px; margin-left: 12px; }
+#coffee-refund { color: #8c4327; }
 .staff-copy, .staff-status, .annex-copy { white-space: normal; color: var(--quiet); height: 98px; }
 .staff-status { color: var(--blue); }
 #hire-actions { justify-content: flex-end; }
