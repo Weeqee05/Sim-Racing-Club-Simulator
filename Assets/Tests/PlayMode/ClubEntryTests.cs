@@ -75,7 +75,7 @@ namespace Club.Tests
         static IEnumerator Capture(string name)
         {
 #if UNITY_EDITOR
-            if(buffer && (name.StartsWith("Timing") || name=="AnnexOffer" || name=="EastOccupied" || name=="Paid"))
+            if(buffer && (name.StartsWith("Coffee") || name.StartsWith("Timing") || name=="AnnexOffer" || name=="EastOccupied" || name=="Paid"))
             {
                 for(int i=0;i<5;i++) yield return null;
                 Camera.main.Render();
@@ -1269,6 +1269,7 @@ namespace Club.Tests
                 for(int i=0;i<24;i++)
                 {
                     if(s.NextGuest.needsDirect) {s.missingDirect++; continue;}
+                    if(i==22) Assert.IsTrue(s.OrderCoffee() && s.Receive() && s.Unpack() && s.FitCoffee());
                     Assert.IsTrue(s.TryCheckIn(0) && s.Seat(0));
                     s.Advance(ClubState.SessionLength);
                     if(s.stations[0].NeedsCleaning) Assert.IsTrue(s.Clean(0));
@@ -1294,10 +1295,11 @@ namespace Club.Tests
                 game.Escape();
                 game.Escape();
                 Assert.IsTrue(game.Current.IsDirect(0) && game.Current.stations[0].telemetry);
-                Assert.AreEqual(450,game.Current.money);
+                Assert.AreEqual(222,game.Current.money);
                 for(int i=0;i<400 && !game.Current.visits.Exists(v=>v.stage==VisitStage.Driving);i++) flow.Tick(.05f);
                 Assert.IsTrue(game.Current.visits.Exists(v=>v.stage==VisitStage.Driving));
-                Assert.AreEqual(650,game.Current.money);
+                Assert.AreEqual(422,game.Current.money);
+                Assert.AreEqual(12,game.Current.CoffeeRevenue);
                 Assert.AreEqual(400,game.Current.TelemetryRevenue);
                 Assert.IsFalse(game.Current.visits[0].telemetryPaid);
                 var mount=Object.FindAnyObjectByType<TimingDisplay>().transform;
@@ -1306,14 +1308,253 @@ namespace Club.Tests
                 yield return InspectTiming(eye,mount,"TimingD1");
                 Desk();
                 Press(root,"report");
-                Assert.AreEqual("$650",root.Q<Label>("available").text);
+                Assert.AreEqual("$422",root.Q<Label>("available").text);
                 yield return Capture("TimingLedger");
                 yield return null;
                 Assert.Less(root.Q<Label>("walkouts").worldBound.yMax,root.Q<Button>("back").worldBound.yMin);
                 Press(root,"day");
                 Assert.AreEqual("$400",root.Q<Label>("day-telemetry").text);
-                Assert.AreEqual("$650",root.Q<Label>("day-end").text);
+                Assert.AreEqual("$422",root.Q<Label>("day-end").text);
                 yield return Capture("TimingFullShift");
+                Assert.IsTrue(game.Current.Valid());
+            }
+            finally
+            {
+                System.IO.File.Delete(game.slot);
+                System.IO.File.Delete(game.slot+".bak");
+            }
+        }
+
+        static void SampleCamera(Camera eye,string label)
+        {
+            if(!buffer) return;
+            var start=Time.realtimeSinceStartupAsDouble;
+            for(int i=0;i<40;i++) eye.Render();
+            double elapsed=Time.realtimeSinceStartupAsDouble-start;
+            Debug.Log($"Club sample {label} {buffer.width}x{buffer.height} 40 camera renders {elapsed*25:F2} ms/render");
+        }
+
+        [UnityTest]
+        public IEnumerator LastCoffeeChangesCounterAndClosesSales()
+        {
+            yield return EnterClub();
+            yield return null;
+            var eye=Camera.main;
+            var game=eye.GetComponent<ClubGame>();
+            var root=game.GetComponent<UIDocument>().rootVisualElement;
+            var flow=Object.FindAnyObjectByType<VisitorFlow>();
+            game.enabled=flow.enabled=false;
+            game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
+                "club-last-coffee-"+System.Guid.NewGuid().ToString("N")+".xml");
+            void Counter()
+            {
+                Aim(eye,new(-3.06f,.03f,-1.68f),new(-3.46f,1.22f,-.78f));
+                game.Act(0,false,false);
+            }
+            try
+            {
+                var s=ClubState.NewGame();
+                Assert.IsTrue(s.Order() && s.Receive() && s.Unpack() && s.Place(new Station(4,2,0)));
+                Assert.IsTrue(s.OrderCoffee() && s.Receive() && s.Unpack() && s.FitCoffee());
+                Assert.IsTrue(s.SetPrices(90,175) && s.SetCoffeePrice(8));
+                while(s.CoffeeStock>1)
+                {
+                    if(s.NextGuest.needsDirect) {s.missingDirect++;continue;}
+                    if(s.stations[0].NeedsCleaning) Assert.IsTrue(s.Clean(0));
+                    Assert.IsTrue(s.TryCheckIn(0) && s.Seat(0));
+                    Assert.AreEqual(8,s.visits[0].coffeePaid);
+                    s.Advance(ClubState.SessionLength);
+                }
+                SaveSlot.Store(game.slot,s);
+                game.Pause();
+                Press(root,"load");
+                flow.enabled=false;
+                Counter();
+                var machine=GameObject.Find("Coffee station").transform;
+                Assert.IsTrue(machine.Find("Paper cups").gameObject.activeSelf);
+                yield return Capture("CoffeeLast");
+                for(int i=0;i<400 && game.Current.CoffeeStock!=0;i++) flow.Tick(.05f);
+                Counter();
+                Assert.AreEqual(0,game.Current.CoffeeStock);
+                Assert.IsFalse(machine.Find("Paper cups").gameObject.activeSelf);
+                Assert.IsTrue(machine.Find("Refill").gameObject.activeSelf);
+                Assert.AreEqual(96,game.Current.CoffeeRevenue);
+                yield return Capture("CoffeeEmpty");
+                for(int i=0;i<850 && game.Current.visits.Count>0;i++) flow.Tick(.05f);
+                Assert.IsTrue(game.Current.Clean(0));
+                for(int i=0;i<500 && game.Current.visits.Count==0;i++) flow.Tick(.05f);
+                Assert.AreEqual(1,game.Current.visits.Count);
+                Assert.AreEqual(0,game.Current.visits[0].coffeePaid);
+                Assert.AreEqual(96,game.Current.CoffeeRevenue);
+                Assert.IsTrue(game.Current.Valid());
+            }
+            finally
+            {
+                System.IO.File.Delete(game.slot);
+                System.IO.File.Delete(game.slot+".bak");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator CoffeeRefundUsesTheNewShift()
+        {
+            yield return EnterClub();
+            yield return null;
+            var game=Camera.main.GetComponent<ClubGame>();
+            var root=game.GetComponent<UIDocument>().rootVisualElement;
+            game.enabled=false;
+            game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
+                "club-refund-"+System.Guid.NewGuid().ToString("N")+".xml");
+            try
+            {
+                var state=ClubState.NewGame();
+                Assert.IsTrue(state.Order() && state.Receive() && state.Unpack() && state.Place(new Station(4,2,0)));
+                Assert.IsTrue(state.OrderCoffee() && state.Receive() && state.EndAdmissions() && state.StartNextDay());
+                SaveSlot.Store(game.slot,state);
+                game.Pause();
+                Press(root,"load");
+                Object.FindAnyObjectByType<VisitorFlow>().enabled=false;
+                game.Act(0,true,false);
+                Press(root,"coffee");
+                Press(root,"coffee-refund");
+                Assert.IsNull(GameObject.Find("Delivery"));
+                Press(root,"day");
+                Assert.AreEqual("+$240",root.Q<Label>("day-coffee-spent").text);
+                Assert.AreEqual("+$240",root.Q<Label>("day-net").text);
+                Assert.AreEqual("$3000",root.Q<Label>("day-end").text);
+                Assert.IsTrue(game.Current.Valid());
+                yield return Capture("CoffeeRefund");
+            }
+            finally
+            {
+                System.IO.File.Delete(game.slot);
+                System.IO.File.Delete(game.slot+".bak");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator CoffeeFromFirstRigToRestock()
+        {
+            yield return EnterClub();
+            yield return null;
+            var eye=Camera.main;
+            var game=eye.GetComponent<ClubGame>();
+            var flow=Object.FindAnyObjectByType<VisitorFlow>();
+            var root=game.GetComponent<UIDocument>().rootVisualElement;
+            game.enabled=flow.enabled=false;
+            game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
+                "club-coffee-"+System.Guid.NewGuid().ToString("N")+".xml");
+            void Look(Vector3 feet,Vector3 point,bool use=false)
+            {
+                Aim(eye,feet,point);
+                game.Act(0,use,false);
+            }
+            void Counter() => Look(new(-2.98f,.03f,-2.04f),new(-3.23f,1.18f,-.55f));
+            void Desk() => Look(new(-2.7f,.03f,-2.05f),ClubRoom.ScreenCentre,true);
+            void Coffee() {Desk();Press(root,"coffee");}
+            void Receive()
+            {
+                game.Act(3.1f,false,false);
+                Assert.AreEqual(Delivery.Box,game.Current.delivery);
+                Look(new(-1.26f,.03f,1.12f),GameObject.Find("Delivery").transform.position,true);
+                Assert.AreEqual(Delivery.Kit,game.Current.delivery);
+            }
+            void Reload(bool english=false)
+            {
+                game.Pause();
+                if(english) Press(root,"language");
+                Press(root,"save");
+                Press(root,"load");
+                flow.enabled=false;
+            }
+            try
+            {
+                Press(root,"new");
+                Desk();
+                Press(root,"order");
+                Press(root,"pay");
+                Receive();
+                Aim(eye,new(1,.03f,-1.5f),new(1,0,.5f));
+                game.Act(0,false,true);
+                Assert.AreEqual(1,game.Current.stations.Count);
+                flow.enabled=false;
+                Counter();
+                yield return Capture("CoffeeBefore");
+                SampleCamera(eye,"BareCounter");
+                Coffee();
+                StringAssert.Contains("23",root.Q<Label>("coffee-projection").text);
+                yield return Capture("CoffeeOffer");
+                Press(root,"coffee-order");
+                game.Escape();
+                Assert.AreEqual(3000,game.Current.money);
+                Press(root,"coffee-order");
+                yield return Capture("CoffeeConfirmation");
+                Press(root,"coffee-pay");
+                Assert.AreEqual(2760,game.Current.money);
+                Reload();
+                Coffee();
+                Press(root,"coffee-refund");
+                Assert.AreEqual(3000,game.Current.money);
+                Press(root,"coffee-order");
+                Press(root,"coffee-pay");
+                Receive();
+                Reload();
+                Assert.IsFalse(game.Current.ReadyToPlace);
+                Look(new(-3.4f,.03f,-1.9f),new(-3.45f,.86f,-.62f));
+                yield return Capture("CoffeePlace");
+                game.Act(0,true,false);
+                Assert.IsTrue(game.Current.CoffeeInstalled);
+                Assert.AreEqual(12,game.Current.CoffeeStock);
+                Counter();
+                yield return Capture("CoffeeAfter");
+                SampleCamera(eye,"Brewer");
+                Coffee();
+                Press(root,"coffee-16");
+                Assert.AreEqual(16,game.Current.CoffeePrice);
+                StringAssert.Contains("18",root.Q<Label>("coffee-projection").text);
+                yield return Capture("CoffeeRates");
+                game.Escape();
+                game.Escape();
+                for(int i=0;i<400 && !game.Current.visits.Exists(v=>v.stage==VisitStage.Driving);i++) flow.Tick(.05f);
+                Assert.AreEqual(2876,game.Current.money);
+                Assert.AreEqual(11,game.Current.CoffeeStock);
+                Assert.AreEqual(16,game.Current.visits[0].coffeePaid);
+                Assert.IsNotNull(GameObject.Find("Takeaway"));
+                Reload(true);
+                Assert.IsNotNull(GameObject.Find("Takeaway"));
+                Look(new(.055f,.03f,-.12f),new(.87f,.96f,.6f));
+                yield return Capture("CoffeeDriver");
+                Look(new(-3.06f,.03f,-1.68f),new(-3.46f,1.22f,-.78f));
+                yield return Capture("CoffeeMachine");
+                Coffee();
+                Press(root,"coffee-8");
+                Assert.AreEqual(16,game.Current.visits[0].coffeePaid);
+                StringAssert.Contains("42",root.Q<Label>("coffee-projection").text);
+                yield return Capture("CoffeeSupply");
+                Press(root,"coffee-order");
+                Press(root,"coffee-pay");
+                Receive();
+                Look(new(-3.41f,.03f,-1.71f),new(-3.45f,1.14f,-.61f),true);
+                Assert.AreEqual(23,game.Current.CoffeeStock);
+                Assert.AreEqual(2840,game.Current.money);
+                Reload();
+                Assert.AreEqual(8,game.Current.CoffeePrice);
+                Assert.AreEqual(23,game.Current.CoffeeStock);
+                Assert.IsFalse(game.Current.CanOrderCoffee);
+                Desk();
+                Press(root,"report");
+                Assert.AreEqual("$16",root.Q<Label>("coffee-takings").text);
+                Assert.AreEqual("−$276",root.Q<Label>("coffee-spent").text);
+                yield return Capture("CoffeeReport");
+                Press(root,"day");
+                Assert.AreEqual("$2840",root.Q<Label>("day-end").text);
+                yield return Capture("CoffeeShift");
+                game.Escape();
+                game.Escape();
+                flow.enabled=false;
+                flow.Tick(ClubState.SessionLength+.1f);
+                Assert.IsNull(GameObject.Find("Takeaway"));
+                Assert.AreEqual(23,game.Current.CoffeeStock);
                 Assert.IsTrue(game.Current.Valid());
             }
             finally
@@ -1356,14 +1597,6 @@ namespace Club.Tests
                 flow.enabled=false;
             }
             void Aisle() => Look(new(1.55f,.03f,-1.33f),new(2.5f,1.04f,.73f));
-            void Sample(string label)
-            {
-                if(!buffer) return;
-                var start=Time.realtimeSinceStartupAsDouble;
-                for(int i=0;i<40;i++) eye.Render();
-                double elapsed=Time.realtimeSinceStartupAsDouble-start;
-                Debug.Log($"Club sample {label} {buffer.width}x{buffer.height} 40 camera renders {elapsed*25:F2} ms/render");
-            }
             try
             {
                 Press(root,"new");
@@ -1381,7 +1614,7 @@ namespace Club.Tests
                 flow.enabled=false;
                 Aisle();
                 yield return Capture("TimingBefore");
-                Sample("S1");
+                SampleCamera(eye,"S1");
                 SelectSecond();
                 yield return Capture("TimingPlan");
                 Press(root,"telemetry");
@@ -1428,7 +1661,7 @@ namespace Club.Tests
                 Assert.IsTrue(game.Current.stations[1].telemetry);
                 Aisle();
                 yield return Capture("TimingAfter");
-                Sample("S1+T1");
+                SampleCamera(eye,"S1+T1");
                 Checkpoint();
                 var display=Object.FindAnyObjectByType<TimingDisplay>();
                 Assert.IsNotNull(display);

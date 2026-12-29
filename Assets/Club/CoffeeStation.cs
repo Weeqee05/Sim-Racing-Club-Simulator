@@ -26,6 +26,40 @@ namespace Club
             refillLamp.SetActive(count==0);
         }
 
+        // The left upright is common to both drives and opposite the T1 bracket.
+        internal void FitCupHolder(int index)
+        {
+            var rig=Mount(index);
+            if(rig.Find("Drink holder")) return;
+            var mount=Group(rig,"Drink holder",new Vector3(-.414f,.672f,.22f));
+            Detail(mount,"Clamp",.078f,.009f,.036f,.02f,.092f,.056f,Frame,.004f,-9);
+            Detail(mount,"Support",.039f,-.011f,.017f,.087f,.013f,.063f,Frame,.004f);
+            Round(mount,"Base",0,-.006f,0,.104f,.014f,Frame,0);
+            Round(mount,"Liner",0,.002f,0,.091f,.004f,Rubber,0);
+            for(int sign=-1;sign<=1;sign+=2)
+            {
+                Detail(mount,"Guide",sign*.047f,.022f,0,.008f,.051f,.018f,Frame,.002f);
+                Round(mount,"Bolt",.066f,sign*.026f+.01f,.036f,.012f,.006f,Alloy,0,90);
+            }
+            Ring(mount,0,.047f,0,.047f,Rubber);
+            mount.Find("Ring").localRotation=Quaternion.Euler(90,0,0);
+            Batch(mount,"Coffee bracket");
+            var cup=Group(mount,"Takeaway",new Vector3(0,.004f,0));
+            Loft(cup,"Tapered paper","F2E4CB",1,S(0,.061f,.061f),S(.111f,.088f,.088f));
+            Loft(cup,"Kraft sleeve","BA8051",1,S(.042f,.074f,.074f),S(.084f,.085f,.085f));
+            Round(cup,"Rim",0,.112f,0,.094f,.008f,Dark,0);
+            Round(cup,"Lid",0,.119f,0,.087f,.01f,Dark,0);
+            Detail(cup,"Sip slot",-.032f,.124f,0,.006f,.002f,.015f,Rubber,.002f);
+            Batch(cup,"Takeaway coffee");
+            cup.gameObject.SetActive(false);
+        }
+
+        internal void PlaceDrink(int index,bool served)
+        {
+            var cup=Mount(index).Find("Drink holder/Takeaway");
+            if(cup) cup.gameObject.SetActive(served);
+        }
+
         void BuildBrewer()
         {
             var t=brewer=Group(root,"Coffee station",new Vector3(-3.46f,.88f,-.61f));

@@ -933,17 +933,27 @@ namespace Club
             Write(supply,T("Кофемашина","Coffee machine"),22,"shift-caption",bold);
             Line(supply,"coffee-stock",T("Запас порций","Servings in stock"),stock+" / 24");
             Write(supply,installed?
-                T("Новая партия доступна, когда остаётся 12 порций или меньше.",
-                  "Order another batch when 12 or fewer servings remain."):
-                T("Первые 12 порций входят в стоимость. Пополнение стоит $36 за 12 порций.",
-                  "The first 12 servings are included. A refill costs $36 for 12 servings."),17,"coffee-note");
+                T("По $3 за чашку. Пополнить можно при остатке до 12 порций.",
+                  "$3 per cup. Reorder when 12 or fewer servings remain."):
+                T("В комплекте 12 порций. Далее $36 за 12 порций, по $3 за чашку.",
+                  "Includes 12 servings. Refills cost $36 for 12 servings, or $3 per cup."),17,"coffee-note");
             Line(supply,"coffee-cost",installed?T("Пополнение на 12 порций","12-serving refill"):
                 T("Машина и 12 порций","Machine and 12 servings"),"$"+cost);
             Write(supply,T("Через 3 с распакуйте коробку на складе (E). ","After 3 s, unpack the box in storage (E). ")+
                 (installed?T("Пополните запас у стойки (E).","Refill the machine at reception (E)."):
                  T("Установите машину у стойки (E).","Install the machine at reception (E).")),17,"coffee-note");
-            var question=Write(supply,"",18,"",bold);
-            question.name="coffee-question";
+            // Break-even must cover whole future cases and count paid stock only once.
+            long deficit=spent-revenue+(!installed && !pending ? 240 : 0);
+            int servings=stock+(!installed || pending ? 12 : 0);
+            long afterStock=Math.Max(0,deficit-(long)price*servings);
+            int caseMargin=12*price-36;
+            long refills=(afterStock+caseMargin-1)/caseMargin;
+            long cups=(deficit+refills*36+price-1)/price;
+            string forecast=deficit<=0?T("Кофемашина окупилась","Machine paid off"):
+                T("Чашек до окупаемости с пополнениями   ","Cups to break even including refills   ")+cups;
+            var question=Write(supply,forecast,18,"",bold);
+            question.name="coffee-projection";
+            string prediction=question.text;
             Spacer(supply);
             var actions=Box(supply,"row","coffee-actions");
 
@@ -982,7 +992,7 @@ namespace Club
             void Offer()
             {
                 actions.Clear();
-                question.text="";
+                question.text=prediction;
                 if(pending) AddButton(actions,"coffee-refund",T("Вернуть $","Refund $")+cost,refund,true);
                 else AddButton(actions,"coffee-order",T("Заказать   $","Order   $")+cost,Review,available,true);
             }
@@ -1023,7 +1033,7 @@ namespace Club
         {
             var ledger=Box(row,"shift-sheet");
             if(wages>0 || expansionCost>0) ledger.AddToClassList(wages>0 && expansionCost>0?"six-lines":"five-lines");
-            if(coffeeRevenue>0 || coffeeSpent>0) ledger.AddToClassList("coffee-ledger");
+            if(coffeeRevenue>0 || coffeeSpent!=0) ledger.AddToClassList("coffee-ledger");
             string Signed(long n)=>(n<0?"−$":n>0?"+$":"$")+Math.Abs(n);
             void Line(string id,string caption,string value,bool strong=false)
             {
@@ -1036,7 +1046,8 @@ namespace Club
             Line("day-sales",T("Выручка","Revenue"),Signed(state.TodayRevenue));
             if(coffeeRevenue>0) Line("day-coffee-sales",T("    Из неё кофе","    Coffee included"),Signed(coffeeRevenue));
             Line("day-cost",T("Оборудование","Equipment"),Signed(-state.TodayCost));
-            if(coffeeSpent>0) Line("day-coffee-spent",T("Закупки кофе","Coffee purchases"),Signed(-coffeeSpent));
+            if(coffeeSpent!=0) Line("day-coffee-spent",coffeeSpent<0?
+                T("Возврат за кофе","Coffee refund"):T("Закупки кофе","Coffee purchases"),Signed(-coffeeSpent));
             if(wages>0) Line("day-wages",T("Зарплата","Wages"),Signed(-wages));
             if(expansionCost>0) Line("day-expansion",T("Правое крыло","Right wing"),Signed(-expansionCost));
             Line("day-net",T("Изменение баланса","Net cash flow"),Signed(state.TodayNet),true);

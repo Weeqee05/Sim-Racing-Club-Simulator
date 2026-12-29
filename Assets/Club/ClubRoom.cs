@@ -20,6 +20,8 @@ namespace Club
         internal GuestRequest? LastMiss => visitors.LastMiss;
         readonly Shader shader;
         readonly GameObject parcel, preview;
+        readonly Collider counter, worktop;
+        internal bool AtCoffeeBay(RaycastHit hit) => (hit.collider==counter || hit.collider==worktop) && hit.point.x< -3.1f;
         readonly Transform footprint;
         readonly Renderer guide;
         readonly IInteraction assembly;
@@ -48,9 +50,9 @@ namespace Club
                 Detail(root,"Edge marking",-2.72f,.151f,z,1.208f,.002f,.029f,Trim);
             foreach (float x in new[]{-3.305f,-2.135f})
                 Detail(root,"Edge marking",x,.151f,1.33f,.028f,.002f,1.102f,Trim);
-            Box(root, "Reception", -2.78f,.4f,-.65f, 2.04f,.8f,.68f, Dark);
-            Box(root, "Worktop", -2.78f,.84f,-.65f, 2.12f,.08f,.74f, Dark)
-                .GetComponent<Renderer>().enabled=false;
+            counter=Box(root, "Reception", -2.78f,.4f,-.65f, 2.04f,.8f,.68f, Dark).GetComponent<Collider>();
+            worktop=Box(root, "Worktop", -2.78f,.84f,-.65f, 2.12f,.08f,.74f, Dark).GetComponent<Collider>();
+            worktop.GetComponent<Renderer>().enabled=false;
             Box(root, "Stand", -2.7f,1,-.62f, .08f,.28f,.08f, Frame);
             DeskHardware();
             var pc = Box(root, "Admin terminal", -2.7f,1.29f,-.65f, .82f,.49f,.07f, Dark);
@@ -219,7 +221,7 @@ namespace Club
             // Unpacking parts also makes the unfinished frame interactable.
             RefreshWorksite(state);
             parcel.SetActive(state.delivery==Delivery.Box);
-            if(parcel.activeSelf) SetShipment(state.shipment,state.telemetryTarget);
+            if(parcel.activeSelf) SetShipment(state);
             UpdateOffer(state);
             Physics.SyncTransforms();
         }
@@ -242,6 +244,7 @@ namespace Club
                 Monitor(obj.transform).SetPropertyBlock(null);
                 Locate(obj,state.stations[stations.Count]);
                 stations.Add(obj);
+                if(state.CoffeeInstalled) FitCupHolder(stations.Count-1);
                 if(state.stations[stations.Count-1].telemetry) SyncEquipment(stations.Count-1);
             }
             visitors.Bind(this,state);

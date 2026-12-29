@@ -231,27 +231,38 @@ namespace Club
             return box.gameObject;
         }
 
-        void SetShipment(ComponentPack pack,int target)
+        void SetShipment(ClubState state)
         {
+            int target=state.telemetryTarget;
+            ComponentPack pack=state.shipment;
+            bool coffee=state.CoffeePending;
             string T(string ru,string en)=>deskEnglish?en:ru;
             bool d1=pack==ComponentPack.Profile || pack==ComponentPack.Direct || pack==ComponentPack.Wide;
             string tier=d1?"D1":"S1";
             bool frame=pack==ComponentPack.Steel || pack==ComponentPack.Profile;
             bool controls=pack==ComponentPack.Belt || pack==ComponentPack.Direct;
             bool full=pack==ComponentPack.None;
-            var size=target>0?new Vector3(.41f,.32f,.53f) : full?new Vector3(1.04f,.86f,.98f) :
+            var size=coffee?(state.CoffeeInstalled?new Vector3(.38f,.31f,.54f):new Vector3(.57f,.604f,.58f)):
+                target>0?new Vector3(.41f,.32f,.53f) : full?new Vector3(1.04f,.86f,.98f) :
                 frame?new Vector3(.84f,.69f,1.09f) :
                 controls?new Vector3(.56f,.396f,.717f) : new Vector3(.64f,.626f,d1?1.09f:.885f);
             parcel.transform.localPosition=new Vector3(-2.72f,.153f+size.y*.5f,1.33f);
             parcel.transform.localScale=size;
             // Dedicated PET strapping distinguishes frame, controls and display cartons.
-            Paint(PackingBand).color=Tint(target>0?"267464":full?"23282B":frame?PackingBand:controls?"255882":"AD4A26");
+            Paint(PackingBand).color=Tint(coffee?"9A5B24":target>0?"267464":full?"23282B":frame?PackingBand:controls?"255882":"AD4A26");
             // A lid flap only fits 16 cm between tape and strap. Keep the full 2:1
             // print on the approach face, inside both bands and below the tape return.
             float width=target>0?.382f:.42f;
             sticker.localPosition=new Vector3(.503f,target>0?.05f:.067f,0);
             sticker.localScale=new Vector3(1,width*.5f/size.y,width/size.z);
             sticker.GetComponent<Renderer>().sharedMaterial.color=target>0?Color.white*1.42f:Color.white;
+            if(coffee)
+            {
+                packNumber.text="1 / 1";
+                manifest.text=state.CoffeeInstalled ? T("Кофе · 12 порций","Coffee · 12 cups") :
+                    T("Кофемашина","Coffee machine");
+                return;
+            }
             if(target>0)
             {
                 packNumber.text="T1   /   "+T("Место ","Rig ")+target;
@@ -365,7 +376,7 @@ namespace Club
         {
             deskEnglish=english;
             UpdateOffer(state);
-            if (parcel.activeSelf) SetShipment(state.shipment,state.telemetryTarget);
+            if (parcel.activeSelf) SetShipment(state);
         }
 
         // Update on order transitions, including a delivery that arrives while the player walks.
@@ -388,6 +399,16 @@ namespace Club
                 dayRevenue.text="$"+state.TodayRevenue;
                 daySessions.text=T("Сеансы","Sessions");
                 dayCount.text=state.TodaySessions.ToString();
+                return;
+            }
+            if(state.CoffeePending)
+            {
+                product.style.display=DisplayStyle.None;
+                model.text=T("Кофе","Coffee");
+                contents.text=state.CoffeeInstalled?T("12 порций","12 cups"):T("Кофемашина","Coffee machine");
+                cost.text=state.delivery==Delivery.Box?T("На складе","In storage"):
+                    state.delivery==Delivery.Kit?T("Распаковано","Unpacked"):T("В пути","In transit");
+                cost.style.color=Tint("176449");
                 return;
             }
             if(state.TelemetryPending)

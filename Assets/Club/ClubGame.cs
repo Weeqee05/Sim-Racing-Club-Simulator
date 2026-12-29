@@ -8,7 +8,7 @@ namespace Club
 {
     public sealed class ClubGame : MonoBehaviour
     {
-        enum Page { Title, Playing, Paused, Shop, Cart, Floor, Report, Prices, Staff, Day, Parts, ReturnParts, Confirm }
+        enum Page { Title, Playing, Paused, Shop, Cart, Floor, Report, Prices, Staff, Day, Parts, ReturnParts, Confirm, Coffee }
         [SerializeField] Shader lit = null;
         ClubState state;
         ClubRoom room;
@@ -142,12 +142,13 @@ namespace Club
             // An interrupted wipe is never serialized as completed.
             StopWipe();
             FocusDesk(next==Page.Shop || next==Page.Floor || next==Page.Report || next==Page.Day ||
-                next==Page.Parts || next==Page.Prices || next==Page.Staff);
+                next==Page.Parts || next==Page.Prices || next==Page.Staff || next==Page.Coffee);
             ConfirmCheckout=null;
             bool title = next == Page.Title || next == Page.Confirm;
             ui.Localize(english);
             room.LocalizeDesk(english,state);
             room.Showcase(title);
+            room.ShowCoffee(!title && state.CoffeeInstalled,state.CoffeeStock);
             if (title)
             {
                 transform.SetPositionAndRotation(new Vector3(-1.18f,1.37f,-.56f),Quaternion.Euler(10,40,0));
@@ -192,6 +193,7 @@ namespace Club
                     state.stations.Exists(s=>s.telemetry && s.equipment!=Equipment.Standard));
                 else if(next==Page.Staff) ui.Staff(funds,state,ClubState.AttendantWage,state.AttendantHired,
                     state.TodayServices,ServiceStatus(),Hire,Escape);
+                else if(next==Page.Coffee) CoffeeDesk(funds);
                 else if(next==Page.Day) DayReport(funds);
                 else if(next==Page.Report) Report(funds);
                 else if(next==Page.Parts || state.Modular) Parts(funds);
@@ -242,12 +244,68 @@ namespace Club
             ui.Action("report",T("Отчёт клуба","Club report"),()=>Navigate(Page.Report));
             ui.Action("prices",T("Тарифы","Rates"),()=>Navigate(Page.Prices));
             ui.Action("staff",T("Персонал","Staff"),()=>Navigate(Page.Staff));
+            ui.Action("coffee",T("Кофе","Coffee"),()=>Navigate(Page.Coffee));
             if (state.Modular && (page==Page.Shop || page==Page.Parts))
                 ui.Action("return",T("Отменить сборку и вернуть $","Cancel assembly and reclaim $")+state.PartsPaid,
                     ()=>Navigate(Page.ReturnParts));
             if (page==Page.Day && state.closed)
                 ui.Action("return-floor",T("Вернуться в зал","Return to floor"),()=>Navigate(Page.Playing));
             ui.Action("back",page==Page.Shop?T("Выйти","Exit"):state.Modular?T("К сборке","Assembly"):T("К каталогу","Catalogue"),Escape);
+        }
+
+        string CoffeeStatus()
+        {
+            if(state.CoffeePending)
+            {
+                if(state.delivery==Delivery.Box) return T("Заказ на складе. Распакуйте коробку (E).","Unpack your order in storage (E).");
+                if(state.delivery==Delivery.InTransit) return T("Заказ в пути на склад","Order on its way to storage");
+                return state.CoffeeInstalled ? T("Загрузите запас в кофемашину (E)","Restock the machine (E)") :
+                    T("Установите на стойку слева от ПК (E)","Fit on the counter left of the PC (E)");
+            }
+            if(state.stations.Count==0) return T("Сначала установите кокпит","Install a cockpit first");
+            if(state.Modular || state.delivery!=Delivery.None) return T("Завершите текущий заказ","Finish the current order first");
+            if(state.CoffeeStock>12) return T("Поставка доступна при остатке до 12 порций","Reorder when 12 portions or fewer remain");
+            if(!state.CanOrderCoffee) return T("Не хватает $","Short by $")+((state.CoffeeInstalled?36:240)-state.money);
+            return state.CoffeeInstalled && state.CoffeeStock==0 ? T("Кофе закончился","Out of coffee") :
+                T("Доставка на склад за 3 с","Delivery to storage in 3 s");
+        }
+
+        void CoffeeDesk(string funds)
+        {
+            void BuyCoffee()
+            {
+                if(page==Page.Coffee && state.OrderCoffee()) Navigate(Page.Playing);
+            }
+            void Refund()
+            {
+                if(page!=Page.Coffee || !state.CancelCoffee()) return;
+                room.RefreshShipment(state);
+                Navigate(Page.Coffee);
+            }
+            ui.Coffee(funds,state.CoffeeInstalled,state.CanOrderCoffee,state.CoffeeStock,state.CoffeePrice,
+                state.CoffeeSold,state.CoffeeRevenue,state.CoffeeSpent,CoffeeStatus(),BuyCoffee,state.CoffeePending?Refund:null,
+                price=>{if(page==Page.Coffee && state.SetCoffeePrice(price)) Navigate(Page.Coffee);});
+        }
+
+        string CoffeeAtCounter(bool use)
+        {
+            if(state.CoffeePending && state.delivery==Delivery.Kit)
+            {
+                bool refill=state.CoffeeInstalled;
+                if(use && state.FitCoffee())
+                {
+                    room.RefreshShipment(state);
+                    room.ShowCoffee(true,state.CoffeeStock);
+                    if(!refill)
+                        for(int i=0;i<state.stations.Count;i++) room.FitCupHolder(i);
+                    return refill?T("Запас пополнен","Coffee restocked"):T("Кофемашина установлена","Coffee machine fitted");
+                }
+                return refill?T("E    Загрузить 12 порций","E    Restock 12 portions"):
+                    T("E    Установить кофемашину","E    Fit coffee machine");
+            }
+            return state.CoffeeStock>0 ? T("Кофе   $","Coffee   $")+state.CoffeePrice+
+                T("   ·   Осталось: ","   ·   Remaining: ")+state.CoffeeStock :
+                T("Кофе закончился. Закажите ещё на ПК","Out of coffee. Reorder at the desk");
         }
 
         void Hire()
@@ -313,7 +371,8 @@ namespace Club
             {
                 if(page!=Page.Day || opening!=state.closed) return;
                 if(opening?state.StartNextDay():state.EndAdmissions()) Navigate(Page.Playing);
-            },state.TodayStandardRevenue,state.TodayPremiumRevenue,state.TodayWages,state.TodayExpansionCost,state.TodayTelemetryRevenue);
+            },state.TodayStandardRevenue,state.TodayPremiumRevenue,state.TodayWages,state.TodayExpansionCost,
+                state.TodayTelemetryRevenue,state.TodayCoffeeRevenue,state.TodayCoffeeSpent);
         }
 
         void Report(string funds)
@@ -334,7 +393,9 @@ namespace Club
             if(state.TelemetryRevenue>0)
                 ui.LedgerRow("t1-takings",T("Телеметрия T1","T1 telemetry"),
                     state.TelemetryRevenue/ClubState.TelemetryFee+" × $"+ClubState.TelemetryFee,"$"+state.TelemetryRevenue);
-            ui.LedgerRow("total",T("Выручка","Session revenue"),T("Всего сеансов   ","Total sessions   ")+
+            if(state.CoffeeRevenue>0)
+                ui.LedgerRow("coffee-takings",T("Кофе","Coffee"),T("Продано порций   ","Cups sold   ")+state.CoffeeSold,"$"+state.CoffeeRevenue);
+            ui.LedgerRow("total",T("Выручка",state.CoffeeRevenue>0?"Total revenue":"Session revenue"),T("Всего сеансов   ","Total sessions   ")+
                 state.paidVisits,"$"+state.Revenue,true);
             ui.LedgerRow("outlay",T("Оборудование","Equipment"),
                 T("С учётом заказов и возвратов","Includes orders and refunds"),
@@ -345,7 +406,9 @@ namespace Club
             if(state.Expanded)
                 ui.LedgerRow("expansion",T("Расширение","Expansion"),T("Восточный зал · 20 м²","East hall · 20 m²"),
                     "−$"+state.TotalExpansionCost);
-            long margin=state.EquipmentMargin-state.TotalWages-state.TotalExpansionCost;
+            if(state.CoffeeSpent>0)
+                ui.LedgerRow("coffee-spent",T("Кофейная стойка","Coffee costs"),T("Машина и запасы","Machine and supplies"),"−$"+state.CoffeeSpent);
+            long margin=state.Revenue-state.EquipmentPaid-state.CoffeeSpent-state.TotalWages-state.TotalExpansionCost;
             ui.LedgerRow("coverage",margin<0?T("До окупаемости","Left to break even"):T("Сверх затрат","Above break-even"),
                 margin<0?T("Осталось покрыть выручкой","Still to recover from sessions"):T("Выручка минус все расходы","Session revenue less expenses"),
                 (margin>0?"+$":"$")+Math.Abs(margin),margin>=0);
@@ -367,7 +430,8 @@ namespace Club
                 T("Для первого места нужен комплект S1.","Start with an S1 kit.") :
                 T("В зале   ","Installed   ") + "S1 × " + (state.stations.Count-direct) + "     D1 × " + direct;
             if (pending>0) summary+=T("   ·   Оплачено улучшений  ","   ·   Upgrades pending  ") + pending;
-            if(state.TelemetryPending)
+            if(state.CoffeePending) summary+=T("   ·   Заказ кофе","   ·   Coffee order");
+            else if(state.TelemetryPending)
                 summary+=T("    ·    T1 для места ","    ·    T1 for rig ")+state.telemetryTarget;
             else if(state.stations.Count>0 && !state.Modular)
                 summary+=T("    ·    План зала: T1","    ·    Floor plan: T1")+(state.Expanded?"":" / +20 m²");
@@ -376,8 +440,9 @@ namespace Club
                 T("После покупки   $","Balance after purchase   $") + (state.money-price) :
                 T("Не хватает   $","Short by   $") + (price-state.money);
             string rate=T(" за сеанс"," per session");
-            bool ordered=state.delivery != Delivery.None && !state.TelemetryPending;
-            string shipment=state.TelemetryPending ? T("Сначала установите или верните T1","Install or return T1 first") : state.delivery switch
+            bool ordered=state.delivery != Delivery.None && !state.TelemetryPending && !state.CoffeePending;
+            string shipment=state.CoffeePending ? T("Сначала завершите заказ кофе","Finish the coffee order first") :
+                state.TelemetryPending ? T("Сначала установите или верните T1","Install or return T1 first") : state.delivery switch
             {
                 Delivery.InTransit=>T("Оплачено   /   Доставка на склад","Paid   /   Delivery to storage"),
                 Delivery.Box=>T("На складе   /   Распакуйте коробку","In storage   /   Unpack the box"),
@@ -388,7 +453,7 @@ namespace Club
                 T("Ременной привод, педали, кресло, ПК и монитор 31,5″. Самостоятельная установка.",
                   "Belt drive, pedals, seat, PC and 31.5″ screen. Set up the kit yourself."),
                 "$"+state.StandardPrice+rate,shipment,
-                "order",state.TelemetryPending ? T("Доставка занята","Delivery busy") : ordered ? T("Заказ оплачен","Order paid") :
+                "order",state.TelemetryPending || state.CoffeePending ? T("Доставка занята","Delivery busy") : ordered ? T("Заказ оплачен","Order paid") :
                     T("Купить S1","Buy S1"),Buy,state.CanOrder,ClubState.Price,0,Review,ordered);
 
             int index=state.NextUpgrade;
@@ -551,6 +616,7 @@ namespace Club
 
         string Objective()
         {
+            if(state.CoffeePending) return T("Кофе   ·   ","Coffee   ·   ")+CoffeeStatus();
             if(state.TelemetryPending)
             {
                 int rig=state.telemetryTarget-1;
@@ -584,7 +650,8 @@ namespace Club
                             string status=visit.stage==VisitStage.Walking ? T("Идёт к месту","Walking to rig") :
                                 Mathf.CeilToInt(visit.remaining)+T(" с"," s");
                             return T("Место ","Rig ")+(visit.station+1)+(state.IsDirect(visit.station)?"   D1":"   S1")+
-                                "   ·   $"+rate+(visit.telemetryPaid?" (T1)":"")+"   ·   "+status;
+                                "   ·   $"+rate+(visit.telemetryPaid?" (T1)":"")+
+                                (visit.coffeePaid>0?T(" + кофе $"," + coffee $")+visit.coffeePaid:"")+"   ·   "+status;
                         }
                         if(state.visits.Count==1) return Line(0);
                         int first=0,second=1;
@@ -607,6 +674,8 @@ namespace Club
                         return "";
                     if(!state.HasAvailableRig() && state.stations.Count>0)
                         return T("Подойдите к кокпиту и нажмите E","Approach the rig and press E");
+                    if(state.CoffeeInstalled && state.CoffeeStock==0)
+                        return T("Кофе закончился   ·   Закажите на ПК","Out of coffee   ·   Reorder at the desk");
                     if(room.Approaching) return T("Гость идёт к стойке","Guest approaching");
                     if(room.LastMiss.HasValue) return T("Ждём следующего гостя","Waiting for next guest");
                     return state.stations.Count > 0 ? "" :
@@ -616,6 +685,7 @@ namespace Club
 
         internal void Escape()
         {
+            if(page==Page.Coffee && ui.CancelCoffeeReview()) return;
             if(page==Page.Floor && (ui.CancelTelemetryReview() || ui.CancelExpansionReview())) return;
             if(page==Page.Staff && ui.CancelStaffConfirmation()) return;
             if (page==Page.Cart)
@@ -623,7 +693,7 @@ namespace Club
                 Navigate(returnPage);
                 ui.FocusControl(checkoutSource);
             }
-            else if (page==Page.Floor || page==Page.Parts || page==Page.ReturnParts || page==Page.Report ||
+            else if (page==Page.Coffee || page==Page.Floor || page==Page.Parts || page==Page.ReturnParts || page==Page.Report ||
                 page==Page.Day || page==Page.Prices || page==Page.Staff)
             {
                 var source=page;
@@ -658,6 +728,7 @@ namespace Club
         internal void Act(float dt, bool use, bool install)
         {
             if (page != Page.Playing) return;
+            room.ShowCoffee(state.CoffeeInstalled,state.CoffeeStock);
             if (state.AdvanceDelivery(dt))
                 room.RefreshShipment(state);
             if (state.ReadyToPlace && Input.GetKeyDown(KeyCode.B))
@@ -671,7 +742,7 @@ namespace Club
             MarkCleaning();
             ui.Status("$" + state.money,state.Day,state.closed,state.visits.Count + "/" +
                 state.stations.Count, wiping>=0 ? T("Обслуживание места ","Servicing rig ")+(wiping+1) : Objective(),
-                hint,wiping>=0?"":DeskStatus(),state.TelemetryPending && state.delivery==Delivery.Kit);
+                hint,wiping>=0?"":DeskStatus(),(state.TelemetryPending && state.delivery==Delivery.Kit) || (!placing && overMachine));
         }
 
         void MarkCleaning()
@@ -754,10 +825,19 @@ namespace Club
             return T("Кокпит готов","Rig ready");
         }
 
+        bool overMachine;
         string Interact(float dt,bool use)
         {
+            overMachine=false;
             if(Physics.Raycast(transform.position,transform.forward,out var hit,2.4f))
             {
+                if((state.CoffeeInstalled && hit.collider==room.CoffeeTarget) ||
+                    (!state.CoffeeInstalled && state.CoffeePending && state.delivery==Delivery.Kit && room.AtCoffeeBay(hit)))
+                {
+                    StopWipe();
+                    overMachine=true;
+                    return CoffeeAtCounter(use);
+                }
                 int index=room.HitRig(hit.collider);
                 if(index>=0 && state.stations[index].NeedsCleaning)
                     return Wipe(index,use,dt);

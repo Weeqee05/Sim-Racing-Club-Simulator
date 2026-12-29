@@ -200,6 +200,7 @@ namespace Club
                 {
                     var driver=pair.Value.GetComponent<DriverPose>();
                     driver.StopReplay();
+                    if(state.CoffeeInstalled) room.PlaceDrink(index,false);
                     room.SyncEquipment(index);
                     if (Route(index,out var exitPath))
                     {
@@ -369,6 +370,8 @@ namespace Club
         {
             routes.Remove(index);
             state.Seat(index);
+            if(state.CoffeeInstalled)
+                room.PlaceDrink(index,state.visits.Exists(v=>v.station==index && v.coffeePaid>0));
             customers[index].GetComponent<DriverPose>().Board(room.Mount(index),restored);
         }
 
