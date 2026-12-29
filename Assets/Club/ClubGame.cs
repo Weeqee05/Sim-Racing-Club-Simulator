@@ -911,6 +911,18 @@ namespace Club
             {
                 if (use) { tutorialUntil=0; target.Use(); }
                 if(target==computer && state.closed) return T("E    Итоги дня","E    Day summary");
+                if(target==computer && !use && state.Day==1)
+                {
+                    // Right is relative to the normal approach, facing the monitor.
+                    if(state.stations.Count==0 && transform.position.z < -1f &&
+                        (state.delivery==Delivery.InTransit || state.delivery==Delivery.Box))
+                        return T("WASD    На склад справа от стойки      E    Каталог",
+                            "WASD    Storage is to the right of the desk      E    Catalogue");
+                    if(state.TodaySessions>0 && state.visits.Count==0 && state.delivery==Delivery.None &&
+                        !state.Modular && state.HasAvailableRig())
+                        return T("E    Открыть ПК   ·   Итоги дня во вкладке «Смена»",
+                            "E    Open PC   ·   See today's totals under Shift");
+                }
                 return "E    " + target.Prompt(english);
             }
             if (state.ReadyToPlace) return T("B    Разместить", "B    Place");

@@ -85,7 +85,7 @@ namespace Club.Tests
         static IEnumerator Capture(string name)
         {
 #if UNITY_EDITOR
-            if(buffer && (name.StartsWith("Settings") || name=="Title" || name=="ContinueClub" ||
+            if(buffer && (name.StartsWith("Route") || name.StartsWith("Settings") || name=="Title" || name=="ContinueClub" ||
                 name=="ConfirmMode" || name=="Summary" || name=="ExitWarning" || name.StartsWith("Coffee") || name.StartsWith("Timing") || name=="AnnexOffer" || name=="EastOccupied" || name=="Paid"))
             {
                 for(int i=0;i<5;i++) yield return null;
@@ -2686,6 +2686,105 @@ namespace Club.Tests
             finally
             {
                 foreach(string suffix in new[]{"",".bak",".auto",".auto.bak"}) System.IO.File.Delete(path+suffix);
+            }
+        }
+
+        // Script the controls, not the simulation. Keep the production delivery timer,
+        // character collisions, guest navigation and paid session running on Unity's clock.
+        [UnityTest,Category("Realtime")]
+        public IEnumerator FirstShiftAtNormalSpeed()
+        {
+            yield return EnterClub();
+            yield return null;
+            var eye=Camera.main;
+            var game=eye.GetComponent<ClubGame>();
+            var root=game.GetComponent<UIDocument>().rootVisualElement;
+            var motor=eye.GetComponentInParent<CharacterController>();
+            game.slot=System.IO.Path.Combine(Application.temporaryCachePath,"club-route-"+System.Guid.NewGuid().ToString("N")+".xml");
+            double start=Time.realtimeSinceStartupAsDouble;
+            void Mark(string step)=>Debug.Log($"First shift {step} {Time.realtimeSinceStartupAsDouble-start:F2}s ${game.Current.money}");
+            IEnumerator Walk(float x,float z)
+            {
+                double until=Time.realtimeSinceStartupAsDouble+5;
+                while(true)
+                {
+                    Vector3 p=motor.transform.position;
+                    Vector3 to=new Vector3(x-p.x,0,z-p.z);
+                    if(to.magnitude<.055f) break;
+                    Assert.Less(Time.realtimeSinceStartupAsDouble,until,"Blocked at "+p);
+                    motor.Move(Vector3.ClampMagnitude(to,3*Time.deltaTime));
+                    yield return null;
+                }
+            }
+            void AimAt(Vector3 point)
+            {
+                eye.transform.LookAt(point);
+                Physics.SyncTransforms();
+                game.Act(0,false,false);
+            }
+            try
+            {
+                Press(root,"new");
+                yield return Capture("RouteStart");
+                Assert.AreEqual(1f,Time.timeScale);
+                game.Act(0,true,false);
+                Press(root,"order");
+                Press(root,"pay");
+                start=Time.realtimeSinceStartupAsDouble;
+                Assert.AreEqual(3000,game.Current.money);
+                yield return Capture("RoutePaid");
+                while(game.Current.delivery!=Delivery.Box && Time.realtimeSinceStartupAsDouble-start<8)
+                    yield return null;
+                Assert.AreEqual(Delivery.Box,game.Current.delivery);
+                Mark("box");
+                yield return Capture("RouteDelivered");
+                Assert.AreEqual("WASD",root.Q("keys").Q<Label>(className:"key").text);
+                StringAssert.Contains("справа",((Label)root.Q("keys")[1]).text);
+                yield return Walk(-.92f,-2);
+                yield return Walk(-.92f,1);
+                yield return Walk(-1.2f,1);
+                AimAt(GameObject.Find("Delivery").transform.position);
+                game.Act(0,true,false);
+                Assert.AreEqual(Delivery.Kit,game.Current.delivery);
+                Mark("unpacked");
+                yield return Walk(-.92f,1);
+                yield return Walk(-.92f,-1);
+                AimAt(new Vector3(1,0,.5f));
+                game.Act(0,false,true);
+                Assert.AreEqual(1,game.Current.stations.Count);
+                Mark("installed");
+                while(game.Current.paidVisits==0 && Time.realtimeSinceStartupAsDouble-start<32)
+                    yield return null;
+                Assert.AreEqual(3100,game.Current.money);
+                Mark("paid");
+                while(game.Current.visits[0].stage!=VisitStage.Driving && Time.realtimeSinceStartupAsDouble-start<40)
+                    yield return null;
+                Assert.AreEqual(VisitStage.Driving,game.Current.visits[0].stage);
+                double seated=Time.realtimeSinceStartupAsDouble;
+                Mark("seated");
+                yield return Walk(-.92f,-2.05f);
+                yield return Walk(-2.7f,-2.05f);
+                while(game.Current.IsBusy(0) && Time.realtimeSinceStartupAsDouble-seated<48) yield return null;
+                Assert.IsFalse(game.Current.IsBusy(0));
+                Assert.GreaterOrEqual(Time.realtimeSinceStartupAsDouble-seated,29.5);
+                Mark("finished");
+                yield return Capture("RouteFinished");
+                StringAssert.Contains("Смена",((Label)root.Q("keys")[1]).text);
+                game.Act(0,true,false);
+                Press(root,"day");
+                Press(root,"close-day");
+                Assert.IsTrue(game.Current.closed);
+                Assert.AreEqual(3100,ClubRecovery.Resume(game.slot).money);
+                game.Act(0,true,false);
+                yield return Capture("RouteSummary");
+                Press(root,"open-day");
+                Assert.AreEqual(2,ClubRecovery.Resume(game.slot).Day);
+                Mark("reopened");
+            }
+            finally
+            {
+                System.IO.File.Delete(game.slot+".auto");
+                System.IO.File.Delete(game.slot+".auto.bak");
             }
         }
 
