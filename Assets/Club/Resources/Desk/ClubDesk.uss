@@ -98,6 +98,67 @@
 #front Button:focus .pointer { opacity: 1; }
 #front .sub { white-space: normal; margin: 8px 0 28px; max-width: 350px; color: #d7e5f1; }
 #front .word { letter-spacing: -1px; margin-bottom: -8px; }
+.settings-panel {
+    --focus: #ff996a;
+    --type: #e9eff5;
+    --shade: #293949;
+    width: 824px;
+    padding: 22px 38px 26px;
+    background-color: rgba(16,24,33,.97);
+    color: var(--type);
+}
+.settings-heading { height: 48px; }
+.settings-panel .settings-section {
+    height: 38px;
+    margin-top: 8px;
+    color: var(--focus);
+    border-bottom-width: 1px;
+    border-bottom-color: #455563;
+}
+.settings-row { height: 48px; }
+.settings-control { width: 388px; }
+.settings-panel Button {
+    border-width: 2px;
+    border-color: transparent;
+    background-color: var(--shade);
+    color: var(--type);
+    height: 38px;
+    padding: 0 12px;
+}
+.settings-panel Button:hover { background-color: #425971; color: white; }
+.settings-panel Button:focus { border-color: var(--focus); color: white; background-color: #344758; }
+.settings-panel Button:active { background-color: #536c86; }
+.settings-panel Button:disabled { background-color: transparent; color: #7d909f; }
+.settings-panel Button.step { width: 50px; font-size: 28px; }
+#fullscreen { width: 388px; font-size: 20px; }
+.settings-panel .settings-choice { -unity-text-align: middle-center; }
+.settings-panel .settings-percent { width: 70px; -unity-text-align: middle-right; }
+.settings-panel .adjusting .settings-percent { color: var(--focus); }
+.settings-panel .unity-slider-int { width: 310px; height: 38px; margin: 0; padding: 0 4px; }
+.settings-panel .unity-base-slider__tracker { background-color: #718596; border-width: 0; }
+.settings-panel .unity-base-slider__fill { background-color: var(--orange); }
+.settings-panel .unity-base-slider__dragger {
+    background-image: none;
+    background-color: var(--type);
+    border-width: 0;
+    border-radius: 2px;
+    width: 12px;
+    height: 20px;
+}
+.settings-panel .unity-base-slider__dragger-border { opacity: 0; }
+.settings-panel .adjusting .unity-base-slider__dragger,
+.settings-panel .unity-slider-int:hover .unity-base-slider__dragger { background-color: var(--focus); }
+.settings-actions { margin-top: 22px; }
+.settings-actions Button { height: 46px; width: 182px; font-size: 19px; }
+#options-cancel, #options-revert { padding-left: 48px; }
+.settings-actions Button .shortcut { top: 9px; background-color: #405568; color: white; }
+.settings-actions Button.primary { margin-left: 12px; background-color: var(--orange); color: #121b23; }
+.settings-actions Button.primary:hover { background-color: #ff996a; }
+.settings-actions Button.primary:focus { border-color: white; }
+.settings-actions Button.primary:active { background-color: #e96941; }
+#verify-options { width: 640px; }
+.settings-timer { height: 72px; }
+#options-seconds { color: var(--focus); }
 #computer { width: 1088px; height: 612px; background-color: white; color: var(--ink); }
 #bar { height: 48px; background-color: #203b62; color: white; padding: 0 24px; }
 #bar .muted { color: #d9e6f5; }
