@@ -671,7 +671,7 @@ namespace Club
             MarkCleaning();
             ui.Status("$" + state.money,state.Day,state.closed,state.visits.Count + "/" +
                 state.stations.Count, wiping>=0 ? T("Обслуживание места ","Servicing rig ")+(wiping+1) : Objective(),
-                hint,wiping>=0?"":DeskStatus());
+                hint,wiping>=0?"":DeskStatus(),state.TelemetryPending && state.delivery==Delivery.Kit);
         }
 
         void MarkCleaning()

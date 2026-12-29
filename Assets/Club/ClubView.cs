@@ -1002,7 +1002,7 @@ namespace Club
             progress.style.width=Length.Percent(Mathf.Clamp01(fraction)*100);
         }
 
-        public void Status(string balance,int number,bool closed,string capacity,string task,string hint,string request)
+        public void Status(string balance,int number,bool closed,string capacity,string task,string hint,string request,bool fitting=false)
         {
             if(!closed && game.Current.stations.Count==0 && game.Current.CanOrder)
             {
@@ -1023,11 +1023,11 @@ namespace Club
             objective.parent.style.display=task.Length+request.Length>0?DisplayStyle.Flex:DisplayStyle.None;
             seats.style.display=capacity=="0/0"?DisplayStyle.None:DisplayStyle.Flex;
             day.text=T("День ","Day ")+number+(closed?T("   Закрыто","   Closed"):"");
+            help.EnableInClassList("context",fitting || hint.StartsWith("E    ",StringComparison.Ordinal));
             if (lastHint==hint)return;
             lastHint=hint;
             help.Clear();
             help.style.display=hint.Length>0?DisplayStyle.Flex:DisplayStyle.None;
-            help.EnableInClassList("context",hint.StartsWith("E    ",StringComparison.Ordinal));
             foreach(var binding in hint.Split(new[]{"      "},StringSplitOptions.RemoveEmptyEntries))
             {
                 int split=binding.IndexOf("    ",StringComparison.Ordinal);

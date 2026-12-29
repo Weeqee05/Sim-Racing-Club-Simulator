@@ -1416,8 +1416,13 @@ namespace Club.Tests
                 game.Escape();
                 Look(new(.5f,.03f,-1.5f),new(.5f,.9f,.5f),true);
                 Assert.IsFalse(game.Current.stations[0].telemetry);
+                var prompt=root.Q("keys");
+                Assert.AreEqual("Место 1 · T1 для места 2",prompt.Q<Label>().text);
+                Assert.IsTrue(prompt.ClassListContains("context"));
+                Assert.AreEqual(2,game.Current.telemetryTarget);
                 yield return Capture("TimingWrong");
                 Aisle();
+                Assert.AreEqual("Установить T1 на место 2",((Label)prompt[1]).text);
                 yield return Capture("TimingPrompt");
                 game.Act(0,true,false);
                 Assert.IsTrue(game.Current.stations[1].telemetry);
