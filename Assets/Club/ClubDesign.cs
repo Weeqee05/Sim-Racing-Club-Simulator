@@ -412,14 +412,15 @@ namespace Club
             Round(root,"Cable port",-2.516f,.881f,-.481f,.063f,.004f,Dark,0);
             Cord(root,"Power lead",Rubber,.0048f,new(-2.69f,1.097f,-.579f),new(-2.672f,.938f,-.55f),
                 new(-2.651f,.897f,-.536f),new(-2.617f,.889f,-.511f),new(-2.531f,.891f,-.489f),new(-2.516f,.881f,-.481f));
-            Round(root,"Coaster",-3.352f,.886f,-.759f,.161f,.01f,Leather,0);
-            var cup=Group(root,"Espresso",new Vector3(-3.352f,.889f,-.759f));
+            counterMug=Group(root,"Counter coffee",Vector3.zero);
+            Round(counterMug,"Coaster",-3.352f,.886f,-.759f,.161f,.01f,Leather,0);
+            var cup=Group(counterMug,"Espresso",new Vector3(-3.352f,.889f,-.759f));
             Loft(cup,"Stoneware mug","E4CEAE",1,S(0,.078f,.078f),S(.008f,.093f,.093f),
                 S(.029f,.103f,.103f),S(.119f,.113f,.113f),S(.121f,.105f,.105f));
             Cord(cup,"Handle","E4CEAE",.009f,new(-.05f,.097f,0),new(-.078f,.096f,0),
                 new(-.09f,.088f,0),new(-.093f,.072f,0),new(-.089f,.054f,0),
                 new(-.078f,.042f,0),new(-.05f,.034f,0));
-            Round(root,"Coffee",-3.352f,1.011f,-.759f,.098f,.003f,"482B21",0);
+            Round(counterMug,"Coffee",-3.352f,1.011f,-.759f,.098f,.003f,"482B21",0);
             Detail(root,"Monitor LED",-2.359f,1.063f,-.689f,.009f,.003f,.002f,Ice);
             Detail(root,"Shelf",-2.78f,1.874f,-.114f,2.25f,.044f,.278f,Frame,.012f);
             Detail(root,"Diffuser",-2.78f,1.849f,-.219f,2.18f,.015f,.024f,Warm);
