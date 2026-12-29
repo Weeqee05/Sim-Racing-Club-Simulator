@@ -60,6 +60,16 @@ namespace Club.Tests
         [TearDown]
         public void ReleaseSurface()
         {
+            var club=Camera.main ? Camera.main.GetComponent<ClubGame>() : null;
+            if(club && !string.IsNullOrEmpty(club.slot) &&
+                System.IO.Path.GetDirectoryName(club.slot)==System.IO.Path.GetDirectoryName(
+                    System.IO.Path.Combine(Application.temporaryCachePath,"dummy")) &&
+                System.Text.RegularExpressions.Regex.IsMatch(System.IO.Path.GetFileName(club.slot),
+                    @"^club-[a-z-]+[0-9a-f]{32}\.xml$"))
+            {
+                System.IO.File.Delete(club.slot+".auto");
+                System.IO.File.Delete(club.slot+".auto.bak");
+            }
             if(!buffer) return;
             var eye=Camera.main;
             if(eye)
@@ -75,7 +85,8 @@ namespace Club.Tests
         static IEnumerator Capture(string name)
         {
 #if UNITY_EDITOR
-            if(buffer && (name.StartsWith("Coffee") || name.StartsWith("Timing") || name=="AnnexOffer" || name=="EastOccupied" || name=="Paid"))
+            if(buffer && (name.StartsWith("Settings") || name=="Title" || name=="ContinueClub" ||
+                name=="ConfirmMode" || name=="Summary" || name=="ExitWarning" || name.StartsWith("Coffee") || name.StartsWith("Timing") || name=="AnnexOffer" || name=="EastOccupied" || name=="Paid"))
             {
                 for(int i=0;i<5;i++) yield return null;
                 Camera.main.Render();
@@ -991,6 +1002,7 @@ namespace Club.Tests
                 Press(root,"day");
                 Press(root,"close-day");
                 Assert.IsTrue(game.Current.closed && game.Current.IsBusy(0));
+                Assert.IsTrue(SaveSlot.Load(game.slot+".auto").IsBusy(0));
                 Desk();
                 Assert.IsFalse(root.Q<Button>("open-day").enabledInHierarchy);
                 yield return Capture("Closing");
@@ -1008,6 +1020,7 @@ namespace Club.Tests
                 Assert.AreEqual(3100,game.Current.money);
                 game.Act(0,false,false);
                 var desk=GameObject.Find("Reception screen").GetComponent<UIDocument>().rootVisualElement;
+                Assert.IsFalse(SaveSlot.Load(game.slot+".auto").IsBusy(0));
                 Assert.AreEqual("$3100",desk.Q<Label>("desk-price").text);
                 StringAssert.Contains("Итоги дня",desk.Q<Label>("desk-action").text);
                 yield return Capture("ClosedDesk");
@@ -1023,6 +1036,7 @@ namespace Club.Tests
                 Desk();
                 yield return Capture("SummaryEN");
                 Press(root,"open-day");
+                Assert.AreEqual(2,SaveSlot.Load(game.slot+".auto").Day);
                 Assert.AreEqual("$1800",desk.Q<Label>("desk-price").text);
                 Assert.AreEqual(2,game.Current.Day);
                 Assert.AreEqual(0,game.Current.TodayRevenue);
@@ -2534,6 +2548,144 @@ namespace Club.Tests
             {
                 System.IO.File.Delete(game.slot);
                 System.IO.File.Delete(game.slot+".bak");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator SettingsFromTitleAndPause()
+        {
+            yield return EnterClub();
+            yield return null;
+            var game=Camera.main.GetComponent<ClubGame>();
+            var root=game.GetComponent<UIDocument>().rootVisualElement;
+            game.enabled=false;
+            game.slot=System.IO.Path.Combine(Application.temporaryCachePath,"club-options-"+System.Guid.NewGuid().ToString("N")+".xml");
+            void Fit(string id)
+            {
+                var box=root.Q(id).worldBound;
+                Assert.Greater(box.width,1,id);
+                Assert.GreaterOrEqual(box.yMin,0,id);
+                Assert.LessOrEqual(box.yMax,root.worldBound.yMax+1,id);
+                Assert.LessOrEqual(box.xMax,root.worldBound.xMax+1,id);
+            }
+            try
+            {
+                Assert.IsTrue(game.PrepareExit());
+                Assert.IsFalse(ClubRecovery.HasAny(game.slot));
+                Press(root,"options");
+                yield return Capture("SettingsRU");
+                Fit("music"); Fit("options-apply"); Fit("options-reset");
+                Press(root,"fps-prev");
+                StringAssert.Contains("100",root.Q<Label>("fps-value").text);
+                Press(root,"fps-prev");
+                StringAssert.Contains("60",root.Q<Label>("fps-value").text);
+                Press(root,"fps-prev");
+                StringAssert.Contains("Без",root.Q<Label>("fps-value").text);
+                Press(root,"options-reset");
+                Press(root,"fullscreen");
+                Press(root,"options-apply");
+                yield return Capture("ConfirmMode");
+                Assert.IsFalse(game.Applied.fullscreen);
+                Assert.AreEqual(0,Time.timeScale);
+                game.TickOptions(Time.realtimeSinceStartup+16);
+                Assert.IsTrue(game.Applied.fullscreen);
+                Assert.IsFalse(System.IO.File.Exists(game.OptionsPath));
+                Press(root,"resolution-prev");
+                Press(root,"options-apply");
+                game.Escape();
+                Assert.AreEqual(1920,game.Applied.width);
+                root.Q<SliderInt>("music").value=0;
+                root.Q<SliderInt>("effects").value=42;
+                var channels=game.GetComponents<AudioSource>();
+                Assert.AreEqual(2,channels.Length);
+                Assert.AreEqual(0,System.Array.Find(channels,c=>c.loop).volume);
+                Assert.AreEqual(.42f,System.Array.Find(channels,c=>!c.loop).volume,.001f);
+                root.Q<SliderInt>("sensitivity").value=145;
+                Press(root,"quality-prev");
+                Press(root,"resolution-prev");
+                Press(root,"fullscreen");
+                Press(root,"fps-prev");
+                Press(root,"options-apply");
+                Press(root,"options-keep");
+                var p=ClubPreferences.Read(game.OptionsPath,ClubDisplay.Modes());
+                Assert.AreEqual(0,p.music);
+                Assert.AreEqual(42,p.effects);
+                Assert.AreEqual(145,p.sensitivity);
+                Assert.AreEqual(1,p.quality);
+                Assert.AreEqual(1600,p.width);
+                Assert.IsFalse(p.fullscreen);
+                Assert.AreEqual(100,p.fps);
+                Assert.IsFalse(ClubRecovery.HasAny(game.slot));
+                Press(root,"language");
+                Press(root,"new");
+                game.Pause();
+                yield return Capture("SettingsPause");
+                Fit("title");
+                Press(root,"options");
+                yield return Capture("SettingsEN");
+                Fit("sensitivity"); Fit("options-apply");
+                Assert.AreEqual(145,root.Q<SliderInt>("sensitivity").value);
+                Press(root,"options-reset");
+                Assert.AreEqual(.8f,System.Array.Find(channels,c=>!c.loop).volume,.001f);
+                game.Escape();
+                Assert.AreEqual(0,System.Array.Find(channels,c=>c.loop).volume);
+                Assert.AreEqual(.42f,System.Array.Find(channels,c=>!c.loop).volume,.001f);
+                Assert.AreEqual(100,game.Applied.fps);
+                Press(root,"options");
+                Press(root,"fps-next");
+                Press(root,"options-apply");
+                Assert.AreEqual(120,game.Applied.fps);
+                Assert.AreEqual(0,Time.timeScale);
+                Press(root,"resume");
+                Assert.AreEqual(1,Time.timeScale);
+            }
+            finally
+            {
+                System.IO.File.Delete(game.OptionsPath);
+                System.IO.File.Delete(game.OptionsPath+".bak");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ExitResumeAndSeparateManualSlot()
+        {
+            yield return EnterClub();
+            yield return null;
+            var game=Camera.main.GetComponent<ClubGame>();
+            game.enabled=false;
+            var root=game.GetComponent<UIDocument>().rootVisualElement;
+            string path=System.IO.Path.Combine(Application.temporaryCachePath,"club-exit-"+System.Guid.NewGuid().ToString("N")+".xml");
+            game.slot=path;
+            try
+            {
+                Press(root,"new");
+                game.Pause();
+                Press(root,"title");
+                Assert.IsTrue(game.PrepareExit());
+                Assert.IsFalse(System.IO.File.Exists(path+".auto"));
+                yield return Capture("ContinueClub");
+                Press(root,"new");
+                Press(root,"cancel");
+                Press(root,"continue");
+                game.Act(0,true,false);
+                Press(root,"order");
+                Press(root,"pay");
+                Assert.IsTrue(game.PrepareExit());
+                Assert.AreEqual(5000,SaveSlot.Load(path).money);
+                Assert.AreEqual(3000,ClubRecovery.Resume(path).money);
+                Assert.AreEqual(Delivery.InTransit,ClubRecovery.Resume(path).delivery);
+                game.slot=System.IO.Path.Combine(path,"not-a-directory");
+                Assert.IsFalse(game.PrepareExit());
+                Assert.IsNotNull(root.Q<Button>("retry"));
+                yield return Capture("ExitWarning");
+                game.slot=path;
+                Press(root,"cancel");
+                Press(root,"load");
+                Assert.AreEqual(5000,game.Current.money);
+            }
+            finally
+            {
+                foreach(string suffix in new[]{"",".bak",".auto",".auto.bak"}) System.IO.File.Delete(path+suffix);
             }
         }
 

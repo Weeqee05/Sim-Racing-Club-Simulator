@@ -312,7 +312,7 @@ namespace Club
         }
 
         public void Options(int music,int effects,int sensitivity,Vector2Int[] modes,int selected,
-            bool fullscreen,int quality,int fps,Action<int,int,int,int,bool,int,int> apply,Action cancel)
+            bool fullscreen,int quality,int fps,Action<int,int,int,int,bool,int,int> apply,Action cancel,Action<int,int,bool> listen)
         {
             var panel=SettingsPanel("options",T("Настройки","Settings"));
             int[] limits={60,100,120,0};
@@ -362,6 +362,8 @@ namespace Club
             Write(panel,T("Звук и управление","Audio and controls"),17,"settings-section",bold);
             var musicLevel=Slider("music",T("Музыка","Music"),music,0,100);
             var effectsLevel=Slider("effects",T("Звуковые эффекты","Sound effects"),effects,0,100);
+            musicLevel.RegisterValueChangedCallback(e=>listen(e.newValue,effectsLevel.value,false));
+            effectsLevel.RegisterValueChangedCallback(e=>listen(musicLevel.value,e.newValue,true));
             var mouse=Slider("sensitivity",T("Чувствительность мыши","Mouse sensitivity"),sensitivity,25,200);
 
             Write(panel,T("Изображение","Display"),17,"settings-section",bold);

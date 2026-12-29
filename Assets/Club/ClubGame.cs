@@ -6,9 +6,9 @@ using UnityEngine;
 
 namespace Club
 {
-    public sealed class ClubGame : MonoBehaviour
+    public sealed partial class ClubGame : MonoBehaviour
     {
-        enum Page { Title, Playing, Paused, Shop, Cart, Floor, Report, Prices, Staff, Day, Parts, ReturnParts, Confirm, Coffee }
+        enum Page { Title, Playing, Paused, Shop, Cart, Floor, Report, Prices, Staff, Day, Parts, ReturnParts, Confirm, Coffee, Options, Verify, ExitFailed }
         [SerializeField] Shader lit = null;
         ClubState state;
         ClubRoom room;
@@ -46,6 +46,8 @@ namespace Club
         {
             slot = Path.Combine(Application.persistentDataPath, "club-v1.xml");
 #if UNITY_EDITOR
+            if(Application.isBatchMode)
+                slot=Path.Combine(Application.temporaryCachePath,"club-batch-"+Guid.NewGuid().ToString("N")+".xml");
             var temporary = UnityEditor.SessionState.GetString("Club.TemporarySlot", "");
             if (Guid.TryParseExact(temporary, "N", out var id))
             {
@@ -75,6 +77,7 @@ namespace Club
             GetComponent<Camera>().nearClipPlane = .045f;
             GetComponent<Camera>().fieldOfView = 68;
             ui = new ClubView(gameObject);
+            StartShell();
             Spawn();
             Navigate(Page.Title);
         }
@@ -94,6 +97,8 @@ namespace Club
         void Begin(ClubState next)
         {
             state = next;
+            inClub=true;
+            closingShift=state.closed && state.visits.Count>0;
             selectedRig=0;
             cleanedRig=-1;
             tutorialUntil=state.stations.Count==0 && state.delivery==Delivery.None && !state.Modular ?
@@ -145,7 +150,11 @@ namespace Club
                 next==Page.Parts || next==Page.Prices || next==Page.Staff || next==Page.Coffee);
             if(next!=Page.Coffee) coffeeFromCounter=false;
             ConfirmCheckout=null;
-            bool title = next == Page.Title || next == Page.Confirm;
+            if(next==Page.Title) inClub=false;
+            noticeUntil=0;
+            sound.Menu(!inClub,next!=Page.Playing,page!=next);
+            bool title = next == Page.Title || next == Page.Confirm ||
+                ((next==Page.Options || next==Page.Verify) && settingsOrigin==Page.Title);
             ui.Localize(english);
             room.LocalizeDesk(english,state);
             room.Showcase(title);
@@ -166,6 +175,9 @@ namespace Club
             Time.timeScale = running ? 1 : 0;
             resumeFrame = Time.frameCount + 1;
             if (running) { ui.Screen(null,null); return; }
+            if(next==Page.Options) { ShowOptions(); return; }
+            if(next==Page.Verify) { ui.VerifyOptions(KeepOptions,RevertOptions); return; }
+            if(next==Page.ExitFailed) { ExitWarning(); return; }
             string funds = "$" + state.money;
             if (next == Page.ReturnParts)
             {
@@ -206,7 +218,7 @@ namespace Club
             if (next == Page.Confirm)
             {
                 ui.Screen(T("Начать заново?","Start over?"),
-                    T("Новая игра заменит сохранение только при записи.", "Your old save remains until you save again."));
+                    T("Новая игра заменит автосохранение при закрытии смены или выходе. Ручная запись останется до следующего сохранения вручную.", "Closing a shift or quitting replaces the autosave. Your manual slot stays until you save over it."));
                 ui.Action("confirm",T("Начать","Start"), () => Begin(ClubState.NewGame()));
                 ui.Action("cancel",T("Назад","Back"), () => Navigate(Page.Title));
                 ui.FocusControl("cancel");
@@ -215,9 +227,11 @@ namespace Club
             if (next == Page.Title)
             {
                 ui.Screen("Sim Racing Club Simulator",T("Оборудуйте первое место в своём клубе.", "Set up your first racing station."));
+                if(ClubRecovery.Available(slot))
+                    ui.Action("continue",T("Продолжить","Continue"),ResumeClub);
                 ui.Action("new",T("Новая игра","New game"), () =>
                 {
-                    if (File.Exists(slot)) Navigate(Page.Confirm);
+                    if (ClubRecovery.HasAny(slot)) Navigate(Page.Confirm);
                     else Begin(ClubState.NewGame());
                 });
             }
@@ -228,7 +242,8 @@ namespace Club
                 ui.Action("resume",T("Продолжить","Resume"), () => Navigate(Page.Playing));
                 ui.Action("save",T("Сохранить","Save"), Save);
             }
-            ui.Action("load",T("Загрузить","Load"), Load, File.Exists(slot));
+            ui.Action("load",T("Загрузить вручную","Load manual save"), Load, File.Exists(slot));
+            ui.Action("options",T("Настройки","Settings"),Options);
             ui.Action("language",english ? "Русский" : "English", () => {english = !english; Navigate(page);});
             if (next == Page.Paused)
                 ui.Action("title",T("В меню с сохранением","Save and return"), () => { if (TrySave()) Navigate(Page.Title); });
@@ -383,7 +398,12 @@ namespace Club
             ui.Shift(row,state,closing,()=>
             {
                 if(page!=Page.Day || opening!=state.closed) return;
-                if(opening?state.StartNextDay():state.EndAdmissions()) Navigate(Page.Playing);
+                if(opening?state.StartNextDay():state.EndAdmissions())
+                {
+                    closingShift=state.closed && state.visits.Count>0;
+                    Navigate(Page.Playing);
+                    ShiftSave();
+                }
             },state.TodayStandardRevenue,state.TodayPremiumRevenue,state.TodayWages,state.TodayExpansionCost,
                 state.TodayTelemetryRevenue,state.TodayCoffeeRevenue,state.TodayCoffeeSpent);
         }
@@ -698,6 +718,9 @@ namespace Club
 
         internal void Escape()
         {
+            if(page==Page.Verify) { RevertOptions(); return; }
+            if(page==Page.Options) { CloseOptions(); return; }
+            if(page==Page.ExitFailed) { Pause(); return; }
             if(page==Page.Coffee && ui.CancelCoffeeReview()) return;
             if(coffeeFromCounter) { Navigate(Page.Playing); return; }
             if(page==Page.Floor && (ui.CancelTelemetryReview() || ui.CancelExpansionReview())) return;
@@ -721,6 +744,8 @@ namespace Club
 
         void Update()
         {
+            if(page==Page.Verify) TickOptions(Time.realtimeSinceStartup);
+            if(noticeUntil>0 && Time.unscaledTime>=noticeUntil) { noticeUntil=0; ui.Message(""); }
             if (deskCamera && (viewportWidth!=Screen.width || viewportHeight!=Screen.height)) FocusDesk(true);
             if (page==Page.Title) room.AnimateShowroom(Time.unscaledTime);
             if (Input.GetKeyDown(KeyCode.Escape))
@@ -730,8 +755,9 @@ namespace Club
             }
             if (page != Page.Playing || Time.frameCount <= resumeFrame) return;
             float dt = Time.deltaTime;
-            yaw += Input.GetAxisRaw("Mouse X") * 2;
-            pitch = Mathf.Clamp(pitch - Input.GetAxisRaw("Mouse Y") * 2, -80, 84);
+            float sensitivity=Applied.sensitivity*.02f;
+            yaw += Input.GetAxisRaw("Mouse X") * sensitivity;
+            pitch = Mathf.Clamp(pitch - Input.GetAxisRaw("Mouse Y") * sensitivity, -80, 84);
             transform.rotation = Quaternion.Euler(pitch,yaw,0);
             Vector3 axis = new Vector3(Input.GetAxisRaw("Horizontal"),0,Input.GetAxisRaw("Vertical"));
             speedY = body.isGrounded ? -2 : Mathf.Max(-12,speedY - dt*20);
@@ -743,8 +769,16 @@ namespace Club
         {
             if (page != Page.Playing) return;
             room.ShowCoffee(state.CoffeeInstalled,state.CoffeeStock);
+            if(closingShift && state.visits.Count==0)
+            {
+                closingShift=false;
+                ShiftSave();
+            }
             if (state.AdvanceDelivery(dt))
+            {
                 room.RefreshShipment(state);
+                sound.Delivery();
+            }
             if (state.ReadyToPlace && Input.GetKeyDown(KeyCode.B))
             {
                 placing = !placing;
@@ -920,6 +954,7 @@ namespace Club
 
         void OnApplicationFocus(bool focus)
         {
+            if(!focus && page==Page.Verify) RevertOptions();
             if (!focus && page == Page.Playing && !Application.isBatchMode) Navigate(Page.Paused);
         }
 
@@ -927,6 +962,9 @@ namespace Club
         {
             Time.timeScale = 1;
             if (!Application.isBatchMode) { UnityEngine.Cursor.lockState = CursorLockMode.None; UnityEngine.Cursor.visible = true; }
+            Application.wantsToQuit-=PrepareExit;
+            ClubDisplay.Release();
+            sound?.Dispose();
             room?.Dispose();
             ui?.Dispose();
         }
