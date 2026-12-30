@@ -18,7 +18,7 @@ namespace Club
         Page page,returnPage;
         string checkoutSource;
         internal Action ConfirmCheckout { get; private set; }
-        float tutorialUntil,cleanNoticeUntil;
+        float cleanNoticeUntil;
         int cleanedRig=-1;
         const float WipeSeconds=1.2f;
         int wiping=-1;
@@ -101,8 +101,6 @@ namespace Club
             closingShift=state.closed && state.visits.Count>0;
             selectedRig=0;
             cleanedRig=-1;
-            tutorialUntil=state.stations.Count==0 && state.delivery==Delivery.None && !state.Modular ?
-                Time.time+6 : 0;
             turns = 0;
             placing = state.ReadyToPlace;
             Spawn();
@@ -117,16 +115,13 @@ namespace Club
         float savedFov;
         int viewportWidth,viewportHeight;
 
-        void FocusDesk(bool atDesk)
+        float deskBlend;
+        bool facingDesk;
+        internal bool DeskMoving => deskBlend!=(facingDesk?1f:0f);
+
+        void FocusDesk(bool atDesk,bool animate)
         {
-            if (!atDesk)
-            {
-                if (!deskCamera) return;
-                transform.SetLocalPositionAndRotation(savedEye,savedLook);
-                deskCamera.fieldOfView=savedFov;
-                deskCamera=null;
-                return;
-            }
+            if (!atDesk && !deskCamera) return;
             if (!deskCamera)
             {
                 deskCamera=GetComponent<Camera>();
@@ -134,12 +129,38 @@ namespace Club
                 savedLook=transform.localRotation;
                 savedFov=deskCamera.fieldOfView;
             }
+            facingDesk=atDesk;
+            if(animate) ui.DeskMotion(DeskMoving);
+            if(!animate || !DeskMoving) StepDesk(1f);
+        }
+
+        internal void StepDesk(float seconds)
+        {
+            bool moving=DeskMoving;
+            deskBlend=Mathf.MoveTowards(deskBlend,facingDesk?1f:0f,seconds/(facingDesk ? .36f : .28f));
+            if(moving && !DeskMoving)
+            {
+                ui.DeskMotion(false);
+                resumeFrame=Time.frameCount+1;
+            }
+            if(deskBlend==0)
+            {
+                transform.SetLocalPositionAndRotation(savedEye,savedLook);
+                deskCamera.fieldOfView=savedFov;
+                deskCamera=null;
+                return;
+            }
             viewportWidth=Screen.width;
             viewportHeight=Screen.height;
             const float distance=.53f;
-            transform.SetPositionAndRotation(ClubRoom.ScreenCentre-Vector3.forward*distance,Quaternion.identity);
+            float t=Mathf.SmoothStep(0,1,deskBlend);
+            var monitor=ClubRoom.ScreenCentre-Vector3.forward*distance;
+            var origin=transform.parent.TransformPoint(savedEye);
+            transform.SetPositionAndRotation(Vector3.Lerp(origin,monitor,t),
+                Quaternion.Slerp(transform.parent.rotation*savedLook,Quaternion.identity,t));
             float fraction=.85f*Mathf.Min(1f,deskCamera.aspect*9f/16f);
-            deskCamera.fieldOfView=2*Mathf.Rad2Deg*Mathf.Atan(ClubRoom.ScreenHalfWidth*9f/16f/(distance*fraction));
+            float fov=2*Mathf.Rad2Deg*Mathf.Atan(ClubRoom.ScreenHalfWidth*9f/16f/(distance*fraction));
+            deskCamera.fieldOfView=Mathf.Lerp(savedFov,fov,t);
         }
 
         void Navigate(Page next)
@@ -147,7 +168,8 @@ namespace Club
             // An interrupted wipe is never serialized as completed.
             StopWipe();
             FocusDesk(next==Page.Shop || next==Page.Floor || next==Page.Report || next==Page.Day ||
-                next==Page.Parts || next==Page.Prices || next==Page.Staff || next==Page.Coffee);
+                next==Page.Parts || next==Page.Prices || next==Page.Staff || next==Page.Coffee,
+                (page==Page.Playing && next!=Page.Paused) || next==Page.Playing);
             if(next!=Page.Coffee) coffeeFromCounter=false;
             ConfirmCheckout=null;
             if(next==Page.Title) inClub=false;
@@ -720,6 +742,11 @@ namespace Club
 
         internal void Escape()
         {
+            if(DeskMoving)
+            {
+                if(facingDesk) Navigate(Page.Playing);
+                return;
+            }
             if(page==Page.Verify) { RevertOptions(); return; }
             if(page==Page.Options) { CloseOptions(); return; }
             if(page==Page.ExitFailed) { Pause(); return; }
@@ -748,7 +775,13 @@ namespace Club
         {
             if(page==Page.Verify) TickOptions(Time.realtimeSinceStartup);
             if(noticeUntil>0 && Time.unscaledTime>=noticeUntil) { noticeUntil=0; ui.Message(""); }
-            if (deskCamera && (viewportWidth!=Screen.width || viewportHeight!=Screen.height)) FocusDesk(true);
+            if(DeskMoving)
+            {
+                if(Input.GetKeyDown(KeyCode.Escape)) Escape();
+                if(DeskMoving) StepDesk(Time.unscaledDeltaTime);
+                return;
+            }
+            if (deskCamera && (viewportWidth!=Screen.width || viewportHeight!=Screen.height)) StepDesk(0);
             if (page==Page.Title) room.AnimateShowroom(Time.unscaledTime);
             if (Input.GetKeyDown(KeyCode.Escape))
             {
@@ -769,7 +802,7 @@ namespace Club
 
         internal void Act(float dt, bool use, bool install)
         {
-            if (page != Page.Playing) return;
+            if (page != Page.Playing || DeskMoving) return;
             room.ShowCoffee(state.CoffeeInstalled,state.CoffeeStock);
             if(closingShift && state.visits.Count==0)
             {
@@ -911,15 +944,15 @@ namespace Club
             StopWipe();
             if (hit.collider && room.actions.TryGetValue(hit.collider, out var target))
             {
-                if (use) { tutorialUntil=0; target.Use(); }
+                if (use) target.Use();
                 if(target==computer && state.closed) return T("E    Итоги дня","E    Day summary");
                 if(target==computer && !use && state.Day==1)
                 {
                     // Right is relative to the normal approach, facing the monitor.
                     if(state.stations.Count==0 && transform.position.z < -1f &&
                         (state.delivery==Delivery.InTransit || state.delivery==Delivery.Box))
-                        return T("WASD    На склад справа от стойки      E    Каталог",
-                            "WASD    Storage is to the right of the desk      E    Catalogue");
+                        return T("E    Каталог   ·   Склад справа от стойки",
+                            "E    Catalogue   ·   Storage is right of the desk");
                     if(state.TodaySessions>0 && state.visits.Count==0 && state.delivery==Delivery.None &&
                         !state.Modular && state.HasAvailableRig())
                         return T("E    Открыть ПК   ·   Итоги дня во вкладке «Смена»",
@@ -928,8 +961,7 @@ namespace Club
                 return "E    " + target.Prompt(english);
             }
             if (state.ReadyToPlace) return T("B    Разместить", "B    Place");
-            return Time.time<tutorialUntil && state.stations.Count==0 ? T("WASD    Ходьба      E    Действие      Esc    Пауза",
-                "WASD    Walk      E    Use      Esc    Pause") : "";
+            return "";
         }
 
         internal void RotatePlacement()
