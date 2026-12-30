@@ -8,6 +8,8 @@ namespace Club
         internal sealed class Side
         {
             internal Transform upper,lower,hand,thigh,shin,shoe,knuckles;
+            internal Transform pedal;
+            internal bool clenched;
             internal readonly Finger[] fingers=new Finger[15];
         }
 
@@ -28,6 +30,9 @@ namespace Club
 
         static void Curl(Side arm,int sign,float grip)
         {
+            // Finger joints are local to the palm. A closed grip follows it rigidly.
+            if(grip==1 && arm.clenched) return;
+            arm.clenched=grip==1;
             // Fit each phalanx to the rim and keep the thumb on the driver's side of the spoke.
             arm.knuckles.SetLocalPositionAndRotation(
                 new Vector3(sign*.027f,0,.012f)*grip,Quaternion.Euler(0,0,sign*26*grip));
@@ -83,14 +88,25 @@ namespace Club
         {
             if (monitor) monitor.SetPropertyBlock(null);
             if (wheel) wheel.localRotation=Quaternion.identity;
+            foreach(var side in limbs)
+                if(side.pedal) side.pedal.localRotation=Quaternion.identity;
         }
         bool seatedOnLoad;
         Vector3 approach;
         Quaternion facing;
         static readonly Vector3 Toe = new Vector3(0,-.06f,.199f);
         internal Vector3 FootContact(int i) => limbs[i].shoe.TransformPoint(Toe);
-        internal Vector3 Grip(int i) => wheel.TransformPoint(new Vector3(i==0?-.161f:.161f,0,0));
+        static Vector3 Rim(int i) => new Vector3(i==0?-.161f:.161f,0,0);
+        internal Vector3 Grip(int i) => wheel.TransformPoint(Rim(i));
         internal static Vector3 Pedal(int i) => new Vector3(i==0?0:.15f,.423f,.66f);
+        internal Vector3 PedalContact(int i)
+        {
+            var pivot=limbs[i].pedal;
+            return pivot.TransformPoint(Pedal(i)-pivot.localPosition);
+        }
+
+        // Positive road offset on the replay is a right turn (clockwise at the rim).
+        static float SteeringAngle(float t) => -21*Mathf.Sin(.74f*t)-5.86f*Mathf.Sin(1.92f*t);
 
         // Two-bone IK with explicit elbow/knee pole and a stable limit at full extension.
         static Vector3 Bend(Vector3 start,Vector3 end,float a,float b,Vector3 pole)
@@ -128,7 +144,7 @@ namespace Club
             limb.shoe.SetLocalPositionAndRotation(ankle,trainer);
         }
 
-        internal void Stride(float distance)
+        internal void Stride(float distance,float glance=0)
         {
             if(servicing) EndService();
             if(headphones.activeSelf) headphones.SetActive(false);
@@ -143,7 +159,7 @@ namespace Club
             float shift=Mathf.Sin(cycle);
             spine.SetLocalPositionAndRotation(new Vector3(.019f*shift,.948f-.052f*swing*swing,0),
                 Quaternion.Euler(3+style,-6*swing,1.6f*shift));
-            Gaze(phase*stride/VisitorFlow.WalkSpeed,-2,4*swing,-shift);
+            Gaze(phase*stride/VisitorFlow.WalkSpeed,-2,4*swing+24*glance,-shift,7*glance);
             for(int i=0;i<2;i++)
             {
                 int side=2*i-1;
@@ -267,6 +283,10 @@ namespace Club
             if (!wheel || wheel.parent!=mount)
             {
                 wheel=mount.Find("Steering");
+                var kit=mount.Find("D1");
+                if(!kit.gameObject.activeSelf) kit=mount.Find("S1");
+                limbs[0].pedal=kit.Find("Brake");
+                limbs[1].pedal=kit.Find("Throttle");
                 monitor=ClubRoom.Monitor(mount);
                 display ??= new MaterialPropertyBlock();
             }
@@ -277,24 +297,38 @@ namespace Club
             float enter=Mathf.SmoothStep(0,1,seconds/.52f);
             transform.SetPositionAndRotation(Vector3.Lerp(approach,mount.position,enter),
                 Quaternion.Slerp(facing,mount.rotation,enter));
-            float turn=17*Mathf.Sin(seconds*1.69f)+6*Mathf.Sin(seconds*3.17f);
-            wheel.localRotation=Quaternion.Euler(0,0,turn*sit);
+            // Use the same clock, bends and braking ramp as ClubPass.shader. The
+            // throttle comes back in only after the brake releases at the apex.
+            float effort=seatedOnLoad ? 1 : Mathf.SmoothStep(0,1,(seconds-.72f)/.3f);
+            float decel=Mathf.Sin(1.48f*seconds);
+            float brake=Mathf.SmoothStep(0,1,(decel-.46f)/.48f)*effort;
+            float gas=Mathf.SmoothStep(0,1,-decel*1.25f)*effort;
+            float turn=SteeringAngle(seconds)*effort;
+            var steering=Quaternion.Euler(0,0,turn);
+            wheel.localRotation=steering;
+            var hub=wheel.localPosition;
             var pelvis=Vector3.Lerp(new Vector3(0,.946f,0),new Vector3(0,.506f,-.404f),sit);
             pelvis.z-=.133f*Mathf.Sin(sit*Mathf.PI);
             pelvis.y+=.007f*Mathf.Sin(seconds*2.73f);
             spine.SetLocalPositionAndRotation(pelvis,
-                Quaternion.Euler(Mathf.Lerp(6,-9,sit)+12*Mathf.Sin(sit*Mathf.PI)+Mathf.Sin(seconds*2)*.6f,
+                Quaternion.Euler(Mathf.Lerp(6,-9,sit)+12*Mathf.Sin(sit*Mathf.PI)+Mathf.Sin(seconds*2)*.6f+2*brake,
                     -turn*.081f,turn*.055f));
-            float apex=17*Mathf.Sin((seconds+.24f)*1.69f)+6*Mathf.Sin((seconds+.24f)*3.17f);
+            float apex=SteeringAngle(seconds+.24f);
             Gaze(seconds,11+style+Mathf.Sin(seconds*1.34f),-turn*.24f,-turn*.084f,-apex*.21f);
             for(int i=0;i<2;i++)
             {
                 int sign=i*2-1;
-                var trainer=Quaternion.Euler(-42*sit,0,0);
-                var ankle=Vector3.Lerp(new Vector3(.1f*sign,.085f,0),Pedal(i)-trainer*Toe,sit);
-                var hand=Vector3.Lerp(new Vector3(sign*.243f,.81f,.081f),
-                    wheel.localPosition+wheel.localRotation*new Vector3(sign*.161f,0,0),sit);
-                Solve(i,hand,Quaternion.Slerp(Quaternion.Euler(80,0,0),wheel.localRotation,sit),ankle,trainer,sit);
+                float travel=i==0?6*brake:13*gas;
+                var pivot=limbs[i].pedal;
+                var axle=pivot.localPosition;
+                var press=Quaternion.Euler(travel,0,0);
+                pivot.localRotation=press;
+                var contact=axle+press*(Pedal(i)-axle);
+                // Counter-pitch the shoe as the pedal rises to keep the heel low.
+                var trainer=Quaternion.Euler(-42*sit-.26f*travel,0,0);
+                var ankle=Vector3.Lerp(new Vector3(.1f*sign,.085f,0),contact-trainer*Toe,sit);
+                var hand=Vector3.Lerp(new Vector3(sign*.243f,.81f,.081f),hub+steering*Rim(i),sit);
+                Solve(i,hand,Quaternion.Slerp(Quaternion.Euler(80,0,0),steering,sit),ankle,trainer,sit);
             }
         }
     }

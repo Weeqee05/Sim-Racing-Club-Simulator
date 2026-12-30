@@ -238,7 +238,6 @@ namespace Club
             screen.GetComponent<Renderer>().sharedMaterial=RacePanel();
         }
 
-        // Separate finned housing, machined end plates and cable relief for the direct drive base.
         void PedalSet(Transform t,bool direct)
         {
             // Deck rises twelve degrees. Centre brake and right throttle both meet
@@ -260,8 +259,17 @@ namespace Club
                     Round(t,"Bolt",edge,.264f,.655f,.013f,.008f,Alloy,-12);
                 }
                 Round(t,"Axle",x,.315f,.724f,.027f,.079f,Frame,0,90);
-                Detail(t,"Arm",x,.373f,.704f,.033f,.134f,.028f,direct?Alloy:Shell,.006f,rake);
-                Detail(t,"Blade",x,y,.674f,width,height,.012f,direct?Alloy:Rubber,.005f,rake);
+                // Keep the clutch in the chassis batch. Only the two working levers
+                // need independent meshes, built in deck coordinates about each axle.
+                Transform lever=t;
+                if(i>=0)
+                {
+                    var axle=new Vector3(x,.315f,.724f);
+                    var pivot=Group(t,i==0?"Brake":"Throttle",axle);
+                    lever=Group(pivot,"Lever",-axle);
+                }
+                Detail(lever,"Arm",x,.373f,.704f,.033f,.134f,.028f,direct?Alloy:Rubber,.006f,rake);
+                Detail(lever,"Blade",x,y,.674f,width,height,.012f,direct?Alloy:Rubber,.005f,rake);
                 if(direct)
                 {
                     Detail(t,"Slave bracket",x,.337f,.819f,.064f,.092f,.019f,Frame,.006f,-12);
@@ -274,7 +282,7 @@ namespace Club
                     }
                     Round(t,"Preload",x,.372f,.835f,.026f,.018f,Alloy);
                     for(int s=-1;s<=1;s+=2)
-                        Round(t,"Adjuster",x+s*.026f,.372f,.707f,.016f,.021f,Frame,0,90);
+                        Round(lever,"Adjuster",x+s*.026f,.372f,.707f,.016f,.021f,Alloy,0,90);
                 }
                 else
                     Detail(t,"Return housing",x,.321f,.776f,.066f,.065f,.097f,Leather,.011f,-12);
@@ -291,12 +299,13 @@ namespace Club
                         {
                             float px=x+col*width*.287f;
                             bool screw=col==0 && (j==0 || j==rows-1);
-                            Round(t,"Recess",px,py,pz,screw?.013f:.010f,.005f,Shell,73);
-                            if(screw) Round(t,"Countersunk",px,py-.001f,pz-.002f,.008f,.004f,Frame,73);
+                            Round(lever,"Recess",px,py,pz,screw?.013f:.010f,.005f,Shell,73);
+                            if(screw) Round(lever,"Countersunk",px,py-.001f,pz-.002f,.008f,.004f,Alloy,73);
                         }
                     }
-                    else Detail(t,"Anti slip",x,py,pz,width-.012f,.009f,.006f,Suede,.002f,rake);
+                    else Detail(lever,"Anti slip",x,py,pz,width-.012f,.009f,.006f,Suede,.002f,rake);
                 }
+                if(i>=0) Batch(lever,(direct?"D1 ":"S1 ")+lever.parent.name);
             }
         }
 
