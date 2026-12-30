@@ -345,6 +345,7 @@ namespace Club
             daySessions=Result(308,44,false);
             dayCount=Result(386,86,true);
 
+            // Resources/Keep*.mat retain runtime-only Lit variants in Windows builds.
             var finish=new Material(shader) {name="Terminal",color=Color.black};
             finish.SetFloat("_Smoothness",.22f);
             finish.EnableKeyword("_EMISSION");
@@ -440,11 +441,15 @@ namespace Club
                 return;
             }
             bool upgrade=!ordered && state.NextUpgrade>=0;
-            if(state.BudgetRigPending)
+            if(state.CanOrderBudgetRig)
             {
-                Product("S1",1);
-                model.text="B1";
+                Product("B1",0);
+                contents.text=T("Стол с рулём","Wheel and desk");
+                cost.text="$"+ClubState.BudgetRigPrice;
+                cost.style.color=Tint("172C45");
+                return;
             }
+            if(state.BudgetRigPending) Product("B1",0);
             else Product(upgrade?"D1":"S1",0);
             contents.text=state.delivery switch
             {

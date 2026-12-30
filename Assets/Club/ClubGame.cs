@@ -762,7 +762,7 @@ namespace Club
                     if(room.Approaching) return T("Гость идёт к стойке","Guest approaching");
                     if(room.LastMiss.HasValue) return T("Ждём следующего гостя","Waiting for next guest");
                     return state.stations.Count > 0 ? "" :
-                    T("Закажите первый кокпит на ПК", "Order your first rig at the desk");
+                    T("Выберите B1 или S1 на ПК", "Choose B1 or S1 at the computer");
             }
         }
 
