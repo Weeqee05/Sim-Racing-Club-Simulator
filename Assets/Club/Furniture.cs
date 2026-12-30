@@ -51,8 +51,7 @@ namespace Club
 
         void EntryDoor()
         {
-            // The customer entrance slides in front of the wall on a top track.
-            // The manager's collision plane stays at the property boundary.
+            // The moving glass shares its collision shape with the top-hung leaf.
             slidingDoor=Group(root,"Automatic door",Vector3.zero);
             foreach(float x in new[]{-1.647f,-.553f})
                 Detail(root,"Door reveal",x,1.1f,-2.556f,.067f,2.2f,.272f,Frame,.007f);
@@ -76,6 +75,9 @@ namespace Club
                 Detail(slidingDoor,"Frit",-1.1f+i*.069f,1.49f,-2.392f,.047f,.157f,.004f,
                     i==-1 ? Accent : Porcelain,.001f,0,15);
             Batch(slidingDoor,"Sliding pane");
+            var pane=slidingDoor.gameObject.AddComponent<BoxCollider>();
+            pane.center=new Vector3(-1.1f,1.08f,-2.434f);
+            pane.size=new Vector3(1.11f,2.16f,.055f);
 
             Shopfront();
         }
@@ -91,7 +93,9 @@ namespace Club
         void Lounge()
         {
             // Recess the chairs behind the original collision line, preserving the visitor route at -1.75 m.
-            Box(root,"Entry", -1.56f,1.5f,-2.6f,4.88f,3,.2f,Wall).GetComponent<Renderer>().enabled=false;
+            // Keep the window and door pocket solid but clear the 1.02 m opening.
+            Box(root,"Entry",-2.805f,1.5f,-2.6f,2.39f,3,.2f,Wall).GetComponent<Renderer>().enabled=false;
+            Box(root,"Door pocket collision",.145f,1.5f,-2.6f,1.47f,3,.2f,Wall).GetComponent<Renderer>().enabled=false;
             Box(root,"Return wall",3.56f,1.5f,-2.6f,.88f,3,.2f,Wall);
             Box(root,"Gallery",2,2.055f,-2.6f,2.24f,1.89f,.2f,Wall);
             Detail(root,"Niche",2,.555f,-2.849f,2.24f,1.11f,.052f,Oak);

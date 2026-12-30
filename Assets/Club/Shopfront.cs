@@ -77,6 +77,7 @@ namespace Club
                 Round(pavement,"Reflector",x,.74f,-5.63f,.099f,.046f,"DCAC54",0);
                 Round(pavement,"Cap",x,.865f,-5.63f,.102f,.027f,Dark,0);
             }
+            WalkableFrontage(pavement);
             Batch(pavement,"Paving");
             PlaceContacts(pavement,"Kerb contacts",shadows);
             CityBike(pavement);
@@ -85,6 +86,54 @@ namespace Club
             Spot("Window fill",new Vector3(-2.89f,2.13f,-2.75f),new Vector3(-2.57f,.68f,-.87f),"B6D8FF",3.7f,105,false);
             Spot("Twilight",new Vector3(-3.52f,3.52f,-6.78f),new Vector3(-3.34f,.18f,-4.75f),"BDD7FF",13.2f,123,true);
             Spot("Porch bounce",new Vector3(-1.43f,2.165f,-2.19f),new Vector3(-1.1f,1.12f,-3.42f),"F8E8DB",1.72f,110,false);
+        }
+
+        void WalkableFrontage(Transform t)
+        {
+            // One continuous tread, flush with the club. The paver seams and drain
+            // stay visual only, so a sideways step cannot snag on the threshold.
+            void Solid(string label,float x,float y,float z,float w,float h,float d)
+            {
+                var shape=Group(t,label,new Vector3(x,y,z)).gameObject.AddComponent<BoxCollider>();
+                shape.size=new Vector3(w,h,d);
+            }
+            Solid("Forecourt floor",-3.18f,-.1f,-4.15f,8.1f,.2f,3.3f);
+            Solid("Pier",-.343f,1.36f,-3.068f,.36f,2.72f,.81f);
+            Solid("Shop return",-4.17f,1.4f,-3.098f,.34f,2.8f,1.17f);
+            Solid("Cycle rack",-4.038f,.52f,-4.975f,1.77f,1.04f,.64f);
+
+            // Continue the facade past the previously hidden edge of the room.
+            Detail(t,"Upper storey",-2.1f,7.5f,-2.57f,19,9,.27f,Brick);
+            Detail(t,"Cornice",-2.1f,3.04f,-2.712f,19,.12f,.125f,Frame);
+            Detail(t,"Neighbour",-5.78f,1.5f,-2.605f,3.54f,3,.205f,Brick);
+            Solid("Neighbour wall",-5.78f,1.5f,-2.605f,3.54f,3,.205f);
+            // End the walk at the neighbouring passage doors. Their recesses line
+            // up with both existing pedestrian endpoints, clear of the bike rack.
+            foreach(float x in new[]{-7.12f,.73f})
+            {
+                Solid("Passage end",x,1.51f,-4.09f,.15f,3.02f,3.26f);
+                Detail(t,"Passage",x,1.51f,-4.09f,.15f,3.02f,3.26f,Brick);
+                float face=x+(x<0 ? .08f : -.08f);
+                Detail(t,"Door surround",face,1.12f,-3.78f,.043f,2.24f,1.38f,Frame,.009f);
+                Detail(t,"Passage doors",face,1.086f,-3.78f,.054f,2.172f,1.26f,Dark,.006f);
+                foreach(float side in new[]{-1,1})
+                    Detail(t,"Push bar",face,1.012f,-3.78f+side*.31f,.092f,.051f,.52f,Alloy,.006f);
+                Detail(t,"Bulkhead",face,2.365f,-3.78f,.14f,.089f,.55f,Warm,.018f);
+            }
+            Solid("Kerb railing",-3.195f,.437f,-5.63f,7.85f,.874f,.102f);
+            foreach(float y in new[]{.35f,.59f,.832f})
+                Round(t,"Guard rail",-3.195f,y,-5.63f,y>.8f ? .048f : .026f,7.85f,Frame,0,90);
+
+            // A left-facing information marker over the near end of reception.
+            const float cx=-2.18f;
+            Detail(t,"Desk sign",cx,2.315f,-.31f,.54f,.265f,.047f,Dark,.012f);
+            foreach(float x in new[]{cx-.187f,cx+.187f})
+                Detail(t,"Hanger",x,2.72f,-.31f,.012f,.56f,.012f,Frame);
+            Round(t,"Info dot",cx+.136f,2.379f,-.339f,.034f,.013f,Opal);
+            Detail(t,"Info stem",cx+.136f,2.289f,-.339f,.03f,.096f,.013f,Opal);
+            Detail(t,"Desk arrow",cx-.062f,2.315f,-.339f,.21f,.024f,.013f,Trim);
+            for(int side=-1;side<=1;side+=2)
+                Detail(t,"Desk arrow",cx-.136f,2.315f+side*.032f,-.339f,.11f,.024f,.013f,Trim,0,0,side*42);
         }
 
         // Ground-project the lane at street level, then turn up at the opposite
