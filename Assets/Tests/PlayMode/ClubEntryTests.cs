@@ -118,9 +118,10 @@ namespace Club.Tests
 
         static IEnumerator Capture(string name)
         {
-            SettleDesk(Camera.main.GetComponent<ClubGame>());
+            if(name!="DeskApproach") SettleDesk(Camera.main.GetComponent<ClubGame>());
 #if UNITY_EDITOR
-            if(buffer && (name.StartsWith("Pace") || name.StartsWith("Route") || name.StartsWith("Settings") || name=="Title" || name=="ContinueClub" ||
+            if(buffer && (name.StartsWith("Desk") || name.StartsWith("Shop") || name.StartsWith("Footwell") ||
+                name.StartsWith("Pace") || name.StartsWith("Route") || name.StartsWith("Settings") || name=="Title" || name=="ContinueClub" ||
                 name=="ConfirmMode" || name=="Summary" || name=="ExitWarning" || name.StartsWith("Coffee") || name.StartsWith("Timing") || name=="AnnexOffer" || name=="EastOccupied" || name=="Paid"))
             {
                 for(int i=0;i<5;i++) yield return null;
@@ -189,6 +190,13 @@ namespace Club.Tests
                 Assert.IsTrue(game.DeskMoving);
                 Assert.AreEqual(DisplayStyle.None,root.style.display.value);
                 game.StepDesk(.12f);
+                if(buffer)
+                {
+                    bool updates=game.enabled;
+                    game.enabled=false;
+                    try { yield return Capture("DeskApproach"); }
+                    finally { game.enabled=updates; }
+                }
                 Assert.Greater(Vector3.Distance(from,eye.transform.position),.01f);
                 game.Escape();
                 game.Act(0,true,false);
@@ -608,6 +616,29 @@ namespace Club.Tests
                 monitor.GetPropertyBlock(frame);
                 Assert.AreEqual(1.8f,frame.GetFloat("_Travel"),.001f);
                 Assert.Greater(maxTurn,12f);
+                if(buffer)
+                {
+                    var cam=Camera.main.transform;
+                    var pos=cam.position;
+                    var rotation=cam.rotation;
+                    bool moves=game.enabled, running=flow.enabled;
+                    game.enabled=flow.enabled=false;
+                    try
+                    {
+                        cam.position=rig.TransformPoint(new Vector3(.89f,.59f,.12f));
+                        cam.LookAt(rig.TransformPoint(new Vector3(.05f,.39f,.65f)));
+                        pose.Drive(rig,1.06f);
+                        yield return Capture("FootwellBrake");
+                        pose.Drive(rig,3.18f);
+                        yield return Capture("FootwellGas");
+                    }
+                    finally
+                    {
+                        cam.SetPositionAndRotation(pos,rotation);
+                        game.enabled=moves;
+                        flow.enabled=running;
+                    }
+                }
                 Assert.AreEqual(3100,game.Current.money);
                 pose.Drive(rig,2.23f);
                 Assert.IsTrue(pose.headphones.activeInHierarchy);
@@ -2772,6 +2803,7 @@ namespace Club.Tests
                 game.Act(0,false,true);
                 Assert.IsTrue(game.Current.IsBudgetRig(0));
                 Assert.AreEqual(60,game.Current.Rate(0));
+                Aim(eye,new(2.08f,.03f,-1.42f),new(.5f,.76f,.5f));
                 yield return Capture("DeskInstalled");
                 game.Pause();
                 Press(root,"save");
