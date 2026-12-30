@@ -471,7 +471,8 @@ namespace Club
             if(section=="seat" && game.Current.stations.Count==0)
             {
                 if(game.Current.CanOrderBudgetRig)
-                    summary=T("Первое место   ·   B1 → S1 → D1 или сразу S1","First station   ·   B1 → S1 → D1 or start with S1");
+                    summary=T("Выберите первое место. Позже можно улучшить B1 до S1, а S1 до D1.",
+                        "Choose your first station. You can upgrade B1 to S1, then S1 to D1.");
                 else if(game.Current.BudgetRigPending)
                     summary=T("Стол B1 оплачен. Esc для возврата в зал.","B1 desk paid. Esc to return to the club.");
                 else if(game.Current.CanOrder)
@@ -488,12 +489,23 @@ namespace Club
 
         public void DeskOffer(Action click)
         {
-            bool owned=game.Current.IsBudgetRig(0);
+            var state=game.Current;
+            if(state.CanOrderBudgetRig)
+            {
+                int price=ClubState.BudgetRigPrice;
+                Offer(workspace.Q("spread"),"B1",T("Настольный комплект","Desk kit"),
+                    T("Стол, стул, ПК, монитор, руль и педали.\nДоплата за S1 — $",
+                      "Desk, chair, PC, monitor, wheel and pedals.\nUpgrade to S1 for $")+ClubState.BudgetUpgradePrice+
+                    T(". Итого с B1 — $"," · Total with B1 $")+(price+ClubState.BudgetUpgradePrice),
+                    "$"+ClubState.BudgetRigFee+T(" за сеанс"," per session"),
+                    T("После покупки   $","Balance after purchase   $")+(state.money-price),
+                    "budget",T("Купить B1","Buy B1"),click,true,price,0);
+                return;
+            }
             var header=workspace.Q("section");
             Spacer(header);
-            var button=AddButton(header,"budget",owned ?
-                T("B1 → S1   ·   План зала","B1 → S1   ·   Floor plan") :
-                T("Стол B1   $1200   ·   $60 за сеанс","B1 desk   $1200   ·   $60 per session"),click,true);
+            var button=AddButton(header,"budget",
+                T("B1 → S1   ·   План зала","B1 → S1   ·   Floor plan"),click,true);
             button.style.flexShrink=0;
             button.style.height=40;
             button.style.width=326;
@@ -524,7 +536,7 @@ namespace Club
             preview.style.flexBasis=0;
             preview.style.height=206;
             art.Add(preview);
-            if(currentApp=="seat") Gallery(art,preview,model);
+            if(currentApp=="seat" && model!="B1") Gallery(art,preview,model);
             Write(product,detail,17,"spec");
             var amount=Box(product,"row between price-line");
             Write(amount,"$"+price,26,"",bold).name=id+"-price";
@@ -543,7 +555,7 @@ namespace Club
             status.name=id+"-status";
             AddButton(order,id,caption,review==null ? callback :
                 ()=>review(model,title,detail,price,callback,shot),available,true,
-                id=="order" && available?"cart":null);
+                (id=="order" || id=="budget") && available?"cart":null);
         }
 
         // Changing the photo must never change the item reviewed or billed.
@@ -587,7 +599,7 @@ namespace Club
             Spacer(heading);
             Write(heading,T("Сумма","Amount"),17,"",bold);
             var item=Box(bill,"row","checkout-item");
-            item.Add(new Image {image=Resources.Load<Texture2D>(model=="B1"?"Desk/S11":"Desk/"+model+shot),scaleMode=ScaleMode.ScaleToFit,name="product"});
+            item.Add(new Image {image=Resources.Load<Texture2D>(model=="B1"?"Desk/B10":"Desk/"+model+shot),scaleMode=ScaleMode.ScaleToFit,name="product"});
             var copy=Box(item);
             copy.style.width=400;
             Write(copy,model+"   "+title,21,"",bold);
@@ -738,7 +750,7 @@ namespace Club
             bool desk=state.IsBudgetRig(selected);
             bool reserved=telemetryTarget==selected+1 && state.delivery==Delivery.Kit;
             var profile=Box(card,"row between","rig-profile");
-            var still=new Image{image=Resources.Load<Texture2D>(desk?"Desk/S11":premium?"Desk/D10":"Desk/S10"),scaleMode=ScaleMode.ScaleToFit};
+            var still=new Image{image=Resources.Load<Texture2D>(desk?"Desk/B10":premium?"Desk/D10":"Desk/S10"),scaleMode=ScaleMode.ScaleToFit};
             still.style.backgroundColor=(Color)new Color32(222,229,232,255);
             profile.Add(still);
             var specs=Box(profile,"spec-lines");
@@ -770,7 +782,9 @@ namespace Club
                     rig.NeedsCleaning ? T("Сначала очистите место.","Clean the station first.") :
                     state.Modular ? T("Завершите сборку.","Finish assembly first.") :
                     state.money<cost ? Shortfall(cost) :
-                    T("Замена стола на кокпит. Откроются D1 и T1.","Replace the desk with a cockpit to unlock D1 and T1.");
+                    state.stations.Count>1 ? T("Замена стола на кокпит. Откроются D1 и T1.","Replace the desk with a cockpit to unlock D1 and T1.") :
+                    T("За 6 гостей   ·   B1 $","Per 6 guests   ·   B1 $")+state.ProjectedRigRevenue(true)+
+                    "   /   S1 $"+state.ProjectedRigRevenue(false)+T("\nПосле замены доступны D1 и T1.","\nUnlocks D1 and T1.");
             }
             AddButton(drive,"fit",pending?T("Оплачено","Paid"):premium?T("Установлено","Installed"):
                 T("Улучшить   $","Upgrade   $")+cost,review,desk ? vacated && state.CanUpgradeBudgetRig(selected) : !pending&&!premium&&state.money>=cost,true);
