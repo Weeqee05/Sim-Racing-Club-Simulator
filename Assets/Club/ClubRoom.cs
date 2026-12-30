@@ -44,8 +44,11 @@ namespace Club
             Box(root, "Ceiling", 0,3.1f,0, 8,.2f,5, Wall);
             Box(root, "Storage", -2.7f,1.5f,.12f, 2.6f,3,.14f, Wall);
             Box(root, "Storage return", -1.47f,1.5f,2.02f, .14f,3,.96f, Wall);
-            Box(root, "Delivery pad", -2.72f,.055f,1.33f, 1.22f,.11f,1.18f, Frame);
+            // Keep the single solid pad for collision, including across the fork pockets.
+            Box(root, "Delivery pad", -2.72f,.055f,1.33f, 1.22f,.11f,1.18f, Frame)
+                .GetComponent<MeshRenderer>().enabled=false;
             Box(root, "Bay deck", -2.72f,.13f,1.33f, 1.22f,.04f,1.18f, Rubber);
+            ReceivingBay();
             foreach (float z in new[]{.766f,1.894f})
                 Detail(root,"Edge marking",-2.72f,.151f,z,1.208f,.002f,.029f,Trim);
             foreach (float x in new[]{-3.305f,-2.135f})
@@ -82,6 +85,61 @@ namespace Club
             presenter.name="Showroom driver";
             presenter.transform.SetParent(display.transform,true);
             presenter.Board(prototype,true);
+        }
+
+        void ReceivingBay()
+        {
+            // Two open fork channels under a continuous rubber deck. All the trim
+            // below is non-solid and joins the existing hall batches in FinishRoom.
+            const float x=-2.72f,z=1.33f;
+            Detail(root,"Deck skin",x,.102f,z,1.22f,.016f,1.18f,Frame,.004f);
+            Detail(root,"Skid plate",x,.009f,z,1.216f,.016f,1.176f,Frame,.004f);
+            for(int i=-1;i<=1;i++)
+            {
+                float centre=z+i*.493f;
+                Detail(root,"Box section",x,.055f,centre,1.206f,.08f,.183f,Frame,.005f);
+                Detail(root,"End shoe",-2.117f,.056f,centre,.014f,.079f,.181f,Dark,.004f);
+                for(int j=-1;j<=1;j++)
+                {
+                    Round(root,"Anchor",-2.109f,.056f,centre+.069f*j,.017f,.005f,Alloy,0,90);
+                    Round(root,"Drive",-2.106f,.056f,centre+.069f*j,.008f,.002f,Rubber,0,90);
+                }
+                for(int j=-1;j<=1;j++)
+                    Detail(root,"Reflector",-2.109f,.055f,centre+j*.032f,.003f,.058f,.016f,Trim,0,-22);
+            }
+            foreach(float end in new[]{-.247f,.247f})
+            {
+                Detail(root,"Fork guard",-2.13f,.1f,z+end,.04f,.02f,.308f,Alloy,.003f);
+                Detail(root,"Runner",x,.018f,z+end,1.209f,.003f,.283f,Dark);
+            }
+            // Guide the turn around the desk. Tile top is at 1 mm, outside the pit mat.
+            for(int i=0;i<2;i++)
+            for(int s=-1;s<=1;s+=2)
+                Detail(root,"Receiving chevron",-1.39f-i*.239f,.0025f,.883f+s*.115f,
+                    .29f,.001f,.046f,Trim,0,0,0,-s*54);
+
+            // A dimensional parcel pictogram remains visible from the ordering position.
+            const float signX=-1.637f,signY=2.22f;
+            Detail(root,"Receiving plate",signX,signY,-.014f,.452f,.242f,.032f,Dark,.009f);
+            Detail(root,"Marker edge",signX-.214f,signY,-.032f,.012f,.223f,.004f,Trim);
+            void Stroke(float ax,float ay,float bx,float by,float width,string finish)
+            {
+                var delta=new Vector2(bx-ax,by-ay);
+                Detail(root,"Wayfinding",signX+(ax+bx)*.5f,signY+(ay+by)*.5f,-.034f,
+                    delta.magnitude+.006f,width,.008f,finish,0,0,Mathf.Atan2(delta.y,delta.x)*Mathf.Rad2Deg);
+            }
+            const float c=-.095f;
+            for(int s=-1;s<=1;s+=2)
+            {
+                float edge=c+s*.076f;
+                Stroke(c,.085f,edge,.05f,.012f,Opal);
+                Stroke(edge,.05f,edge,-.044f,.012f,Opal);
+                Stroke(edge,-.044f,c,-.08f,.012f,Opal);
+                Stroke(edge,.05f,c,.015f,.012f,Opal);
+                Stroke(.114f,s*.063f,.178f,0,.025f,Trim);
+            }
+            Stroke(c,.015f,c,-.08f,.012f,Opal);
+            Stroke(.026f,0,.171f,0,.025f,Trim);
         }
 
         public void Showcase(bool show)
