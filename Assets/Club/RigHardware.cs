@@ -176,7 +176,7 @@ namespace Club
             }
         }
 
-        void StarterKit(Transform rig,bool complete)
+        void StarterKit(Transform rig,bool complete,bool desk=false)
         {
             // Twin pulley housing. Centreline and shaft match the wheel shared by both kits.
             Detail(rig,"Belt casing",0,.903f,.225f,.284f,.131f,.259f,Leather,.043f);
@@ -208,7 +208,7 @@ namespace Club
                     Round(rig,"Post anchor",s*.255f,.84f,z,.022f,.009f,Alloy,0);
                     Round(rig,"Drive",s*.255f,.845f,z,.008f,.002f,Rubber,0);
                 }
-                foreach(float y in new[]{.136f,.302f})
+                if(!desk) foreach(float y in new[]{.136f,.302f})
                 foreach(float z in new[]{.28f,.36f})
                 {
                     Round(rig,"Plate bolt",.363f*s,y,z,.021f,.008f,Frame,0,90);
@@ -225,6 +225,13 @@ namespace Club
             Detail(rig,"Housing",0,1.219f,.498f,.724f,.423f,.039f,Dark,.012f);
             Detail(rig,"VESA",0,1.219f,.547f,.199f,.174f,.067f,Shell,.016f);
             Detail(rig,"Standby",.321f,1.016f,.477f,.012f,.003f,.004f,Ice);
+            if(desk)
+            {
+                var panel=Part(rig,"Panel",models["Flat panel"],Dark);
+                panel.localPosition=new Vector3(0,1.219f,.476f);
+                panel.GetComponent<Renderer>().sharedMaterial=RacePanel();
+                return;
+            }
             var glass=new Mesh {name="Flat panel"};
             const float w=.349f,h=.1963f;
             glass.vertices=new Vector3[]{new(-w,-h,0),new(-w,h,0),new(w,h,0),new(w,-h,0)};

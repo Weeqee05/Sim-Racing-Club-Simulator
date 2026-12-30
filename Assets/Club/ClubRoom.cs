@@ -167,6 +167,30 @@ namespace Club
         }
 
         Transform prototype;
+        GameObject deskPreview;
+
+        GameObject DeskTemplate()
+        {
+            if(!deskPreview)
+            {
+                deskPreview=Group(root,"Desk preview",Vector3.zero).gameObject;
+                BuildDeskRig(deskPreview.transform);
+                deskPreview.SetActive(false);
+            }
+            return deskPreview;
+        }
+
+        internal void ConvertDesk(int index)
+        {
+            var old=stations[index];
+            var next=Rig(false);
+            Locate(next,renderedState.stations[index]);
+            old.SetActive(false);
+            stations[index]=next;
+            Object.Destroy(old);
+            if(renderedState.CoffeeInstalled) FitCupHolder(index);
+            Physics.SyncTransforms();
+        }
         readonly DriverPose presenter;
 
         // Keep the same mount, steering wheel and contact points while changing hardware.
@@ -194,7 +218,8 @@ namespace Club
         internal static Renderer Monitor(Transform mount)
         {
             bool direct=mount.Find("D1").gameObject.activeSelf;
-            return mount.Find(direct ? "D1/D1 Dusk" : "S1/S1 Dusk").GetComponent<Renderer>();
+            var panel=mount.Find(direct ? "D1/D1 Dusk" : "S1/S1 Dusk");
+            return (panel ? panel : mount.Find("S1/B1 Dusk")).GetComponent<Renderer>();
         }
 
         public void AnimateShowroom(float t)
@@ -202,9 +227,9 @@ namespace Club
             presenter.Drive(prototype,t);
         }
 
-        GameObject Rig(bool ghost,bool direct=false)
+        GameObject Rig(bool ghost,bool direct=false,bool desk=false)
         {
-            var rig = new GameObject(ghost ? "Preview" : "Station");
+            var rig = desk ? Object.Instantiate(DeskTemplate(),root,false) : new GameObject(ghost ? "Preview" : "Station");
             var t = rig.transform;
             t.SetParent(root);
             if (!ghost)
@@ -212,6 +237,12 @@ namespace Club
                 var body = rig.AddComponent<BoxCollider>();
                 body.center = new Vector3(0,.72f,0);
                 body.size = new Vector3(1,1.44f,2);
+            }
+            if(desk)
+            {
+                rig.name="Station";
+                rig.SetActive(true);
+                return rig;
             }
             if (prototype)
             {
@@ -298,7 +329,7 @@ namespace Club
             }
             while (stations.Count<state.stations.Count)
             {
-                var obj=Rig(false,state.stations[stations.Count].equipment==Equipment.DirectDrive);
+                var obj=Rig(false,state.IsDirect(stations.Count),state.IsBudgetRig(stations.Count));
                 Monitor(obj.transform).SetPropertyBlock(null);
                 Locate(obj,state.stations[stations.Count]);
                 stations.Add(obj);
@@ -358,15 +389,18 @@ namespace Club
             // Keep the actual tier and finish visible. A rejected rig should not engulf the player.
             if (valid)
             {
-                Equip(preview.transform,state.shipment==ComponentPack.Profile);
-                preview.transform.SetPositionAndRotation(position,rotation);
+                var sample=state.BudgetRigPending ? DeskTemplate() : preview;
+                if(sample==preview) Equip(sample.transform,state.shipment==ComponentPack.Profile);
+                sample.transform.SetPositionAndRotation(position,rotation);
             }
-            preview.SetActive(valid);
+            preview.SetActive(valid && !state.BudgetRigPending);
+            if(deskPreview) deskPreview.SetActive(valid && state.BudgetRigPending);
             return fit;
         }
 
         public void HidePreview()
         {
+            if(deskPreview) deskPreview.SetActive(false);
             preview.SetActive(false);
             footprint.gameObject.SetActive(false);
         }

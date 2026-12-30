@@ -238,7 +238,7 @@ namespace Club
             bool coffee=state.CoffeePending;
             string T(string ru,string en)=>deskEnglish?en:ru;
             bool d1=pack==ComponentPack.Profile || pack==ComponentPack.Direct || pack==ComponentPack.Wide;
-            string tier=d1?"D1":"S1";
+            string tier=state.BudgetRigPending?"B1":d1?"D1":"S1";
             bool frame=pack==ComponentPack.Steel || pack==ComponentPack.Profile;
             bool controls=pack==ComponentPack.Belt || pack==ComponentPack.Direct;
             bool full=pack==ComponentPack.None;
@@ -270,7 +270,7 @@ namespace Club
                 return;
             }
             packNumber.text=tier+"   "+(full?"1 / 1":frame?"1 / 3":controls?"2 / 3":"3 / 3");
-            manifest.text=full?T("Полный комплект","Complete kit"):
+            manifest.text=state.BudgetRigPending?T("Стол и руль","Desk and wheel"):full?T("Полный комплект","Complete kit"):
                 frame?T("Рама и кресло","Frame and seat"):
                 controls?T("Руль и педали","Wheel and pedals"):T("ПК и монитор","PC and monitor");
         }
@@ -440,7 +440,12 @@ namespace Club
                 return;
             }
             bool upgrade=!ordered && state.NextUpgrade>=0;
-            Product(upgrade?"D1":"S1",0);
+            if(state.BudgetRigPending)
+            {
+                Product("S1",1);
+                model.text="B1";
+            }
+            else Product(upgrade?"D1":"S1",0);
             contents.text=state.delivery switch
             {
                 Delivery.InTransit => T("В пути","On the way"),

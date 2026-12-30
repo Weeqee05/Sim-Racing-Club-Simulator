@@ -235,6 +235,62 @@ namespace Club
             return monitor;
         }
 
+        // B1 keeps the existing seat, rim and pedal contact coordinates so a guest
+        // can use either rig. Build this once, only when a desk is actually needed.
+        void BuildDeskRig(Transform t)
+        {
+            var kit=Group(t,"S1",Vector3.zero);
+            Group(t,"D1",Vector3.zero);
+            Object.Instantiate(prototype.Find("Steering"),t,false).name="Steering";
+            StarterKit(kit,true,true);
+            PedalSet(kit,false);
+            Batch(kit,"B1");
+            Equip(t,false);
+            Computer(t);
+            t.Find("PC cradle").localPosition=new Vector3(.35f,.017f,.67f);
+
+            var c=new Contacts();
+            Detail(t,"Laminate",0,.815f,.477f,.978f,.044f,.754f,Oak,.009f);
+            Detail(t,"Cable tray",0,.745f,.796f,.788f,.087f,.105f,Frame,.009f);
+            Detail(t,"Screen base",0,.85f,.592f,.327f,.025f,.212f,Dark,.009f);
+            Detail(t,"Screen post",0,1.046f,.591f,.056f,.39f,.045f,Frame,.006f);
+            Detail(t,"Pedal board",0,.226f,.651f,.462f,.044f,.431f,Rubber,.011f,-12);
+            foreach(int s in new[]{-1,1})
+            {
+                float x=.44f*s;
+                foreach(float z in new[]{.209f,.899f})
+                {
+                    Detail(t,"Leg",x,.403f,z,.043f,.782f,.046f,Frame,.005f);
+                    Detail(t,"Floor glide",x,.009f,z,.053f,.018f,.055f,Rubber,.004f);
+                    c.Patch(x,.006f,z,.053f,.055f,.019f,.048f,.75f);
+                }
+                Detail(t,"Clamp",s*.091f,.794f,.09f,.034f,.102f,.018f,Dark,.004f);
+                Detail(t,"Clamp jaw",s*.091f,.753f,.125f,.034f,.018f,.085f,Dark,.003f);
+                Round(t,"Clamp screw",s*.091f,.754f,.153f,.014f,.077f,Alloy,0);
+                Round(t,"Thumb grip",s*.091f,.714f,.153f,.04f,.02f,Rubber,0);
+                Detail(t,"Footrest",s*.174f,.089f,.527f,.054f,.177f,.072f,Dark,.005f);
+                Detail(t,"Pedal stop",s*.174f,.117f,.784f,.054f,.234f,.072f,Dark,.005f);
+                foreach(float z in new[]{-.717f,-.288f})
+                {
+                    Round(t,"Chair tube",s*.207f,.188f,z,.029f,.364f,Frame,0);
+                    Round(t,"Glide",s*.207f,.009f,z,.039f,.018f,Rubber,0);
+                    c.Patch(s*.207f,.006f,z,.045f,.045f,.021f,.036f,.76f);
+                }
+                Detail(t,"Back stay",s*.184f,.58f,-.759f,.025f,.50f,.033f,Frame,.005f,-8);
+            }
+            Detail(t,"Chair pan",0,.354f,-.494f,.46f,.039f,.485f,Dark,.018f);
+            Detail(t,"Cloth pad",0,.402f,-.494f,.477f,.074f,.491f,SeatWeave,.035f);
+            Detail(t,"Chair back",0,.765f,-.768f,.47f,.343f,.067f,Cloth,.031f,-8);
+            Detail(t,"Back cushion",0,.765f,-.729f,.45f,.315f,.045f,SeatWeave,.021f,-8);
+            Cord(t,"Display lead",Rubber,.005f,new(.09f,1.15f,.53f),new(.08f,.934f,.692f),
+                new(.168f,.852f,.851f),new(.241f,.833f,.879f),new(.271f,.643f,.903f),new(.304f,.392f,.867f));
+            c.Patch(0,.005f,-.51f,.452f,.464f,.17f,.199f,.42f);
+            c.Patch(.35f,.005f,.67f,.194f,.392f,.055f,.071f,.62f);
+            c.Patch(0,.005f,.65f,.453f,.39f,.068f,.104f,.48f);
+            PlaceContacts(t,"Desk contacts",c);
+            Batch(t,"Desk base");
+        }
+
         void BuildRig(Transform t, ComponentPack fitted=ComponentPack.None)
         {
             var premium=Group(t,"D1",Vector3.zero);

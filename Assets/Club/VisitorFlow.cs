@@ -259,11 +259,12 @@ namespace Club
             bool mismatch=false;
             // Class preference comes first. Within each class, try affordable
             // timing screens before plain rigs, still requiring a clear route.
-            for (int pass=0;pass<4;pass++)
+            for (int pass=0;pass<5;pass++)
             for (int i=0; i<state.stations.Count; i++)
             {
                 bool direct=state.IsDirect(i);
-                int priority=(direct==request.PrefersDirect ? 0 : 2)+(state.WantsTelemetry(i,request) ? 0 : 1);
+                // Keep the desk as an affordable fallback when no suitable cockpit is free.
+                int priority=state.IsBudgetRig(i) ? 4 : (direct==request.PrefersDirect ? 0 : 2)+(state.WantsTelemetry(i,request) ? 0 : 1);
                 if (priority!=pass || !state.Available(i) || !Route(i,out var route)) continue;
                 if (!request.Accepts(state.Rate(i),direct)) { mismatch=true; continue; }
                 if (!state.TryCheckIn(i)) continue;
