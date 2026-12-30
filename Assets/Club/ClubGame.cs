@@ -156,6 +156,8 @@ namespace Club
             bool title = next == Page.Title || next == Page.Confirm ||
                 ((next==Page.Options || next==Page.Verify) && settingsOrigin==Page.Title);
             ui.Localize(english);
+            ui.DeliverySeconds=Mathf.CeilToInt(state.DeliverySeconds);
+            ui.RideSeconds=Mathf.CeilToInt(state.RideSeconds);
             room.LocalizeDesk(english,state);
             room.Showcase(title);
             room.ShowCoffee(!title && state.CoffeeInstalled,state.CoffeeStock);
@@ -198,7 +200,7 @@ namespace Club
             if (deskCamera)
             {
                 if(next==Page.Floor) ui.FloorPlan(funds,state,selectedRig,OpenPlan,()=>ReviewUpgrade(selectedRig),
-                    state.StandardPrice,state.PremiumPrice,state.Expanded,ClubState.AnnexPrice,ClubState.AnnexVisits,ExpandHall,
+                    state.StandardPrice,state.PremiumPrice,state.Expanded,ClubState.AnnexPrice,state.VisitsToExpand,ExpandHall,
                     i=>state.stations[i].telemetry,state.telemetryTarget,OrderTiming,ReturnTiming,
                     ClubState.TelemetryPrice,ClubState.TelemetryFee);
                 else if(next==Page.Prices) ui.Prices(funds,state.StandardPrice,state.PremiumPrice,
@@ -283,7 +285,7 @@ namespace Club
             if(state.CoffeeStock>12) return T("Поставка доступна при остатке до 12 порций","Reorder when 12 portions or fewer remain");
             if(!state.CanOrderCoffee) return T("Не хватает $","Short by $")+((state.CoffeeInstalled?36:240)-state.money);
             return state.CoffeeInstalled && state.CoffeeStock==0 ? T("Кофе закончился","Out of coffee") :
-                T("Доставка на склад за 3 с","Delivery to storage in 3 s");
+                T("Доставка на склад за ","Delivery to storage in ")+ui.DeliverySeconds+T(" с"," s");
         }
 
         void CoffeeDesk(string funds)
@@ -416,7 +418,7 @@ namespace Club
                 T("   •   Далее — ","   •   Next — ")+next+
                 T("   •   Пауза после оплаты   ","   •   After check-in   ")+
                 state.AdmissionDelaySeconds+T(" с"," s"),"report");
-            ui.LedgerRow("opening",T("Стартовый капитал","Starting funds"),"","$"+ClubState.Budget);
+            ui.LedgerRow("opening",T("Стартовый капитал","Starting funds"),"","$"+state.StartingFunds);
             ui.LedgerRow("s1-takings","S1    /    "+T("Сеансы","Sessions"),
                 (state.paidVisits-state.premiumVisits)+T("    Тариф сейчас   $","    Current rate   $")+state.StandardPrice,"$"+state.StandardRevenue);
             string directDetail=state.premiumVisits+T("    Тариф сейчас   $","    Current rate   $")+state.PremiumPrice;

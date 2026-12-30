@@ -9,6 +9,19 @@ namespace Club.Tests
 {
     public class ClubEntryTests
     {
+        // Original regression scenarios replay existing clubs with their original timers,
+        // receipts and opening balance. New clubs are exercised through the title button.
+        static ClubState LegacyClub() => new ClubState { version=1,money=ClubState.Budget };
+
+        static void OpenExistingClub(ClubGame game,VisualElement root)
+        {
+            Assert.AreEqual(System.IO.Path.GetDirectoryName(System.IO.Path.Combine(Application.temporaryCachePath,"test")),
+                System.IO.Path.GetDirectoryName(game.slot));
+            SaveSlot.Store(game.slot,LegacyClub());
+            game.Pause();
+            Press(root,"load");
+        }
+
         static void Press(VisualElement root, string id)
         {
             var button = root.Q<Button>(id);
@@ -85,7 +98,7 @@ namespace Club.Tests
         static IEnumerator Capture(string name)
         {
 #if UNITY_EDITOR
-            if(buffer && (name.StartsWith("Route") || name.StartsWith("Settings") || name=="Title" || name=="ContinueClub" ||
+            if(buffer && (name.StartsWith("Pace") || name.StartsWith("Route") || name.StartsWith("Settings") || name=="Title" || name=="ContinueClub" ||
                 name=="ConfirmMode" || name=="Summary" || name=="ExitWarning" || name.StartsWith("Coffee") || name.StartsWith("Timing") || name=="AnnexOffer" || name=="EastOccupied" || name=="Paid"))
             {
                 for(int i=0;i<5;i++) yield return null;
@@ -186,7 +199,7 @@ namespace Club.Tests
                 game.Escape();
                 Assert.AreEqual("$2000",root.Q<Label>("order-price").text);
                 game.Escape();
-                Assert.AreEqual(ClubState.Budget,game.Current.money);
+                Assert.AreEqual(3100,game.Current.money);
                 Assert.AreEqual(Delivery.None,game.Current.delivery);
                 Assert.AreEqual(from,eye.transform.position);
                 Assert.Less(Quaternion.Angle(look,eye.transform.rotation),.02f);
@@ -205,11 +218,11 @@ namespace Club.Tests
                 Assert.AreSame(root.Q<Button>("order"),root.focusController.focusedElement);
                 Press(root,"order");
                 cancelled();
-                Assert.AreEqual(ClubState.Budget,game.Current.money);
+                Assert.AreEqual(3100,game.Current.money);
                 var repeated=game.ConfirmCheckout;
                 Press(root,"pay");
                 repeated();
-                Assert.AreEqual(3000,game.Current.money);
+                Assert.AreEqual(1100,game.Current.money);
                 Assert.AreEqual(Delivery.InTransit,game.Current.delivery);
                 game.Act(.75f,false,false);
                 float remaining=game.Current.Remaining;
@@ -217,7 +230,7 @@ namespace Club.Tests
                 Press(root,"save");
                 game.Pause();
                 Press(root,"load");
-                Assert.AreEqual(3000,game.Current.money);
+                Assert.AreEqual(1100,game.Current.money);
                 Assert.AreEqual(Delivery.InTransit,game.Current.delivery);
                 Assert.AreEqual(remaining,game.Current.Remaining,.001f);
                 game.Act(0,true,false);
@@ -237,7 +250,7 @@ namespace Club.Tests
                 StringAssert.Contains("Распакуйте",root.Q<Label>("order-status").text);
                 yield return Capture("Ready");
                 game.Escape();
-                Assert.AreEqual(3000,game.Current.money);
+                Assert.AreEqual(1100,game.Current.money);
                 Debug.Log($"Club checkout {eye.pixelWidth}x{eye.pixelHeight} Esc / double submit / paid reload passed");
             }
             finally
@@ -259,7 +272,7 @@ namespace Club.Tests
                 "club-test-" + System.Guid.NewGuid().ToString("N") + ".xml");
             try
             {
-                Press(root, "new");
+                OpenExistingClub(game,root);
                 game.Act(0,true,false);
                 Press(root,"order");
                 Press(root,"pay");
@@ -484,7 +497,7 @@ namespace Club.Tests
             yield return null;
             var game=Camera.main.GetComponent<ClubGame>();
             var root=game.GetComponent<UIDocument>().rootVisualElement;
-            var state=ClubState.NewGame();
+            var state=LegacyClub();
             Assert.IsTrue(state.Order() && state.Receive() && state.Unpack());
             Assert.IsTrue(state.Place(new Station(6,1,1)) && state.TryCheckIn(0) && state.Seat(0));
             game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
@@ -593,7 +606,7 @@ namespace Club.Tests
             game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
                 "club-return-"+System.Guid.NewGuid().ToString("N")+".xml");
             Press(root,"language");
-            Press(root,"new");
+            OpenExistingClub(game,root);
             game.enabled=false;
             game.Act(0,true,false);
             Press(root,"parts");
@@ -635,7 +648,7 @@ namespace Club.Tests
                 "club-parts-"+System.Guid.NewGuid().ToString("N")+".xml");
             try
             {
-                Press(root,"new");
+                OpenExistingClub(game,root);
                 game.enabled=false;
                 var flow=Object.FindAnyObjectByType<VisitorFlow>();
                 flow.enabled=false;
@@ -748,7 +761,7 @@ namespace Club.Tests
                 "club-plan-"+System.Guid.NewGuid().ToString("N")+".xml");
             try
             {
-                var state=ClubState.NewGame();
+                var state=LegacyClub();
                 foreach(int x in new[]{3,10})
                     Assert.IsTrue(state.Order() && state.Receive() && state.Unpack() && state.Place(new Station(x,2,0)));
                 for(int i=0;i<8;i++)
@@ -820,7 +833,7 @@ namespace Club.Tests
             var root=game.GetComponent<UIDocument>().rootVisualElement;
             var flow=Object.FindAnyObjectByType<VisitorFlow>();
             game.enabled=flow.enabled=false;
-            var state=ClubState.NewGame();
+            var state=LegacyClub();
             Assert.IsTrue(state.Order() && state.Receive() && state.Unpack() && state.Place(new Station(4,2,0)));
             var meshes=new System.Collections.Generic.HashSet<Mesh>();
             var skins=new System.Collections.Generic.HashSet<Texture>();
@@ -895,7 +908,7 @@ namespace Club.Tests
             }
             try
             {
-                Press(root,"new");
+                OpenExistingClub(game,root);
                 Desk();
                 Assert.IsFalse(root.Q<Button>("apply-prices").enabledInHierarchy);
                 Press(root,"s1-90");
@@ -980,7 +993,7 @@ namespace Club.Tests
             }
             try
             {
-                Press(root,"new");
+                OpenExistingClub(game,root);
                 Desk();
                 Press(root,"order");
                 Press(root,"pay");
@@ -1098,7 +1111,7 @@ namespace Club.Tests
             }
             try
             {
-                Press(root,"new");
+                OpenExistingClub(game,root);
                 Desk();
                 Press(root,"staff");
                 Assert.IsFalse(root.Q<Button>("hire-staff").enabledInHierarchy);
@@ -1199,7 +1212,7 @@ namespace Club.Tests
             game.enabled=flow.enabled=false;
             game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
                 "club-service-queue-"+System.Guid.NewGuid().ToString("N")+".xml");
-            var club=ClubState.NewGame();
+            var club=LegacyClub();
             foreach(var rig in new[]{new Station(2,1,0),new Station(10,2,1)})
                 Assert.IsTrue(club.Order() && club.Receive() && club.Unpack() && club.Place(rig));
             void Charge(int index,int count)
@@ -1277,7 +1290,7 @@ namespace Club.Tests
             try
             {
                 // Prepare a club with every optional report line and a full-price next guest.
-                var s=ClubState.NewGame();
+                var s=LegacyClub();
                 Assert.IsTrue(s.Order() && s.Receive() && s.Unpack() && s.Place(new Station(10,2,0)));
                 Assert.IsTrue(s.OrderTelemetry(0) && s.Receive() && s.Unpack() && s.InstallTelemetry(0));
                 for(int i=0;i<24;i++)
@@ -1367,7 +1380,7 @@ namespace Club.Tests
             }
             try
             {
-                var s=ClubState.NewGame();
+                var s=LegacyClub();
                 Assert.IsTrue(s.Order() && s.Receive() && s.Unpack() && s.Place(new Station(4,2,0)));
                 Assert.IsTrue(s.OrderCoffee() && s.Receive() && s.Unpack() && s.FitCoffee());
                 Assert.IsTrue(s.SetPrices(90,175) && s.SetCoffeePrice(8));
@@ -1442,7 +1455,7 @@ namespace Club.Tests
                 "club-refund-"+System.Guid.NewGuid().ToString("N")+".xml");
             try
             {
-                var state=ClubState.NewGame();
+                var state=LegacyClub();
                 Assert.IsTrue(state.Order() && state.Receive() && state.Unpack() && state.Place(new Station(4,2,0)));
                 Assert.IsTrue(state.OrderCoffee() && state.Receive() && state.EndAdmissions() && state.StartNextDay());
                 SaveSlot.Store(game.slot,state);
@@ -1504,7 +1517,7 @@ namespace Club.Tests
             }
             try
             {
-                Press(root,"new");
+                OpenExistingClub(game,root);
                 Desk();
                 Press(root,"order");
                 Press(root,"pay");
@@ -1634,7 +1647,7 @@ namespace Club.Tests
             void Aisle() => Look(new(1.55f,.03f,-1.33f),new(2.5f,1.04f,.73f));
             try
             {
-                Press(root,"new");
+                OpenExistingClub(game,root);
                 foreach(float x in new[]{.5f,2.5f})
                 {
                     Desk();
@@ -1775,7 +1788,7 @@ namespace Club.Tests
             {
                 Assert.AreEqual("UniversalRenderPipelineAsset",
                     UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline.GetType().Name);
-                Press(root,"new");
+                OpenExistingClub(game,root);
                 Desk();
                 Order();
                 Aim(camera,new Vector3(-1,.03f,-1),new Vector3(1,0,.5f));
@@ -1900,7 +1913,7 @@ namespace Club.Tests
             game.enabled=flow.enabled=false;
             game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
                 "club-tight-"+System.Guid.NewGuid().ToString("N")+".xml");
-            var club=ClubState.NewGame();
+            var club=LegacyClub();
             // A legal gap of 25 cm on each side leaves the centre wheel inaccessible.
             foreach(int x in new[]{4,-1,9})
             {
@@ -1961,7 +1974,7 @@ namespace Club.Tests
             try
             {
                 game.enabled=flow.enabled=false;
-                Press(root,"new");
+                OpenExistingClub(game,root);
                 game.Act(0,true,false);
                 Press(root,"order");
                 Press(root,"pay");
@@ -2061,7 +2074,7 @@ namespace Club.Tests
             game.enabled=flow.enabled=false;
             foreach(bool premiumOnly in new[]{true,false})
             {
-                var state=ClubState.NewGame();
+                var state=LegacyClub();
                 Assert.IsTrue(state.Order() && state.Receive() && state.Unpack() && state.Place(new Station(5,2,0)));
                 int paid=premiumOnly?3:5;
                 for(int i=0;i<paid;i++)
@@ -2144,7 +2157,7 @@ namespace Club.Tests
             yield return null;
             var game=Camera.main.GetComponent<ClubGame>();
             var root=game.GetComponent<UIDocument>().rootVisualElement;
-            var state=ClubState.NewGame();
+            var state=LegacyClub();
             foreach (int x in new[]{3,10})
                 Assert.IsTrue(state.Order() && state.Receive() && state.Unpack() && state.Place(new Station(x,2,0)));
             for(int i=0;i<8;i++)
@@ -2247,7 +2260,7 @@ namespace Club.Tests
                 "club-walk-"+System.Guid.NewGuid().ToString("N")+".xml");
             try
             {
-                var state=ClubState.NewGame();
+                var state=LegacyClub();
                 Assert.IsTrue(state.Order() && state.Receive() && state.Unpack());
                 Assert.IsTrue(state.Place(new Station(9,4,0)) && state.TryCheckIn(0));
                 Assert.IsTrue(state.Order() && state.Receive() && state.Unpack());
@@ -2294,7 +2307,7 @@ namespace Club.Tests
                 "club-pair-"+System.Guid.NewGuid().ToString("N")+".xml");
             try
             {
-                var state=ClubState.NewGame();
+                var state=LegacyClub();
                 Assert.IsTrue(state.Order() && state.Receive() && state.Unpack());
                 Assert.IsTrue(state.Place(new Station(3,2,0)) && state.TryCheckIn(0) && state.Seat(0));
                 SaveSlot.Store(game.slot,state);
@@ -2412,7 +2425,7 @@ namespace Club.Tests
             game.enabled=false;
             game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
                 "club-showcase-"+System.Guid.NewGuid().ToString("N")+".xml");
-            Press(root,"new");
+            OpenExistingClub(game,root);
             game.Act(0,true,false);
             Press(root,"order");
             Press(root,"pay");
@@ -2485,7 +2498,7 @@ namespace Club.Tests
                 "club-upgrade-"+System.Guid.NewGuid().ToString("N")+".xml");
             try
             {
-                var state=ClubState.NewGame();
+                var state=LegacyClub();
                 Assert.IsTrue(state.Order() && state.Receive() && state.Unpack());
                 Assert.IsTrue(state.Place(new Station(5,2,0)) && state.TryCheckIn(0) && state.Seat(0));
                 SaveSlot.Store(game.slot,state);
@@ -2671,8 +2684,8 @@ namespace Club.Tests
                 Press(root,"order");
                 Press(root,"pay");
                 Assert.IsTrue(game.PrepareExit());
-                Assert.AreEqual(5000,SaveSlot.Load(path).money);
-                Assert.AreEqual(3000,ClubRecovery.Resume(path).money);
+                Assert.AreEqual(3100,SaveSlot.Load(path).money);
+                Assert.AreEqual(1100,ClubRecovery.Resume(path).money);
                 Assert.AreEqual(Delivery.InTransit,ClubRecovery.Resume(path).delivery);
                 game.slot=System.IO.Path.Combine(path,"not-a-directory");
                 Assert.IsFalse(game.PrepareExit());
@@ -2681,7 +2694,7 @@ namespace Club.Tests
                 game.slot=path;
                 Press(root,"cancel");
                 Press(root,"load");
-                Assert.AreEqual(5000,game.Current.money);
+                Assert.AreEqual(3100,game.Current.money);
             }
             finally
             {
@@ -2689,8 +2702,154 @@ namespace Club.Tests
             }
         }
 
-        // Script the controls, not the simulation. Keep the production delivery timer,
-        // character collisions, guest navigation and paid session running on Unity's clock.
+        // Drive the public desk and world interactions throughout. Advance visitor and
+        // delivery updates in fixed steps for CI. The opt-in clock run yields every frame.
+        [UnityTest,Timeout(2700000)]
+        public IEnumerator ReinvestOperatingCash()
+        {
+            yield return EnterClub();
+            yield return null;
+            var eye=Camera.main;
+            var root=eye.GetComponent<UIDocument>().rootVisualElement;
+            var game=eye.GetComponent<ClubGame>();
+            var flow=Object.FindAnyObjectByType<VisitorFlow>();
+            game.enabled=flow.enabled=false;
+            game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
+                "club-pace-"+System.Guid.NewGuid().ToString("N")+".xml");
+            bool clock=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-clubLongRun")>=0;
+            float elapsed=0;
+            double began=Time.realtimeSinceStartupAsDouble;
+            void Log(string stage)=>Debug.Log($"Pace {stage} clock={clock} sim={elapsed:F1} wall={Time.realtimeSinceStartupAsDouble-began:F1} guests={game.Current.paidVisits} stock={game.Current.CoffeeStock} services={game.Current.TodayServices} funds={game.Current.money}");
+            IEnumerator Until(System.Func<bool> condition,float limit)
+            {
+                flow.enabled=clock;
+                float end=elapsed+limit;
+                int steps=0;
+                while(!condition())
+                {
+                    Assert.AreEqual(1f,Time.timeScale);
+                    Assert.Less(elapsed,end,"No further progress at "+game.Current.paidVisits);
+                    if(clock || ++steps%160==0) yield return null;
+                    float dt=clock?Time.deltaTime:.05f;
+                    game.Act(dt,false,false);
+                    if(!clock) flow.Tick(dt);
+                    elapsed+=dt;
+                }
+            }
+            void Desk()
+            {
+                Aim(eye,new(-2.7f,.03f,-2.05f),ClubRoom.ScreenCentre);
+                game.Act(0,true,false);
+            }
+            IEnumerator Receive()
+            {
+                Assert.AreEqual(Delivery.InTransit,game.Current.delivery);
+                yield return Until(()=>game.Current.delivery==Delivery.Box,19);
+                Aim(eye,new(-1.15f,.03f,1),GameObject.Find("Delivery").transform.position);
+                game.Act(0,false,false);
+                if(game.Current.stations.Count==0) yield return Capture("PaceStorage");
+                game.Act(0,true,false);
+                Assert.AreEqual(Delivery.Kit,game.Current.delivery);
+            }
+            IEnumerator BuyRig(float x)
+            {
+                Press(root,"order");
+                Press(root,"pay");
+                yield return Receive();
+                Aim(eye,new(x,.03f,-1.5f),new(x,0,.5f));
+                game.Act(0,false,true);
+                Assert.AreEqual(Delivery.None,game.Current.delivery);
+            }
+            try
+            {
+                Press(root,"new");
+                Assert.AreEqual(3100,game.Current.money);
+                Desk();
+                Press(root,"parts");
+                Assert.IsFalse(root.Q<Button>("pro").enabledInHierarchy);
+                game.Escape();
+                yield return BuyRig(.5f);
+                Assert.AreEqual(1100,game.Current.money);
+                Desk();
+                Assert.IsFalse(root.Q<Button>("order").enabledInHierarchy);
+                Assert.IsFalse(root.Q<Button>("upgrade").enabledInHierarchy);
+                StringAssert.Contains("$900",root.Q<Label>("order-status").text);
+                StringAssert.Contains("64",root.Q<Label>("order-rate").text);
+                yield return Capture("PaceChoices");
+                game.Escape();
+                yield return Until(()=>game.Current.visits.Exists(v=>v.stage==VisitStage.Driving),30);
+                Log("first");
+                Desk();
+                Press(root,"staff");
+                Press(root,"hire-staff");
+                Press(root,"confirm-hire");
+                Assert.AreEqual(1050,game.Current.money);
+                Press(root,"coffee");
+                Press(root,"coffee-order");
+                Press(root,"coffee-pay");
+                yield return Receive();
+                Aim(eye,new(-3.4f,.03f,-1.9f),new(-3.45f,.86f,-.62f));
+                game.Act(0,true,false);
+                Assert.AreEqual(12,game.Current.CoffeeStock);
+                Assert.AreEqual(810,game.Current.money);
+                Desk();
+                Press(root,"prices");
+                Press(root,"s1-120");
+                Press(root,"apply-prices");
+                game.Escape();
+                yield return Until(()=>game.Current.money>=ClubState.UpgradePrice,1300);
+                Log("upgrade-ready");
+                Assert.Greater(game.Current.TodayServices,0);
+                Assert.Greater(game.Current.CoffeeSold,0);
+                yield return Until(()=>game.Current.money>=ClubState.Price,400);
+                Log("second-ready");
+                Desk();
+                yield return BuyRig(2.5f);
+                Assert.AreEqual(2,game.Current.stations.Count);
+                int balance=game.Current.money;
+                game.Pause();
+                Press(root,"save");
+                Press(root,"load");
+                flow.enabled=false;
+                Assert.AreEqual(balance,game.Current.money);
+                Assert.IsTrue(game.Current.AttendantHired);
+                Desk();
+                Press(root,"day");
+                yield return Capture("PaceDay");
+                Press(root,"floor");
+                Assert.IsFalse(root.Q<Button>("expand").enabledInHierarchy);
+                game.Escape();
+                game.Escape();
+                yield return Until(()=>game.Current.paidVisits>=20,900);
+                Log("traffic-ready");
+                yield return Until(()=>game.Current.CanExpand,1300);
+                Log("expansion-ready");
+                int before=game.Current.money;
+                Desk();
+                Press(root,"floor");
+                Press(root,"expand");
+                Press(root,"confirm-expand");
+                Assert.AreEqual(before-2400,game.Current.money);
+                Assert.IsTrue(game.Current.Expanded);
+                Press(root,"report");
+                yield return Capture("PaceLedger");
+                game.Escape();
+                game.Escape();
+                game.Pause();
+                Press(root,"save");
+                Press(root,"load");
+                Assert.IsTrue(game.Current.Expanded && game.Current.Valid());
+                Assert.AreEqual(before-2400,game.Current.money);
+                Log("reloaded");
+            }
+            finally
+            {
+                System.IO.File.Delete(game.slot);
+                System.IO.File.Delete(game.slot+".bak");
+            }
+        }
+
+        // Use production timers, movement collisions and guest navigation at normal speed.
         [UnityTest,Category("Realtime")]
         public IEnumerator FirstShiftAtNormalSpeed()
         {
@@ -2731,9 +2890,9 @@ namespace Club.Tests
                 Press(root,"order");
                 Press(root,"pay");
                 start=Time.realtimeSinceStartupAsDouble;
-                Assert.AreEqual(3000,game.Current.money);
+                Assert.AreEqual(1100,game.Current.money);
                 yield return Capture("RoutePaid");
-                while(game.Current.delivery!=Delivery.Box && Time.realtimeSinceStartupAsDouble-start<8)
+                while(game.Current.delivery!=Delivery.Box && Time.realtimeSinceStartupAsDouble-start<30)
                     yield return null;
                 Assert.AreEqual(Delivery.Box,game.Current.delivery);
                 Mark("box");
@@ -2753,20 +2912,20 @@ namespace Club.Tests
                 game.Act(0,false,true);
                 Assert.AreEqual(1,game.Current.stations.Count);
                 Mark("installed");
-                while(game.Current.paidVisits==0 && Time.realtimeSinceStartupAsDouble-start<32)
+                while(game.Current.paidVisits==0 && Time.realtimeSinceStartupAsDouble-start<48)
                     yield return null;
-                Assert.AreEqual(3100,game.Current.money);
+                Assert.AreEqual(1200,game.Current.money);
                 Mark("paid");
-                while(game.Current.visits[0].stage!=VisitStage.Driving && Time.realtimeSinceStartupAsDouble-start<40)
+                while(game.Current.visits[0].stage!=VisitStage.Driving && Time.realtimeSinceStartupAsDouble-start<60)
                     yield return null;
                 Assert.AreEqual(VisitStage.Driving,game.Current.visits[0].stage);
                 double seated=Time.realtimeSinceStartupAsDouble;
                 Mark("seated");
                 yield return Walk(-.92f,-2.05f);
                 yield return Walk(-2.7f,-2.05f);
-                while(game.Current.IsBusy(0) && Time.realtimeSinceStartupAsDouble-seated<48) yield return null;
+                while(game.Current.IsBusy(0) && Time.realtimeSinceStartupAsDouble-seated<96) yield return null;
                 Assert.IsFalse(game.Current.IsBusy(0));
-                Assert.GreaterOrEqual(Time.realtimeSinceStartupAsDouble-seated,29.5);
+                Assert.GreaterOrEqual(Time.realtimeSinceStartupAsDouble-seated,63.5);
                 Mark("finished");
                 yield return Capture("RouteFinished");
                 StringAssert.Contains("Смена",((Label)root.Q("keys")[1]).text);
@@ -2774,7 +2933,7 @@ namespace Club.Tests
                 Press(root,"day");
                 Press(root,"close-day");
                 Assert.IsTrue(game.Current.closed);
-                Assert.AreEqual(3100,ClubRecovery.Resume(game.slot).money);
+                Assert.AreEqual(1200,ClubRecovery.Resume(game.slot).money);
                 game.Act(0,true,false);
                 yield return Capture("RouteSummary");
                 Press(root,"open-day");
@@ -2871,7 +3030,7 @@ namespace Club.Tests
             Assert.AreEqual("S11",left.image.name);
             Assert.AreEqual("D12",right.image.name);
             Assert.IsFalse(locked.enabledInHierarchy);
-            Assert.AreEqual(ClubState.Budget,game.Current.money);
+            Assert.AreEqual(3100,game.Current.money);
             Assert.Greater(left.worldBound.width,350);
             foreach(string model in new[]{"S1","D1"})
             {
@@ -2889,20 +3048,20 @@ namespace Club.Tests
             yield return Capture("Gallery");
             Press(root,"order");
             Assert.AreEqual("S10",root.Q<Image>("product").image.name);
-            Assert.AreEqual(ClubState.Budget,game.Current.money);
-            Assert.AreEqual("$3000",root.Q<Label>("projected").text);
+            Assert.AreEqual(3100,game.Current.money);
+            Assert.AreEqual("$1100",root.Q<Label>("projected").text);
             StringAssert.Contains("Склад за стойкой",root.Q<Label>("delivery-info").text);
             StringAssert.Contains("$"+ClubState.Price,root.Q<Button>("pay").text);
             yield return null;
             yield return null;
             Assert.AreSame(root.Q<Button>("edit"),root.focusController.focusedElement);
-            Assert.AreEqual(ClubState.Budget,game.Current.money);
+            Assert.AreEqual(3100,game.Current.money);
             StringAssert.Contains("20",root.Q<Label>("break-even").text);
             yield return Capture("Basket");
             Press(root,"edit");
             Assert.AreEqual(Delivery.None,game.Current.delivery);
             Press(root,"back");
-            Assert.AreEqual(ClubState.Budget,game.Current.money);
+            Assert.AreEqual(3100,game.Current.money);
             game.Pause();
             yield return Capture("Pause");
             Press(root,"language");
@@ -2918,7 +3077,7 @@ namespace Club.Tests
             Assert.AreEqual("Club report",root.Q<Button>("report").text);
             Press(root,"report");
             Assert.AreEqual("$0",root.Q<Label>("total").text);
-            Assert.AreEqual("$5000",root.Q<Label>("available").text);
+            Assert.AreEqual("$3100",root.Q<Label>("available").text);
             Press(root,"back");
             Press(root,"back");
             Assert.AreEqual(Delivery.None,game.Current.delivery);
