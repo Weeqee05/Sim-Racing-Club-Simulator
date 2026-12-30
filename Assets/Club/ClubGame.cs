@@ -518,11 +518,14 @@ namespace Club
                     T("Купить S1","Buy S1"),Buy,state.CanOrder,ClubState.Price,0,Review,ordered);
 
             if(state.CanOrderBudgetRig)
+            {
                 ui.DeskOffer(()=>Review("B1",T("Настольный комплект","Desk kit"),
                     T("Стол, стул, ПК, монитор, руль и педали. Переход на S1 стоит $800.",
                       "Desk, chair, PC, monitor, wheel and pedals. Convert to S1 for $800."),
                     ClubState.BudgetRigPrice,()=>{ if(state.OrderBudgetRig()) Navigate(Page.Playing); },1));
-            else if(state.IsBudgetRig(0)) ui.DeskOffer(()=>OpenPlan(0));
+                return;
+            }
+            if(state.IsBudgetRig(0)) ui.DeskOffer(()=>OpenPlan(0));
             int index=state.NextUpgrade;
             bool installed=index>=0;
             string status=installed ? Balance(ClubState.UpgradePrice) :

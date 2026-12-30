@@ -622,8 +622,20 @@ namespace Club
                     T("за счёт доплаты $","at an extra $")+rate+T(" к тарифу S1"," over S1"):
                     T("по $","at $")+rate;
                 var estimate=Box(bill,"row between estimate");
-                Write(estimate,T("Сеансов до окупаемости","Sessions to break even"),18,"",bold);
-                Write(estimate,(price+rate-1)/rate+" "+comparison,18,"",bold).name="break-even";
+                if(convert)
+                {
+                    int groups=game.Current.BudgetPaybackGroups;
+                    Write(estimate,T("Окупаемость замены","Upgrade payback"),18,"",bold);
+                    Write(estimate,groups>0 ? T("Около ","About ")+(groups*6)+T(" заявок"," requests") :
+                        T("Нет прироста","No uplift"),18,"",bold).name="break-even";
+                    Write(bill,T("Одно свободное место, без доплат. Учитывается бюджет гостей.",
+                        "One available rig, no extras. Includes guests who cannot afford the rate."),16,"sub");
+                }
+                else
+                {
+                    Write(estimate,T("Сеансов до окупаемости","Sessions to break even"),18,"",bold);
+                    Write(estimate,(price+rate-1)/rate+" "+comparison,18,"",bold).name="break-even";
+                }
                 if(direct)
                     Write(bill,T("Для D1 нужен бюджет от $","D1 requires a budget of at least $")+premiumRate+".",16,"sub");
             }

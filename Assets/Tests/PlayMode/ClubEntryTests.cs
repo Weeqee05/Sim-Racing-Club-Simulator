@@ -2775,6 +2775,48 @@ namespace Club.Tests
         }
 
         [UnityTest]
+        public IEnumerator WalkThroughFrontDoorAndReturn()
+        {
+            yield return EnterClub();
+            yield return null;
+            var eye=Camera.main;
+            var game=eye.GetComponent<ClubGame>();
+            var flow=Object.FindAnyObjectByType<VisitorFlow>();
+            var motor=eye.GetComponentInParent<CharacterController>();
+            var root=game.GetComponent<UIDocument>().rootVisualElement;
+            game.enabled=flow.enabled=false;
+            game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
+                "club-door-"+System.Guid.NewGuid().ToString("N")+".xml");
+            Press(root,"new");
+            var door=GameObject.Find("Automatic door").transform;
+            void Walk(int steps,float direction)
+            {
+                for(int i=0;i<steps;i++)
+                {
+                    flow.Tick(.02f);
+                    Physics.SyncTransforms();
+                    motor.Move(new Vector3(0,-.04f,direction*.06f));
+                }
+            }
+            Aim(eye,new(-1.1f,.03f,-.88f),new(-1.1f,1.45f,-5));
+            Walk(54,-1);
+            Assert.Less(motor.transform.position.z,-3.85f,"Exit blocked");
+            Walk(54,0);
+            Assert.Less(door.localPosition.x,.05f);
+            Assert.That(motor.transform.position.y,Is.InRange(-.1f,.16f));
+            yield return Capture("RoutePavement");
+            Walk(50,-1);
+            Assert.That(motor.transform.position.z,Is.InRange(-5.65f,-4.8f),"Check kerb");
+            eye.transform.LookAt(new Vector3(-1.6f,1.3f,-.6f));
+            yield return Capture("RouteEntrance");
+            Walk(81,1);
+            Assert.Greater(motor.transform.position.z,-.95f,"Return blocked");
+            Walk(54,0);
+            Assert.Less(door.localPosition.x,.05f);
+            Assert.AreEqual(3100,game.Current.money);
+        }
+
+        [UnityTest]
         public IEnumerator FirstDeskToCockpit()
         {
             yield return EnterClub();
@@ -2790,6 +2832,7 @@ namespace Club.Tests
                 Press(root,"new");
                 game.Act(0,true,false);
                 Press(root,"budget");
+                Assert.AreEqual("B10",root.Q<Image>("product").image.name);
                 Assert.AreEqual("$1900",root.Q<Label>("projected").text);
                 game.Escape();
                 Assert.AreEqual(3100,game.Current.money);
@@ -2816,7 +2859,10 @@ namespace Club.Tests
                 Aim(eye,new(-2.7f,.03f,-2.05f),ClubRoom.ScreenCentre);
                 game.Act(0,true,false);
                 Press(root,"budget");
+                yield return Capture("DeskPlan");
                 Press(root,"fit");
+                StringAssert.Contains("24",root.Q<Label>("break-even").text);
+                yield return Capture("DeskUpgrade");
                 Assert.AreEqual("$1100",root.Q<Label>("projected").text);
                 Press(root,"pay");
                 Assert.AreEqual(1100,game.Current.money);
@@ -2904,6 +2950,8 @@ namespace Club.Tests
                 Desk();
                 Assert.IsFalse(root.Q<Button>("order").enabledInHierarchy);
                 Assert.IsFalse(root.Q<Button>("upgrade").enabledInHierarchy);
+                Press(root,"D1-photo-2");
+                Assert.AreEqual("D12",root.Q<Image>("D1-preview").image.name);
                 StringAssert.Contains("$900",root.Q<Label>("order-status").text);
                 StringAssert.Contains("64",root.Q<Label>("order-rate").text);
                 yield return Capture("PaceChoices");
@@ -3148,25 +3196,26 @@ namespace Club.Tests
             yield return null;
             yield return null;
             var buy=root.Q<Button>("order");
-            var locked=root.Q<Button>("locked");
+            var budget=root.Q<Button>("budget");
             Assert.AreSame(buy,root.focusController.focusedElement);
             StringAssert.Contains("D1",root.Q<Label>("section-summary").text);
-            StringAssert.Contains("S1",root.Q<Label>("locked-status").text);
-            Assert.IsFalse(locked.enabledInHierarchy);
-            Assert.That(locked.worldBound.y,Is.EqualTo(buy.worldBound.y).Within(1f));
-            Assert.LessOrEqual(buy.worldBound.xMax,locked.worldBound.xMin);
+            Assert.IsTrue(budget.enabledInHierarchy);
+            Assert.AreEqual("$1200",root.Q<Label>("budget-price").text);
+            StringAssert.Contains("$60",root.Q<Label>("budget-rate").text);
+            StringAssert.Contains("$1900",root.Q<Label>("budget-status").text);
+            Assert.That(budget.worldBound.y,Is.EqualTo(buy.worldBound.y).Within(1f));
+            Assert.LessOrEqual(buy.worldBound.xMax,budget.worldBound.xMin);
             yield return Capture("Shop");
             Press(root,"S1-photo-1");
-            Press(root,"D1-photo-2");
             yield return null;
             var left=root.Q<Image>("S1-preview");
-            var right=root.Q<Image>("D1-preview");
+            var right=root.Q<Image>("B1-preview");
             Assert.AreEqual("S11",left.image.name);
-            Assert.AreEqual("D12",right.image.name);
-            Assert.IsFalse(locked.enabledInHierarchy);
+            Assert.AreEqual("B10",right.image.name);
+            Assert.IsTrue(budget.enabledInHierarchy);
             Assert.AreEqual(3100,game.Current.money);
             Assert.Greater(left.worldBound.width,350);
-            foreach(string model in new[]{"S1","D1"})
+            foreach(string model in new[]{"S1"})
             {
                 var photo=root.Q<Image>(model+"-preview");
                 float bottom=photo.worldBound.yMin-1;
