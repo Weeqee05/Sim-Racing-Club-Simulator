@@ -254,7 +254,7 @@ namespace Club
                 arrivalPath.Enqueue(Desk);
                 return;
             }
-            if (!Follow(arriving,arrivalPath,dt)) return;
+            if (!Follow(arriving,arrivalPath,dt,entering:true)) return;
             var request=state.NextGuest;
             bool mismatch=false;
             // Class preference comes first. Within each class, try affordable
@@ -334,7 +334,7 @@ namespace Club
 
         // Preserve the exact, collision-checked path. Look ahead around a turn but spend
         // any time left at a waypoint on the next leg instead of pausing at every tile.
-        static bool Follow(Transform actor,Queue<Vector3> path,float dt)
+        static bool Follow(Transform actor,Queue<Vector3> path,float dt,bool entering=false)
         {
             float travelled=0;
             while(path.Count>0 && dt>0)
@@ -362,7 +362,20 @@ namespace Club
                 dt-=elapsed;
                 if(advance>=gap) path.Dequeue();
             }
-            if(travelled>0) actor.GetComponent<DriverPose>().Stride(travelled);
+            if(travelled>0)
+            {
+                float glance=0;
+                if(entering)
+                {
+                    // Find the doorway before turning off the pavement, then look
+                    // across to reception as the shoulders clear the moving pane.
+                    var p=actor.position;
+                    float through=Mathf.SmoothStep(0,1,(p.z-Vestibule.z)/(Entry.z-Vestibule.z));
+                    var aim=Vector3.Lerp(Entry,Desk,through)-p;
+                    glance=Vector3.Dot(actor.right,Vector3.ClampMagnitude(aim/.72f,1));
+                }
+                actor.GetComponent<DriverPose>().Stride(travelled,glance);
+            }
             return path.Count==0;
         }
 
