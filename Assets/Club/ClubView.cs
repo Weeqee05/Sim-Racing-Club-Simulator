@@ -6,6 +6,8 @@ namespace Club
 {
     public sealed class ClubView
     {
+        public int DeliverySeconds { get; set; }=3;
+        public int RideSeconds { get; set; }=30;
         readonly VisualElement root,hud,menu,help,shade;
         readonly ClubGame game;
         static readonly string FirstOrderRu="Закажите S1 за $"+ClubState.Price+" на ПК у стойки";
@@ -474,6 +476,14 @@ namespace Club
             return Box(workspace,"row between","spread");
         }
 
+        string Shortfall(int price)
+        {
+            int gap=price-game.Current.money;
+            int rate=game.Current.StandardPrice;
+            return T("Не хватает $","Short by $")+gap+"\n"+
+                T("Сеансов S1 без доплат   ","Base S1 sessions needed   ")+(gap+rate-1)/rate;
+        }
+
         public void Offer(VisualElement row,string model,string title,string detail,string rate,
             string balance,string id,string caption,Action callback,bool available,int price,int shot,
             Action<string,string,string,int,Action,int> review=null,bool paid=false)
@@ -494,7 +504,16 @@ namespace Club
             Write(product,detail,17,"spec");
             var amount=Box(product,"row between price-line");
             Write(amount,"$"+price,26,"",bold).name=id+"-price";
-            Write(amount,rate,17,"rate",bold);
+            if(currentApp=="seat")
+            {
+                rate+="   ·   "+RideSeconds+T(" с"," s");
+                // A blocked order keeps its delivery or installation instructions.
+                var state=game.Current;
+                bool fundingOnly=id=="upgrade" || (id=="order" && !paid && !state.Modular &&
+                    !state.CoffeePending && !state.TelemetryPending && state.delivery==Delivery.None);
+                if(fundingOnly && !available && state.money<price) balance=Shortfall(price);
+            }
+            Write(amount,rate,17,"rate",bold).name=id+"-rate";
             var order=Box(product,"row between");
             var status=Write(order,balance,16,available?"status":paid?"shipment":"issue",paid?bold:regular);
             status.name=id+"-status";
@@ -534,9 +553,8 @@ namespace Club
             bool completeRig=fullOrder && model=="S1";
             if(completeRig)
             {
-                int seconds=Mathf.CeilToInt(ClubState.TransitSeconds);
                 Write(header,T("Склад за стойкой   ·   Доставка через ","Storage behind reception   ·   Delivery in ")+
-                    seconds+T(" с после оплаты"," s after payment"),17,"sub").name="delivery-info";
+                    DeliverySeconds+T(" с после оплаты"," s after payment"),17,"sub").name="delivery-info";
             }
             var heading=Box(bill,"row table-head");
             Write(heading,T("Товар","Item"),17,"",bold).style.width=660;
@@ -714,7 +732,7 @@ namespace Club
             else Write(drive,T("Прямой привод D1","D1 direct drive"),18,"",bold);
             var info=pending?T("Оплачено. Установка D1 после сеанса.","Paid. Fitting D1 after this session."):
                 premium?T("Установлен прямой привод.","Direct drive fitted."):
-                state.money<cost?T("Для улучшения не хватает $","Upgrade shortfall   $")+(cost-state.money):
+                state.money<cost?Shortfall(cost):
                 busy?T("Замена после сеанса. Текущая цена сохранится.","Fitting after this session. Current fee unchanged."):
                 T("Установка сразу после оплаты.","Ready to fit after payment.");
             AddButton(drive,"fit",pending?T("Оплачено","Paid"):premium?T("Установлено","Installed"):
@@ -1079,7 +1097,8 @@ namespace Club
                   "Includes 12 servings. Refills cost $36 for 12 servings, or $3 per cup."),17,"coffee-note");
             Line(supply,"coffee-cost",installed?T("Пополнение на 12 порций","12-serving refill"):
                 T("Машина и 12 порций","Machine and 12 servings"),"$"+cost);
-            Write(supply,T("Через 3 с распакуйте коробку на складе (E). ","After 3 s, unpack the box in storage (E). ")+
+            Write(supply,T("Доставка на склад за ","Delivery to storage takes ")+DeliverySeconds+
+                T(" с. Распакуйте коробку (E). "," s. Unpack the box (E). ")+
                 (installed?T("Пополните запас у стойки (E).","Refill the machine at reception (E)."):
                  T("Установите машину у стойки (E).","Install the machine at reception (E).")),17,"coffee-note");
             // Break-even must cover whole future cases and count paid stock only once.
@@ -1167,6 +1186,13 @@ namespace Club
             else if(installed) FocusControl("coffee-"+price);
         }
 
+        // The first batch is part of the machine purchase. Only later refills
+        // are operating costs, including refunds of orders from previous days.
+        static long Refills(long spent)=>Math.Max(0L,spent-default(CoffeeLedger).OrderCost);
+        static string Signed(long n)=>(n<0?"−$":n>0?"+$":"$")+Math.Abs(n);
+        string OperatingTitle=>T("Операционный результат","Operating result");
+        string OperatingDetail=>T("Выручка минус зарплата и пополнения кофе","Revenue less wages and coffee refills");
+
         public void Shift(VisualElement row,ClubState state,bool closing,Action toggle,
             long? standardRevenue=null,long? directRevenue=null,int wages=0,int expansionCost=0,long telemetryRevenue=0,
             long coffeeRevenue=0,long coffeeSpent=0)
@@ -1174,7 +1200,6 @@ namespace Club
             var ledger=Box(row,"shift-sheet");
             if(wages>0 || expansionCost>0) ledger.AddToClassList(wages>0 && expansionCost>0?"six-lines":"five-lines");
             if(coffeeRevenue>0 || coffeeSpent!=0) ledger.AddToClassList("coffee-ledger");
-            string Signed(long n)=>(n<0?"−$":n>0?"+$":"$")+Math.Abs(n);
             void Line(string id,string caption,string value,bool strong=false)
             {
                 var line=Box(ledger,"row between shift-line");
@@ -1196,7 +1221,7 @@ namespace Club
             Write(total,T("На счёте","Available funds"),18,"",bold);
             Write(total,"$"+state.money,31,"positive",bold).name="day-end";
 
-            var visitors=Box(row,"shift-sheet");
+            var visitors=Box(row,"shift-sheet","shift-receipts");
             var head=Box(visitors,"row between");
             Write(head,T("Оплаченные сеансы","Paid sessions"),21,"shift-caption",bold);
             Write(head,state.TodaySessions.ToString(),22,"",bold).name="day-sessions";
@@ -1226,6 +1251,12 @@ namespace Club
             }
             Count("day-active",T("Идёт сеансов","Active sessions"),state.visits.Count);
             Count("day-lost",T("Ушли без сеанса","Guests lost"),state.TodayLost);
+            long refillCost=Refills(state.CoffeeSpent)-Refills(state.CoffeeSpent-state.TodayCoffeeSpent);
+            long operating=state.TodayRevenue-state.TodayWages-refillCost;
+            var result=Box(visitors,"row between","shift-result");
+            Write(result,OperatingTitle,18,"",bold);
+            Write(result,Signed(operating),20,operating>0?"positive":"",bold).name="day-operating";
+            Write(visitors,OperatingDetail,16,"sub");
             Spacer(visitors);
             string id=state.closed?"open-day":"close-day";
             string action=state.closed?T("Начать новый день","Start next day"):T("Закрыть клуб","Close club");
@@ -1240,11 +1271,18 @@ namespace Club
             if(entries==9) workspace.AddToClassList("compact-ledger");
             if(entries==11) workspace.AddToClassList("full-ledger");
             if(entries==12) workspace.AddToClassList("long-ledger");
+            if(entries==14) workspace.AddToClassList("max-ledger");
             if(id=="available" || id=="total") row.AddToClassList("subtotal");
             Write(row,title,18,"",bold).style.width=270;
             Write(row,detail,17,"muted");
             Spacer(row);
             Write(row,amount,20,highlight?"positive":"",bold).name=id;
+            if(id=="total")
+            {
+                var state=game.Current;
+                long operating=state.Revenue-state.TotalWages-Refills(state.CoffeeSpent);
+                LedgerRow("operating",OperatingTitle,OperatingDetail,Signed(operating),operating>0);
+            }
         }
 
         internal static string RequestText(GuestRequest request,bool english)
