@@ -2469,6 +2469,7 @@ namespace Club.Tests
                     System.IO.File.WriteAllBytes("Logs/Product-"+tier+index+".png",photo.EncodeToPNG());
                 }
                 Take(0,new(0,.681f,0),new(3.6f,1.35f,-2.1f),.995f);
+                if(tier=="B1") return;
                 Take(1,new(.027f,.922f,.068f),new(.327f,.183f,-.61f),.224f);
                 Take(2,new(0,1.218f,.46f),new(.236f,.168f,-.93f),.316f);
             }
@@ -2805,6 +2806,9 @@ namespace Club.Tests
                 Assert.AreEqual(60,game.Current.Rate(0));
                 Aim(eye,new(2.08f,.03f,-1.42f),new(.5f,.76f,.5f));
                 yield return Capture("DeskInstalled");
+#if UNITY_EDITOR
+                CataloguePhotos(GameObject.Find("Station").transform,"B1");
+#endif
                 game.Pause();
                 Press(root,"save");
                 Press(root,"load");
