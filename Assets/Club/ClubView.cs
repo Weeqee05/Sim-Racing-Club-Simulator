@@ -1366,7 +1366,7 @@ namespace Club
             if(!closed && game.Current.stations.Count==0 && game.Current.CanOrder)
             {
                 task=game.Current.CanOrderBudgetRig ?
-                    T("ПК у стойки   ·   Стол B1 $1200 или кокпит S1 $2000","Desk PC   ·   B1 desk $1200 or S1 cockpit $2000") :
+                    T("ПК у стойки   ·   Стол B1 $1200 или кокпит S1 $2000","At the front desk   ·   B1 desk $1200 or S1 cockpit $2000") :
                     T(FirstOrderRu,FirstOrderEn);
                 // Before the first order the PC is the only usable target.
                 if(hint.StartsWith("E    ",StringComparison.Ordinal))
