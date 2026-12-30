@@ -215,7 +215,8 @@ namespace Club
             1 or 4 => 12,
             _ => 8
         };
-        static GuestRequest GuestAt(long ordinal) => (ordinal%6) switch
+        const int DemandCycle=6;
+        static GuestRequest GuestAt(long ordinal) => (ordinal%DemandCycle) switch
         {
             0 => new GuestRequest(Fee,200),
             2 => new GuestRequest(DirectFee,200),
@@ -223,6 +224,28 @@ namespace Club
             5 => new GuestRequest(DirectFee,200,true),
             _ => new GuestRequest(Fee,DirectFee)
         };
+
+        // Compare one always-ready B1 or S1 over the same arrivals, not paid rides.
+        // Both lack direct drive. Drinks and optional hardware are separate sales.
+        public int ProjectedRigRevenue(bool desk)
+        {
+            int price=desk ? BudgetRigFee : StandardPrice;
+            long next=paidVisits+Walkouts;
+            int receipts=0;
+            for(int i=0;i<DemandCycle;i++)
+                if(GuestAt(next+i).Accepts(price,direct:false)) receipts+=price;
+            return receipts;
+        }
+
+        public int BudgetPaybackGroups
+        {
+            get
+            {
+                int uplift=ProjectedRigRevenue(false)-ProjectedRigRevenue(true);
+                return uplift>0 ? (BudgetUpgradePrice+uplift-1)/uplift : 0;
+            }
+        }
+
         public bool IsDirect(int index) => stations[index].equipment==Equipment.DirectDrive;
         public int Rate(int index) => IsBudgetRig(index) ? BudgetRigFee : IsDirect(index) ? PremiumPrice : StandardPrice;
         int BaseReceipt(Visit visit) => visit.charged!=0 ? visit.charged : (IsDirect(visit.station) ? DirectFee : Fee);

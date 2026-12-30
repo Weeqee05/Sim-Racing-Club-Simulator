@@ -56,6 +56,52 @@ namespace Club.Tests
         }
 
         [NUnit.Framework.Test]
+        public void DeskComparisonMatchesSixArrivalsAtEveryStandardTariff()
+        {
+            foreach(var (price,expected,groups) in new[]{(90,450,6),(100,500,4),(120,480,5)})
+            foreach(bool desk in new[]{true,false})
+            {
+                var s=WithBudgetRig();
+                Check(s.SetPrices(price,175));
+                if(!desk) Check(s.UpgradeBudgetRig(0));
+                int forecast=s.ProjectedRigRevenue(desk);
+                Check(forecast==(desk ? 300 : expected) && s.BudgetPaybackGroups==groups);
+                int opening=s.money;
+                for(int i=0;i<6;i++)
+                {
+                    if(s.stations[0].NeedsCleaning) Check(s.Clean(0));
+                    var guest=s.NextGuest;
+                    if(!guest.Accepts(s.Rate(0),s.IsDirect(0)))
+                    {
+                        if(guest.needsDirect) s.missingDirect++;
+                        else s.overBudget++;
+                        continue;
+                    }
+                    Check(s.TryCheckIn(0) && s.Seat(0));
+                    s.Advance(s.RideSeconds);
+                }
+                Check(s.missingDirect==1 && s.overBudget==(!desk && price==120 ? 1 : 0));
+                Check(s.money-opening==forecast && s.TodayRevenue==forecast && s.Valid());
+            }
+        }
+
+        [NUnit.Framework.Test]
+        public void DeskComparisonLeavesLiveBookingsAndExtrasUntouched()
+        {
+            var s=WithBudgetRig();
+            Check(s.UpgradeBudgetRig(0) && s.OrderTelemetry(0) && s.Receive() && s.Unpack() && s.InstallTelemetry(0));
+            Check(s.OrderCoffee() && s.Receive() && s.Unpack() && s.FitCoffee());
+            Check(s.TryCheckIn(0) && s.Seat(0) && s.TodayRevenue==137);
+            Check(s.SetPrices(120,200));
+            using var before=new MemoryStream();
+            using var after=new MemoryStream();
+            SaveSlot.Write(before,s);
+            Check(s.ProjectedRigRevenue(true)==300 && s.ProjectedRigRevenue(false)==480 && s.BudgetPaybackGroups==5);
+            SaveSlot.Write(after,s);
+            NUnit.Framework.CollectionAssert.AreEqual(before.ToArray(),after.ToArray());
+        }
+
+        [NUnit.Framework.Test]
         public void TwoBudgetSessionsFundASeparateFullPriceRig()
         {
             var s=WithBudgetRig();
