@@ -8,7 +8,7 @@ namespace Club
     public enum ClubPace { Original, Standard }
 
     // Zero preserves legacy XML stations and all in-flight S1 orders.
-    public enum Equipment { Standard, Pending, DirectDrive }
+    public enum Equipment { Standard, Pending, DirectDrive, Budget }
 
     // Zero is the original, preassembled order. Only one station can be under construction.
     public enum ComponentPack { None, Steel, Profile, Belt, Direct, Flat, Wide }
@@ -121,6 +121,37 @@ namespace Club
         public bool CanOrder => !Modular && delivery == Delivery.None && money >= Price;
         public bool ReadyToPlace => delivery == Delivery.Kit && !Building && !TelemetryPending && !CoffeePending;
 
+        public const int BudgetRigPrice=1200, BudgetRigFee=60, BudgetUpgradePrice=Price-BudgetRigPrice;
+        // Only the first rig can originate as B1. Retain its history after the
+        // conversion so a later shift can still reconcile its opening ledger.
+        public bool boughtBudgetRig;
+        public bool BudgetRigPending => boughtBudgetRig && stations.Count==0;
+        public bool CanOrderBudgetRig => pace==ClubPace.Standard && !boughtBudgetRig &&
+            stations.Count==0 && !Modular && delivery==Delivery.None && money>=BudgetRigPrice;
+        int FirstRigCost => boughtBudgetRig ? BudgetRigPrice : Price;
+        public bool IsBudgetRig(int index) => index>=0 && index<stations.Count &&
+            stations[index].equipment==Equipment.Budget;
+
+        public bool OrderBudgetRig()
+        {
+            if(!CanOrderBudgetRig) return false;
+            money-=BudgetRigPrice;
+            boughtBudgetRig=true;
+            delivery=Delivery.InTransit;
+            return true;
+        }
+
+        public bool CanUpgradeBudgetRig(int index) => IsBudgetRig(index) && Available(index) &&
+            !Modular && money>=BudgetUpgradePrice;
+
+        public bool UpgradeBudgetRig(int index)
+        {
+            if(!CanUpgradeBudgetRig(index)) return false;
+            money-=BudgetUpgradePrice;
+            SetEquipment(index,Equipment.Standard);
+            return true;
+        }
+
         public CoffeeLedger coffee, startCoffee;
         public int drinkPrice=12;
         public bool CoffeeInstalled => coffee.batches>0;
@@ -180,7 +211,7 @@ namespace Club
                 coffee.batches<startCoffee.batches || coffee.small<startCoffee.small ||
                 coffee.regular<startCoffee.regular || coffee.large<startCoffee.large ||
                 TodayCoffeeSold>TodaySessions) return false;
-            if(startCoffee.Spent>0 && (completedDays==0 || startEquipment<Price)) return false;
+            if(startCoffee.Spent>0 && (completedDays==0 || startEquipment<FirstRigCost)) return false;
             if((CoffeeSpent>0 || startCoffee.Spent>0) && stations.Count==0) return false;
             return !CoffeePending || (CoffeeShipment && money<=int.MaxValue-coffee.OrderCost);
         }
@@ -190,7 +221,7 @@ namespace Club
         public int telemetryTarget;
         public bool TelemetryPending => telemetryTarget>0;
         public bool CanOrderTelemetry(int index) => !Modular && delivery==Delivery.None && !TelemetryPending &&
-            index>=0 && index<stations.Count && !stations[index].telemetry && money>=TelemetryPrice;
+            index>=0 && index<stations.Count && !IsBudgetRig(index) && !stations[index].telemetry && money>=TelemetryPrice;
 
         public bool OrderTelemetry(int index)
         {
@@ -202,7 +233,7 @@ namespace Club
         }
 
         bool ValidTelemetryOrder() => TelemetryPending && telemetryTarget<=stations.Count &&
-            !stations[telemetryTarget-1].telemetry && !Modular &&
+            !IsBudgetRig(telemetryTarget-1) && !stations[telemetryTarget-1].telemetry && !Modular &&
             (delivery==Delivery.InTransit || delivery==Delivery.Box || delivery==Delivery.Kit);
 
         public bool InstallTelemetry(int index)
@@ -367,7 +398,11 @@ namespace Club
         public bool Place(Station spot)
         {
             if (!CanPlace(spot)) return false;
-            if (shipment == ComponentPack.None) stations.Add(spot);
+            if (shipment == ComponentPack.None)
+            {
+                if(BudgetRigPending) spot.equipment=Equipment.Budget;
+                stations.Add(spot);
+            }
             else
             {
                 worksite = spot;
@@ -378,9 +413,9 @@ namespace Club
             return true;
         }
 
-        public long StandardRevenue => (long)(paidVisits-premiumVisits)*Fee+standardSales.StandardDelta;
+        public long StandardRevenue => (long)(paidVisits-premiumVisits-BudgetVisits)*Fee+standardSales.StandardDelta;
         public long PremiumRevenue => (long)premiumVisits*DirectFee+premiumSales.PremiumDelta;
-        public long Revenue => StandardRevenue + PremiumRevenue + TelemetryRevenue + CoffeeRevenue;
+        public long Revenue => BudgetRevenue + StandardRevenue + PremiumRevenue + TelemetryRevenue + CoffeeRevenue;
         // Pending purchases count once and refunds leave the total.
         public long EquipmentMargin => Revenue-EquipmentPaid;
         public long DirectUplift => PremiumRevenue-(long)premiumVisits*Fee-directAlternatives.StandardDelta;
@@ -401,10 +436,11 @@ namespace Club
                 int screens = TelemetryPending ? 1 : 0;
                 foreach(var station in stations)
                 {
-                    if(station.equipment!=Equipment.Standard) upgrades++;
+                    if(station.equipment==Equipment.DirectDrive || station.equipment==Equipment.Pending) upgrades++;
                     if(station.telemetry) screens++;
                 }
-                return kits*Price + upgrades*UpgradePrice + PartsPaid + screens*TelemetryPrice;
+                int discount=BudgetRigPending || IsBudgetRig(0) ? BudgetUpgradePrice : 0;
+                return kits*Price - discount + upgrades*UpgradePrice + PartsPaid + screens*TelemetryPrice;
             }
         }
 
@@ -415,6 +451,10 @@ namespace Club
             if (!(transitElapsed >= 0 && transitElapsed < DeliverySeconds) ||
                 (delivery != Delivery.InTransit && transitElapsed != 0)) return false;
             if (!ValidBuild() || (telemetryTarget!=0 && (!ValidTelemetryOrder() || money>int.MaxValue-TelemetryPrice))) return false;
+            if (boughtBudgetRig && pace!=ClubPace.Standard) return false;
+            if (BudgetRigPending && (delivery==Delivery.None || Modular || TelemetryPending || CoffeePending)) return false;
+            if (boughtBudgetRig && stations.Count>0 && !stations[0].InsideHall) return false;
+            if (IsBudgetRig(0) && stations.Count==1 && paidVisits!=BudgetVisits) return false;
             if (premiumVisits < 0 || premiumVisits > paidVisits ||
                 (premiumVisits > 0 && !stations.Exists(s => s.equipment == Equipment.DirectDrive))) return false;
             if (money < 0 || money != StartingFunds + Revenue - EquipmentPaid - TotalWages - TotalExpansionCost - CoffeeSpent) return false;
@@ -426,6 +466,7 @@ namespace Club
                 if(stations[i].sessionsSinceClean<0 || stations[i].sessionsSinceClean>Station.CleaningInterval ||
                     (stations[i].NeedsCleaning && IsBusy(i))) return false;
                 var equipment = stations[i].equipment;
+                if(equipment==Equipment.Budget && (!boughtBudgetRig || i!=0 || stations[i].telemetry)) return false;
                 if (!FitsHall(stations[i]) || !Enum.IsDefined(typeof(Equipment), equipment) ||
                     (equipment == Equipment.Pending && !IsBusy(i))) return false;
                 for (int j = 0; j < i; j++)

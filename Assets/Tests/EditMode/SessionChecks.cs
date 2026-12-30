@@ -6,6 +6,113 @@ namespace Club.Tests
         static void Check(bool ok) { if (!ok) throw new System.Exception("Session invariant"); }
         static ClubState LegacyClub() => new ClubState { version=1, money=ClubState.Budget };
 
+        static ClubState WithBudgetRig()
+        {
+            var s=ClubState.NewGame();
+            Check(s.OrderBudgetRig() && s.AdvanceDelivery(16) && s.Unpack() && s.Place(new Station(4,2,0)));
+            return s;
+        }
+
+        [NUnit.Framework.Test]
+        public void BudgetDeskIsAnOptionalFirstDeliveryOnly()
+        {
+            Check(!LegacyClub().OrderBudgetRig());
+            var s=ClubState.NewGame();
+            Check(s.BuyPart(ComponentPack.Steel) && !s.OrderBudgetRig() && s.ReturnParts());
+            Check(s.CanOrderBudgetRig && s.OrderBudgetRig() && s.money==1900 && s.EquipmentPaid==1200);
+            Check(!s.OrderBudgetRig() && !s.Order() && !s.BuyPart(ComponentPack.Steel));
+            Check(!s.AdvanceDelivery(9) && s.EndAdmissions() && s.StartNextDay());
+            s=ReloadState(s);
+            Check(s.BudgetRigPending && s.Remaining==7 && s.AdvanceDelivery(7) && s.Unpack());
+            s=ReloadState(s);
+            Check(s.ReadyToPlace && !s.Place(new Station(16,0,0)) && s.BudgetRigPending);
+            Check(s.Place(new Station(4,2,0)) && !s.BudgetRigPending && s.IsBudgetRig(0));
+            Check(!s.OrderBudgetRig() && s.TodayCost==0 && s.EquipmentPaid==1200 && s.Valid());
+            s=ClubState.NewGame();
+            Check(s.Order() && !s.OrderBudgetRig() && s.Receive() && s.Unpack());
+            Check(!s.Place(new Station(4,2,0) { equipment=Equipment.Budget }));
+            Check(s.Place(new Station(4,2,0)) && !s.CanOrderBudgetRig);
+        }
+
+        [NUnit.Framework.Test]
+        public void FixedDeskReceiptsSurviveConversionAndDayRollover()
+        {
+            var s=WithBudgetRig();
+            Check(s.SetPrices(90,150) && s.AdmissionDelaySeconds==7 && s.Rate(0)==60);
+            Check(!s.OrderTelemetry(0) && !s.Upgrade(0) && !s.CanOrder && s.NextUpgrade==-1);
+            Check(s.TryCheckIn(0) && s.Seat(0) && !s.UpgradeBudgetRig(0) && !s.TryCheckIn(0));
+            s=ReloadState(s);
+            Check(s.money==1960 && s.visits[0].budgetRig && s.ChargedRate(s.visits[0])==60);
+            Check(s.TodayBudgetVisits==1 && s.TodayBudgetRevenue==60 && s.TodayStandardRevenue==0);
+            s.Advance(s.RideSeconds);
+            Check(s.EndAdmissions() && s.StartNextDay() && s.CanUpgradeBudgetRig(0));
+            Check(s.UpgradeBudgetRig(0) && !s.UpgradeBudgetRig(0) && !s.IsBudgetRig(0));
+            Check(s.Rate(0)==90 && s.CanOrderTelemetry(0) && s.NextUpgrade==0 && !s.OrderBudgetRig());
+            Check(s.TryCheckIn(0) && s.Seat(0));
+            s=ReloadState(s);
+            Check(s.TodayBudgetVisits==0 && s.TodayCost==800 && s.TodayNet==-710 && s.money==1250);
+            Check(s.BudgetVisits==1 && s.BudgetRevenue==60 && s.StandardRevenue==90 && s.Revenue==150);
+            Check(s.EquipmentMargin==-1850 && !s.visits[0].budgetRig);
+        }
+
+        [NUnit.Framework.Test]
+        public void TwoBudgetSessionsFundASeparateFullPriceRig()
+        {
+            var s=WithBudgetRig();
+            for(int i=0;i<2;i++)
+            {
+                Check(!s.Order() && s.TryCheckIn(0) && s.Seat(0));
+                s.Advance(s.RideSeconds);
+            }
+            Check(s.Order() && s.money==20 && !s.CanUpgradeBudgetRig(0) && s.EquipmentPaid==3200);
+            s=ReloadState(s);
+            Check(!s.BudgetRigPending && s.Receive() && s.Unpack() && s.Place(new Station(10,2,0)));
+            Check(s.IsBudgetRig(0) && !s.IsBudgetRig(1) && s.Rate(1)==100);
+            Check(s.TryCheckIn(0) && s.TryCheckIn(1) && s.money==180);
+            s=ReloadState(s);
+            Check(s.BudgetRevenue==180 && s.StandardRevenue==100 && s.TodayRevenue==280);
+        }
+
+        [NUnit.Framework.Test]
+        public void BudgetDeskSupportsServiceCoffeeAndExpansionWithoutConversion()
+        {
+            var s=WithBudgetRig();
+            Check(s.HireAttendant() && s.OrderCoffee() && s.Receive() && s.Unpack() && s.FitCoffee());
+            for(int i=0;i<20;i++)
+            {
+                if(s.stations[0].NeedsCleaning) Check(s.ServiceRig(0));
+                if(s.NextGuest.needsDirect) s.missingDirect++;
+                Check(s.NextGuest.Accepts(s.Rate(0)));
+                Check(s.TryCheckIn(0) && s.Seat(0));
+                s.Advance(s.RideSeconds);
+            }
+            Check(s.Expand() && s.EndAdmissions() && s.StartNextDay());
+            s=ReloadState(s);
+            Check(s.Expanded && s.BudgetVisits==20 && s.EquipmentPaid==1200 && s.TodayNet==0);
+            Check(s.CoffeeSold>0 && s.TotalWages==150 && !s.UpgradeBudgetRig(0));
+        }
+
+        [NUnit.Framework.Test]
+        public void BudgetDeskRejectsForgedHardwareAndReceipts()
+        {
+            var s=WithBudgetRig();
+            var rig=s.stations[0];
+            rig.telemetry=true;
+            s.stations[0]=rig;
+            s.money-=ClubState.TelemetryPrice;
+            Check(!s.Valid());
+            s=WithBudgetRig();
+            Check(s.TryCheckIn(0));
+            s.visits[0].charged=100;
+            Check(!s.Valid());
+            s.visits[0].charged=60;
+            s.visits[0].budgetRig=false;
+            Check(!s.Valid());
+            s=ClubState.NewGame();
+            s.boughtBudgetRig=true;
+            Check(!s.Valid());
+        }
+
         [NUnit.Framework.Test]
         public void NewClubRestoresDeliveryAndDrivingTimers()
         {
