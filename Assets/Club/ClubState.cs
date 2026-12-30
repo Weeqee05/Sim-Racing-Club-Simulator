@@ -4,6 +4,8 @@ using System.Collections.Generic;
 namespace Club
 {
     public enum Delivery { None, InTransit, Box, Kit }
+    // Missing in original v1 XML. Never infer the rules from a player's balance.
+    public enum ClubPace { Original, Standard }
 
     // Zero preserves legacy XML stations and all in-flight S1 orders.
     public enum Equipment { Standard, Pending, DirectDrive }
@@ -78,16 +80,26 @@ namespace Club
         // Saves without this field resume at the beginning of the trip.
         public const float TransitSeconds = 3f;
         public float transitElapsed;
-        public float Remaining => delivery == Delivery.InTransit ? TransitSeconds - transitElapsed : 0;
+        public ClubPace pace;
+        public int StartingFunds => pace==ClubPace.Original ? Budget : 3100;
+        public float DeliverySeconds => pace==ClubPace.Original ? TransitSeconds : 16f;
+        public float RideSeconds => pace==ClubPace.Original ? SessionLength : 64f;
+        public int VisitsToExpand => pace==ClubPace.Original ? AnnexVisits : 20;
+        public float Remaining => delivery == Delivery.InTransit ? DeliverySeconds - transitElapsed : 0;
         public List<Station> stations = new List<Station>();
 
-        public static ClubState NewGame() => new ClubState { version = 1, money = Budget };
+        public static ClubState NewGame()
+        {
+            var state=new ClubState { version=1, pace=ClubPace.Standard };
+            state.money=state.StartingFunds;
+            return state;
+        }
 
         // Zero in older XML means the club still occupies only the original hall.
         public const int AnnexPrice=2400, AnnexVisits=10;
         public int annexDay;
         public bool Expanded => annexDay>0;
-        public bool CanExpand => !Expanded && paidVisits>=AnnexVisits && money>=AnnexPrice;
+        public bool CanExpand => !Expanded && paidVisits>=VisitsToExpand && money>=AnnexPrice;
         public int TodayExpansionCost => annexDay==Day ? AnnexPrice : 0;
         public int TotalExpansionCost => Expanded ? AnnexPrice : 0;
 
@@ -330,7 +342,7 @@ namespace Club
         {
             if (delivery != Delivery.InTransit || !(dt > 0) || float.IsInfinity(dt)) return false;
             transitElapsed += dt;
-            return transitElapsed >= TransitSeconds && Receive();
+            return transitElapsed >= DeliverySeconds && Receive();
         }
 
         public bool Receive()
@@ -398,14 +410,17 @@ namespace Club
 
         public bool Valid()
         {
-            if (version != 1 || !Enum.IsDefined(typeof(Delivery), delivery) ||
+            if (version != 1 || !Enum.IsDefined(typeof(ClubPace),pace) || !Enum.IsDefined(typeof(Delivery), delivery) ||
                 stations == null || stations.Count > 32 || !ValidVisits()) return false;
-            if (!(transitElapsed >= 0 && transitElapsed < TransitSeconds) ||
+            if (!(transitElapsed >= 0 && transitElapsed < DeliverySeconds) ||
                 (delivery != Delivery.InTransit && transitElapsed != 0)) return false;
             if (!ValidBuild() || (telemetryTarget!=0 && (!ValidTelemetryOrder() || money>int.MaxValue-TelemetryPrice))) return false;
             if (premiumVisits < 0 || premiumVisits > paidVisits ||
                 (premiumVisits > 0 && !stations.Exists(s => s.equipment == Equipment.DirectDrive))) return false;
-            if (money < 0 || money != Budget + Revenue - EquipmentPaid - TotalWages - TotalExpansionCost - CoffeeSpent) return false;
+            if (money < 0 || money != StartingFunds + Revenue - EquipmentPaid - TotalWages - TotalExpansionCost - CoffeeSpent) return false;
+            if (stations.Count==0 && Modular && (shipment==ComponentPack.Profile ||
+                fitted==ComponentPack.Profile || fitted==ComponentPack.Direct) &&
+                (long)money+PartsPaid<Price+UpgradePrice) return false;
             for (int i = 0; i < stations.Count; i++)
             {
                 if(stations[i].sessionsSinceClean<0 || stations[i].sessionsSinceClean>Station.CleaningInterval ||

@@ -4,6 +4,72 @@ namespace Club.Tests
     public class SessionChecks
     {
         static void Check(bool ok) { if (!ok) throw new System.Exception("Session invariant"); }
+        static ClubState LegacyClub() => new ClubState { version=1, money=ClubState.Budget };
+
+        [NUnit.Framework.Test]
+        public void NewClubRestoresDeliveryAndDrivingTimers()
+        {
+            var s=ClubState.NewGame();
+            Check(s.Valid() && s.StartingFunds==3100 && s.money==3100 && s.VisitsToExpand==20);
+            Check(s.DeliverySeconds==16 && s.RideSeconds==64 && s.Order() && !s.AdvanceDelivery(7));
+            s=ReloadState(s);
+            Check(s.Remaining==9 && !s.AdvanceDelivery(8) && s.AdvanceDelivery(1));
+            Check(s.Unpack() && s.Place(new Station(4,2,0)) && !s.CanOrder && !s.Upgrade(0));
+            Check(s.TryCheckIn(0) && s.Seat(0));
+            s.Advance(31);
+            s=ReloadState(s);
+            Check(s.visits[0].remaining==33 && s.money==1200 && s.TodayNet==-1900);
+            s.Advance(32);
+            Check(s.IsBusy(0));
+            s.Advance(1);
+            Check(!s.IsBusy(0) && s.Valid());
+            s.pace=ClubPace.Original;
+            Check(!s.Valid());
+        }
+
+        [NUnit.Framework.Test]
+        public void NewClubCanRefundPartsAndEarnASecondRig()
+        {
+            var s=ClubState.NewGame();
+            Check(!s.CanBuy(ComponentPack.Profile) && !s.BuyPart(ComponentPack.Profile) && s.money==3100);
+            Check(s.BuyPart(ComponentPack.Steel) && s.AdvanceDelivery(16) && s.Unpack());
+            Check(s.Place(new Station(4,2,0)) && s.BuyPart(ComponentPack.Belt));
+            s=ReloadState(s);
+            Check(s.ReturnParts() && !s.ReturnParts() && s.money==3100);
+            Check(s.Order() && s.AdvanceDelivery(16) && s.Unpack() && s.Place(new Station(4,2,0)));
+            for(int i=0;i<9;i++)
+            {
+                if(s.stations[0].NeedsCleaning) Check(s.Clean(0));
+                Check(!s.Order() && s.TryCheckIn(0) && s.Seat(0));
+                s.Advance(64);
+            }
+            Check(s.money==2000 && s.Order() && s.money==0 && s.AdvanceDelivery(16));
+            Check(s.Unpack() && s.Place(new Station(10,2,0)) && s.Valid());
+            Check(ReloadState(s).stations.Count==2);
+        }
+
+        [NUnit.Framework.Test]
+        public void NewAnnexRequiresTwentyPaidVisitsAcrossShifts()
+        {
+            var s=ClubState.NewGame();
+            Check(s.Order() && s.AdvanceDelivery(16) && s.Unpack() && s.Place(new Station(4,2,0)));
+            for(int i=0;i<20;i++)
+            {
+                if(i==13)
+                {
+                    Check(s.money==2400 && s.EndAdmissions() && s.StartNextDay());
+                    s=ReloadState(s);
+                    Check(s.TodayNet==0 && s.StartingFunds==3100);
+                }
+                if(s.stations[0].NeedsCleaning) Check(s.Clean(0));
+                Check(!s.Expand() && s.TryCheckIn(0) && s.Seat(0));
+                s.Advance(s.RideSeconds);
+            }
+            Check(s.Expand() && s.money==700 && s.TodayNet==-1700 && s.Valid());
+            Check(s.EndAdmissions() && s.StartNextDay());
+            s=ReloadState(s);
+            Check(s.Expanded && !s.CanExpand && s.TodayNet==0 && s.money==700);
+        }
 
         static ClubState ReloadState(ClubState state)
         {
@@ -15,7 +81,7 @@ namespace Club.Tests
 
         static ClubState ClubWithSessions(int count)
         {
-            var s=ClubState.NewGame();
+            var s=LegacyClub();
             Check(s.Order() && s.Receive() && s.Unpack() && s.Place(new Station(4,2,0)));
             for(int i=0;i<count;i++)
             {
@@ -275,7 +341,7 @@ namespace Club.Tests
         [NUnit.Framework.Test]
         public void AttendantRequiresAnOpenClubAnInstalledRigAndEnoughCash()
         {
-            var s=ClubState.NewGame();
+            var s=LegacyClub();
             Check(!s.CanHireAttendant && !s.HireAttendant() && s.money==ClubState.Budget);
             Check(s.Order() && s.Receive() && s.Unpack() && !s.HireAttendant());
             Check(s.Place(new Station(4,2,0)) && s.Upgrade(0) && s.EndAdmissions());
@@ -295,7 +361,7 @@ namespace Club.Tests
         [NUnit.Framework.Test]
         public void HiringDuringAssemblyLeavesTheIncompleteRigRefundable()
         {
-            var s=ClubState.NewGame();
+            var s=LegacyClub();
             Check(s.Order() && s.Receive() && s.Unpack() && s.Place(new Station(3,2,0)));
             for(int i=0;i<8;i++)
             {
@@ -314,7 +380,7 @@ namespace Club.Tests
         [NUnit.Framework.Test]
         public void PaidAttendantFinishesLastRigAfterClosingWithoutRenewingOnReload()
         {
-            var s=ClubState.NewGame();
+            var s=LegacyClub();
             Check(s.Order() && s.Receive() && s.Unpack() && s.Place(new Station(4,2,0)));
             Check(s.HireAttendant() && s.TodayWages==150 && s.money==2850);
             Check(!s.ServiceRig(-1) && !s.ServiceRig(1) && !s.ServiceRig(0));
@@ -339,7 +405,7 @@ namespace Club.Tests
         [NUnit.Framework.Test]
         public void CarriedDirtCanBeServicedOnceAndManualCleaningEarnsNoService()
         {
-            var s=ClubState.NewGame();
+            var s=LegacyClub();
             foreach(int x in new[]{3,10})
                 Check(s.Order() && s.Receive() && s.Unpack() && s.Place(new Station(x,2,0)));
             for(int i=0;i<Station.CleaningInterval;i++)
@@ -384,7 +450,7 @@ namespace Club.Tests
         [NUnit.Framework.Test]
         public void PricesChangeTogetherAndOnlyInstalledTiersBoostDemand()
         {
-            var s=ClubState.NewGame();
+            var s=LegacyClub();
             Check(!s.SetPrices(90,180) && !s.SetPrices(110,150));
             Check(s.StandardPrice==100 && s.PremiumPrice==175);
             Check(s.SetPrices(90,150) && s.AdmissionDelaySeconds==7);
@@ -409,7 +475,7 @@ namespace Club.Tests
         [NUnit.Framework.Test]
         public void ActiveReceiptsAndMixedShiftTotalsSurviveRepricingAndReload()
         {
-            var s=ClubState.NewGame();
+            var s=LegacyClub();
             Check(s.Order() && s.Receive() && s.Unpack() && s.Place(new Station(4,2,0)));
             Check(s.SetPrices(120,175) && s.TryCheckIn(0) && s.SetPrices(90,150));
             Check(s.ChargedRate(s.visits[0])==120 && s.Rate(0)==90 && s.Seat(0));
@@ -434,7 +500,7 @@ namespace Club.Tests
         [NUnit.Framework.Test]
         public void AHighDirectOnlyPriceStillHasThreePayingGuestsPerCycle()
         {
-            var s=ClubState.NewGame();
+            var s=LegacyClub();
             Check(s.Order() && s.Receive() && s.Unpack() && s.Place(new Station(4,2,0)));
             Check(s.Upgrade(0) && s.SetPrices(120,200));
             int[] budgets={200,175,200,100,175,200};
@@ -479,7 +545,7 @@ namespace Club.Tests
         [NUnit.Framework.Test]
         public void PaidSessionsCoverHardwareOnceAndPendingUpgradesRespectTheOldFare()
         {
-            var state=ClubState.NewGame();
+            var state=LegacyClub();
             Check(ClubState.PaybackSessions(false)==20 && ClubState.PaybackSessions(true)==24);
             Check(state.EquipmentMargin==0 && state.Order() && state.EquipmentMargin==-2000);
             Check(state.AdvanceDelivery(4) && state.Unpack() && state.Place(new Station(3,2,0)));
@@ -521,7 +587,7 @@ namespace Club.Tests
         [NUnit.Framework.Test]
         public void TransitTimingAndCancellation()
         {
-            var s=ClubState.NewGame();
+            var s=LegacyClub();
             Check(s.BuyPart(ComponentPack.Steel) && !s.AdvanceDelivery(2f));
             Check(s.ReturnParts() && s.Valid() && s.Remaining==0 && s.Order());
             Check(!s.AdvanceDelivery(-1f) && !s.AdvanceDelivery(float.NaN) &&
@@ -541,7 +607,7 @@ namespace Club.Tests
         [NUnit.Framework.Test]
         public void PaidSessionsAndOrdersCrossTheDayBoundaryOnlyOnce()
         {
-            var s=ClubState.NewGame();
+            var s=LegacyClub();
             Check(!s.StartNextDay() && s.Order() && s.Receive() && s.Unpack() && s.Place(new Station(4,2,0)));
             Check(s.TryCheckIn(0) && s.EndAdmissions() && !s.EndAdmissions() && !s.StartNextDay());
             Check(s.Seat(0) && s.Upgrade(0) && s.TodayRevenue==100 && s.Valid());
@@ -574,7 +640,7 @@ namespace Club.Tests
             void FinishSession()
             {
                 Check(s.TryCheckIn(0) && !s.TryCheckIn(0) && s.Seat(0));
-                s.Advance(ClubState.SessionLength);
+                s.Advance(s.RideSeconds);
             }
             FinishSession();
             FinishSession();
@@ -601,7 +667,7 @@ namespace Club.Tests
                 for(int i=0;i<3;i++)
                 {
                     Check(s.TryCheckIn(0) && s.Seat(0));
-                    s.Advance(ClubState.SessionLength);
+                    s.Advance(s.RideSeconds);
                 }
                 Check(s.Clean(0) && s.EndAdmissions() && s.StartNextDay() && s.Valid());
                 Check(s.AdmissionDelaySeconds==delay);
@@ -611,7 +677,7 @@ namespace Club.Tests
         [NUnit.Framework.Test]
         public void CleaningBlocksOnlyTheUsedRig()
         {
-            var s=ClubState.NewGame();
+            var s=LegacyClub();
             foreach(int x in new[]{3,10})
                 Check(s.Order() && s.Receive() && s.Unpack() && s.Place(new Station(x,2,0)));
             for(int i=0;i<3;i++)
@@ -643,7 +709,7 @@ namespace Club.Tests
                 else
                 {
                     Check(s.TryCheckIn(0) && s.Seat(0));
-                    s.Advance(ClubState.SessionLength);
+                    s.Advance(s.RideSeconds);
                     if(s.stations[0].NeedsCleaning) Check(s.Clean(0));
                 }
                 Check(s.Valid());
@@ -676,7 +742,7 @@ namespace Club.Tests
                 state.premiumVisits=0;
                 Check(!state.Valid());
             }
-            var two=ClubState.NewGame();
+            var two=LegacyClub();
             foreach(int x in new[]{1,9})
                 Check(two.Order() && two.Receive() && two.Unpack() && two.Place(new Station(x,0,0)));
             Check(!two.Upgrade(0) && two.money==1000);
@@ -687,7 +753,7 @@ namespace Club.Tests
         [NUnit.Framework.TestCase(true)]
         public void PartsMustMatchAndSurviveReload(bool premium)
         {
-            var s=ClubState.NewGame();
+            var s=LegacyClub();
             var frame=premium ? ComponentPack.Profile : ComponentPack.Steel;
             var drive=premium ? ComponentPack.Direct : ComponentPack.Belt;
             var screen=premium ? ComponentPack.Wide : ComponentPack.Flat;
@@ -724,7 +790,7 @@ namespace Club.Tests
         [NUnit.Framework.Test]
         public void RefundOnlyTheUnfinishedJobOnce()
         {
-            var s=ClubState.NewGame();
+            var s=LegacyClub();
             Check(s.Order() && !s.ReturnParts() && s.Receive() && s.Unpack() && s.Place(new Station(1,0,0)));
             Check(s.TryCheckIn(0) && s.Seat(0));
             Check(s.BuyPart(ComponentPack.Profile) && s.ReturnParts() && s.money==3100);
@@ -750,6 +816,7 @@ namespace Club.Tests
             {
                 File.WriteAllText(path,old);
                 var s=SaveSlot.Load(path);
+                Check(s.StartingFunds==5000 && s.DeliverySeconds==3 && s.RideSeconds==30 && s.VisitsToExpand==10);
                 Check(s.money==0 && s.IsBusy(0) && !s.TryCheckIn(0) && s.Revenue==800);
                 Check(s.StandardPrice==100 && s.PremiumPrice==175 && s.SetPrices(90,200));
                 Check(s.ChargedRate(s.visits[0])==100 && s.TodayStandardRevenue==800 && s.SetPrices(100,175));
@@ -783,7 +850,7 @@ namespace Club.Tests
         [NUnit.Framework.Test]
         public void PaymentIsUniqueAndTimed()
         {
-            var state=ClubState.NewGame();
+            var state=LegacyClub();
             Check(!state.TryCheckIn(0));
             Check(state.Order() && state.Receive() && state.Unpack() && state.Place(new Station(1,0,0)));
             Check(state.TryCheckIn(0) && !state.TryCheckIn(0) && state.money == 3100);

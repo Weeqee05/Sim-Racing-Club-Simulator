@@ -224,7 +224,7 @@ namespace Club
                     foreach (var visit in state.visits)
                     {
                         if (visit.station!=index) continue;
-                        float elapsed=ClubState.SessionLength-visit.remaining;
+                        float elapsed=state.RideSeconds-visit.remaining;
                         visitor.Drive(room.Mount(index),elapsed);
                         if(state.stations[index].telemetry) room.AnimateTimingDisplay(room.Mount(index),elapsed,true);
                         break;

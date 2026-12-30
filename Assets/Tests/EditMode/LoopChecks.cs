@@ -31,7 +31,7 @@ namespace Club
         {
             var first = new Station(1, 0, 0);
             var second = new Station(9, 1, 1);
-            var s = Reload(ClubState.NewGame());
+            var s = Reload(new ClubState { version=1, money=ClubState.Budget });
             Expect(s.money == 5000 && !s.Receive() && !s.Unpack() && !s.Place(first), "Initial");
             Expect(s.Order() && !s.Order() && s.money == 3000 && !s.Unpack(), "Payment");
             s = Reload(s);

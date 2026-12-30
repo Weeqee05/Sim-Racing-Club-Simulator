@@ -173,10 +173,10 @@ namespace Club
                 telemetrySales-startTelemetrySales>TodaySessions ||
                 (telemetrySales>0 && !stations.Exists(s=>s.telemetry)) ||
                 (startTelemetrySales>0 && startEquipment<Price+TelemetryPrice)) return false;
-            if(annexDay<0 || annexDay>Day || (Expanded && (paidVisits<AnnexVisits ||
+            if(annexDay<0 || annexDay>Day || (Expanded && (paidVisits<VisitsToExpand ||
                 !stations.Exists(s=>s.InsideHall)))) return false;
             bool expandedAtOpening=Expanded && annexDay<Day;
-            if(expandedAtOpening && (startPaid<AnnexVisits || startEquipment<Price)) return false;
+            if(expandedAtOpening && (startPaid<VisitsToExpand || startEquipment<Price)) return false;
             if(priorAttendantShifts<0 || priorAttendantShifts>completedDays ||
                 (priorAttendantShifts>0 && startEquipment<Price) || (TotalWages>0 && stations.Count==0) ||
                 TodayServices<0 || (!AttendantHired && TodayServices!=0)) return false;
@@ -187,7 +187,7 @@ namespace Club
             // A full-price $200 D1 leaves no guest with enough for the add-on.
             if(startTelemetrySales>startPaid-startPremiumSales.raised) return false;
             if(!ValidCoffee()) return false;
-            long opening=Budget+startCoffee.Revenue-startCoffee.Spent+(long)(startPaid-startPremium)*Fee+startStandardSales.StandardDelta
+            long opening=StartingFunds+startCoffee.Revenue-startCoffee.Spent+(long)(startPaid-startPremium)*Fee+startStandardSales.StandardDelta
                 +(long)startPremium*DirectFee+startPremiumSales.PremiumDelta-startEquipment
                 +(long)startTelemetrySales*TelemetryFee-(long)priorAttendantShifts*AttendantWage
                 -(expandedAtOpening ? AnnexPrice : 0);
@@ -253,7 +253,7 @@ namespace Club
             long ordinal=paidVisits+Walkouts;
             int drink=CoffeeStock>0 && CoffeePrice<=DrinkLimit(ordinal) && total+CoffeePrice<=NextGuest.budget &&
                 money<=int.MaxValue-total-refund-CoffeePrice ? CoffeePrice : 0;
-            visits.Add(new Visit {station=index, appearance=NextAppearance, remaining=SessionLength,
+            visits.Add(new Visit {station=index, appearance=NextAppearance, remaining=RideSeconds,
                 coffeePaid=drink, coffeeGuest=drink>0 ? ordinal+1 : 0,
                 charged=fee, standardAlternative=StandardPrice, telemetryPaid=extra,
                 telemetryGuest=stations[index].telemetry ? paidVisits+Walkouts+1 : 0});
@@ -316,7 +316,7 @@ namespace Club
             foreach (var v in visits)
             {
                 if (v == null || v.appearance < -1 || v.appearance > 2 || v.station < 0 || v.station >= stations.Count ||
-                    !occupied.Add(v.station) || !(v.remaining > 0 && v.remaining <= SessionLength) ||
+                    !occupied.Add(v.station) || !(v.remaining > 0 && v.remaining <= RideSeconds) ||
                     !Enum.IsDefined(typeof(VisitStage), v.stage)) return false;
                 int fare=BaseReceipt(v);
                 if(stations[v.station].telemetry)
