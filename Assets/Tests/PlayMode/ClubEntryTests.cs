@@ -22,8 +22,27 @@ namespace Club.Tests
             Press(root,"load");
         }
 
+        // Manual simulations also run with Update disabled. Advance the same camera curve.
+        static void SettleDesk(ClubGame game)
+        {
+            for(int i=0;i<10 && game.DeskMoving;i++) game.StepDesk(.05f);
+            Assert.IsFalse(game.DeskMoving,"Desk motion did not settle");
+        }
+
+        static IEnumerator WaitForDesk(ClubGame game)
+        {
+            double deadline=Time.realtimeSinceStartupAsDouble+5;
+            while(game.DeskMoving)
+            {
+                Assert.Less(Time.realtimeSinceStartupAsDouble,deadline,"Desk motion stalled");
+                yield return null;
+            }
+        }
+
         static void Press(VisualElement root, string id)
         {
+            var game=Camera.main.GetComponent<ClubGame>();
+            SettleDesk(game);
             var button = root.Q<Button>(id);
             Assert.That(button, Is.Not.Null, id);
             Assert.That(button.enabledInHierarchy, Is.True, id);
@@ -32,10 +51,12 @@ namespace Club.Tests
                 submit.target = button;
                 button.SendEvent(submit);
             }
+            SettleDesk(game);
         }
 
         static void Aim(Camera camera, Vector3 feet, Vector3 target)
         {
+            SettleDesk(camera.GetComponent<ClubGame>());
             var motor = camera.GetComponentInParent<CharacterController>();
             motor.enabled = false;
             motor.transform.position = feet;
@@ -97,6 +118,7 @@ namespace Club.Tests
 
         static IEnumerator Capture(string name)
         {
+            SettleDesk(Camera.main.GetComponent<ClubGame>());
 #if UNITY_EDITOR
             if(buffer && (name.StartsWith("Pace") || name.StartsWith("Route") || name.StartsWith("Settings") || name=="Title" || name=="ContinueClub" ||
                 name=="ConfirmMode" || name=="Summary" || name=="ExitWarning" || name.StartsWith("Coffee") || name.StartsWith("Timing") || name=="AnnexOffer" || name=="EastOccupied" || name=="Paid"))
@@ -164,6 +186,20 @@ namespace Club.Tests
                 var look=eye.transform.rotation;
                 float fov=eye.fieldOfView;
                 game.Act(0,true,false);
+                Assert.IsTrue(game.DeskMoving);
+                Assert.AreEqual(DisplayStyle.None,root.style.display.value);
+                game.StepDesk(.12f);
+                Assert.Greater(Vector3.Distance(from,eye.transform.position),.01f);
+                game.Escape();
+                game.Act(0,true,false);
+                game.Escape();
+                yield return WaitForDesk(game);
+                Assert.AreEqual(from,eye.transform.position);
+                Assert.AreEqual(fov,eye.fieldOfView);
+                Assert.AreEqual(1f,Time.timeScale);
+                game.Act(0,true,false);
+                yield return WaitForDesk(game);
+                Assert.AreEqual(DisplayStyle.Flex,root.style.display.value);
                 yield return null;
                 yield return null;
                 var display=root.Q("computer").worldBound;
@@ -199,6 +235,7 @@ namespace Club.Tests
                 game.Escape();
                 Assert.AreEqual("$2000",root.Q<Label>("order-price").text);
                 game.Escape();
+                yield return WaitForDesk(game);
                 Assert.AreEqual(3100,game.Current.money);
                 Assert.AreEqual(Delivery.None,game.Current.delivery);
                 Assert.AreEqual(from,eye.transform.position);
@@ -234,6 +271,7 @@ namespace Club.Tests
                 Assert.AreEqual(Delivery.InTransit,game.Current.delivery);
                 Assert.AreEqual(remaining,game.Current.Remaining,.001f);
                 game.Act(0,true,false);
+                yield return WaitForDesk(game);
                 yield return null;
                 yield return null;
                 CheckEscape("back");
@@ -242,6 +280,7 @@ namespace Club.Tests
                 StringAssert.Contains("Оплачено",root.Q<Label>("order-status").text);
                 yield return Capture("Paid");
                 game.Escape();
+                SettleDesk(game);
                 game.Act(remaining+.01f,false,false);
                 Assert.AreEqual(Delivery.Box,game.Current.delivery);
                 Assert.AreEqual(1,System.Array.FindAll(Object.FindObjectsByType<Transform>(),
@@ -1286,6 +1325,7 @@ namespace Club.Tests
             {
                 Aim(eye,new(-2.7f,.03f,-2.05f),ClubRoom.ScreenCentre);
                 game.Act(0,true,false);
+                SettleDesk(game);
             }
             try
             {
@@ -2722,6 +2762,7 @@ namespace Club.Tests
             void Log(string stage)=>Debug.Log($"Pace {stage} clock={clock} sim={elapsed:F1} wall={Time.realtimeSinceStartupAsDouble-began:F1} guests={game.Current.paidVisits} stock={game.Current.CoffeeStock} services={game.Current.TodayServices} funds={game.Current.money}");
             IEnumerator Until(System.Func<bool> condition,float limit)
             {
+                SettleDesk(game);
                 flow.enabled=clock;
                 float end=elapsed+limit;
                 int steps=0;
@@ -2740,6 +2781,7 @@ namespace Club.Tests
             {
                 Aim(eye,new(-2.7f,.03f,-2.05f),ClubRoom.ScreenCentre);
                 game.Act(0,true,false);
+                SettleDesk(game);
             }
             IEnumerator Receive()
             {
@@ -2887,6 +2929,7 @@ namespace Club.Tests
                 yield return Capture("RouteStart");
                 Assert.AreEqual(1f,Time.timeScale);
                 game.Act(0,true,false);
+                yield return WaitForDesk(game);
                 Press(root,"order");
                 Press(root,"pay");
                 start=Time.realtimeSinceStartupAsDouble;
@@ -2897,7 +2940,8 @@ namespace Club.Tests
                 Assert.AreEqual(Delivery.Box,game.Current.delivery);
                 Mark("box");
                 yield return Capture("RouteDelivered");
-                Assert.AreEqual("WASD",root.Q("keys").Q<Label>(className:"key").text);
+                Assert.AreEqual("E",root.Q("keys").Q<Label>(className:"key").text);
+                Assert.AreEqual(2,root.Q("keys").childCount);
                 StringAssert.Contains("справа",((Label)root.Q("keys")[1]).text);
                 yield return Walk(-.92f,-2);
                 yield return Walk(-.92f,1);
@@ -3010,6 +3054,7 @@ namespace Club.Tests
             yield return Capture("Desk");
             StringAssert.Contains("0/0",root.Q<Label>("occupancy").text);
             game.Act(0,true,false);
+            yield return WaitForDesk(game);
             StringAssert.Contains("Купить",root.Q<Button>("order").text);
             yield return null;
             yield return null;
@@ -3072,6 +3117,7 @@ namespace Club.Tests
             Assert.AreEqual("Open catalogue",((Label)prompt[1]).text);
             yield return Capture("DeskEN");
             game.Act(0,true,false);
+            yield return WaitForDesk(game);
             StringAssert.Contains("Buy",root.Q<Button>("order").text);
             yield return Capture("ShopEN");
             Assert.AreEqual("Club report",root.Q<Button>("report").text);

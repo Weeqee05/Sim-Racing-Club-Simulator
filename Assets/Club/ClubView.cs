@@ -211,6 +211,12 @@ namespace Club
             shade.style.backgroundColor=side?Color.clear:(Color)new Color32(3,9,15,182);
         }
 
+        public void DeskMotion(bool moving)
+        {
+            root.style.display=moving?DisplayStyle.None:DisplayStyle.Flex;
+            if(!moving && first!=null) FocusControl(first.name);
+        }
+
         public void Localize(bool en)
         {
             english=en;
@@ -1080,7 +1086,7 @@ namespace Club
                     T("Кофемашина установлена на стойке.","The coffee machine is at reception."):
                     canOrder?T("Кофемашина доступна для заказа.","The coffee machine is available to order."):
                     T("Для установки нужен хотя бы один кокпит.","Install at least one rig before ordering.")):status,"coffee");
-            var supply=Box(row,"coffee-sheet");
+            var supply=Box(row,"coffee-sheet","coffee-supply");
             var sales=Box(row,"coffee-sheet");
             void Line(VisualElement owner,string id,string title,string value,bool total=false)
             {
@@ -1088,19 +1094,16 @@ namespace Club
                 Write(line,title,18,"",total?bold:regular);
                 Write(line,value,total?22:19,total && revenue>=spent?"positive":"",bold).name=id;
             }
-            Write(supply,T("Кофемашина","Coffee machine"),22,"shift-caption",bold);
-            Line(supply,"coffee-stock",T("Запас порций","Servings in stock"),stock+" / 24");
-            Write(supply,installed?
-                T("По $3 за чашку. Пополнить можно при остатке до 12 порций.",
-                  "$3 per cup. Reorder when 12 or fewer servings remain."):
-                T("В комплекте 12 порций. Далее $36 за 12 порций, по $3 за чашку.",
-                  "Includes 12 servings. Refills cost $36 for 12 servings, or $3 per cup."),17,"coffee-note");
-            Line(supply,"coffee-cost",installed?T("Пополнение на 12 порций","12-serving refill"):
+            Write(supply,installed?T("Запас кофе","Coffee stock"):T("Кофемашина","Coffee machine"),22,"shift-caption",bold);
+            Line(supply,"coffee-stock",T("Осталось порций","Servings left"),stock+" / 24");
+            var gauge=Box(supply,"","coffee-gauge");
+            Box(gauge).style.width=Length.Percent(Mathf.Clamp(stock,0,24)*100f/24);
+            Line(supply,"coffee-cost",installed?T("12 порций по $3","12 servings at $3"):
                 T("Машина и 12 порций","Machine and 12 servings"),"$"+cost);
-            Write(supply,T("Доставка на склад за ","Delivery to storage takes ")+DeliverySeconds+
-                T(" с. Распакуйте коробку (E). "," s. Unpack the box (E). ")+
-                (installed?T("Пополните запас у стойки (E).","Refill the machine at reception (E)."):
-                 T("Установите машину у стойки (E).","Install the machine at reception (E).")),17,"coffee-note");
+            Write(supply,installed?
+                T("Пополнение при остатке до 12 порций.","Reorder at 12 servings or fewer."):
+                T("Далее $36 за 12 порций.","Refills cost $36 for 12 servings."),17,"coffee-note");
+            Spacer(supply);
             // Break-even must cover whole future cases and count paid stock only once.
             long deficit=spent-revenue+(!installed && !pending ? 240 : 0);
             int servings=stock+(!installed || pending ? 12 : 0);
@@ -1109,7 +1112,7 @@ namespace Club
             long refills=(afterStock+caseMargin-1)/caseMargin;
             long cups=(deficit+refills*36+price-1)/price;
             string forecast=deficit<=0?T("Кофемашина окупилась","Machine paid off"):
-                T("Чашек до окупаемости с пополнениями   ","Cups to break even including refills   ")+cups;
+                T("До окупаемости с учётом закупок, чашек   ","Cups to break even incl. refills   ")+cups;
             var question=Write(supply,forecast,18,"",bold);
             question.name="coffee-projection";
             string prediction=question.text;
@@ -1140,12 +1143,12 @@ namespace Club
                 Mark(button,"check",17,Color.white).AddToClassList("tick");
                 Write(choice,interested+T(" из 6 гостей"," of 6 guests"),16,"coffee-count");
             }
-            Write(sales,T("Столько гостей хотят кофе. Купят только те, у кого хватит денег после сеанса и доплаты за T1.",
-                "These guests want coffee. They buy only if they have enough left after the session and any T1 fee."),17,"coffee-note");
+            Write(sales,T("Спрос при каждой цене. Покупка зависит от остатка денег после сеанса и T1.",
+                "Demand at each price. Guests buy only if they can afford it after the ride and T1."),17,"coffee-note");
             Line(sales,"coffee-sold",T("Продано чашек","Cups sold"),sold.ToString());
             Line(sales,"coffee-revenue",T("Выручка","Revenue"),"$"+revenue);
             Line(sales,"coffee-spent",T("Машина и закупки","Machine and supplies"),"$"+spent);
-            Line(sales,"coffee-net",T("Доход за вычетом затрат","Net earnings"),
+            Line(sales,"coffee-net",T("Итог по кофе","Net earnings"),
                 (revenue<spent?"−$":revenue>spent?"+$":"$")+Math.Abs(revenue-spent),true);
 
             void Offer()

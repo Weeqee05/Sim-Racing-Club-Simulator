@@ -306,9 +306,13 @@
 .five-lines .shift-line { height: 51px; }
 .six-lines .shift-line { height: 43px; }
 .coffee-ledger .shift-line { height: 34px; }
-.coffee-sheet { width: 490px; height: 412px; padding: 12px 0 16px; }
+.coffee-sheet { width: 490px; height: 384px; margin-top: 14px; padding: 10px 0 14px; }
+#coffee-supply { width: 508px; background-color: var(--pale); padding: 10px 20px 14px; }
+#coffee-gauge { height: 7px; background-color: #ccd9e5; margin-bottom: 10px; }
+#coffee-gauge > VisualElement { height: 7px; background-color: var(--blue); }
+#coffee-projection { height: 42px; }
 .coffee-line { height: 44px; border-bottom-width: 1px; border-bottom-color: var(--line); }
-.coffee-note { height: 76px; white-space: normal; color: var(--quiet); }
+.coffee-note { height: 56px; white-space: normal; color: var(--quiet); }
 #coffee-rates { height: 90px; }
 #coffee-rates Button { width: 140px; }
 #coffee-rates Button:disabled { background-color: var(--pale); color: var(--quiet); }
