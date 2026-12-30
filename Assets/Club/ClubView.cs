@@ -470,7 +470,11 @@ namespace Club
             var head=Box(workspace,"row","section");
             if(section=="seat" && game.Current.stations.Count==0)
             {
-                if(game.Current.CanOrder)
+                if(game.Current.CanOrderBudgetRig)
+                    summary=T("Первое место   ·   B1 → S1 → D1 или сразу S1","First station   ·   B1 → S1 → D1 or start with S1");
+                else if(game.Current.BudgetRigPending)
+                    summary=T("Стол B1 оплачен. Esc для возврата в зал.","B1 desk paid. Esc to return to the club.");
+                else if(game.Current.CanOrder)
                     summary=T("Начните с S1. Оплата в корзине. После установки можно перейти на D1.",
                         "Start with S1 and pay in the cart. Upgrade to D1 once your rig is installed.");
                 else if(game.Current.delivery!=Delivery.None)
@@ -482,12 +486,26 @@ namespace Club
             return Box(workspace,"row between","spread");
         }
 
+        public void DeskOffer(Action click)
+        {
+            bool owned=game.Current.IsBudgetRig(0);
+            var header=workspace.Q("section");
+            Spacer(header);
+            var button=AddButton(header,"budget",owned ?
+                T("B1 → S1   ·   План зала","B1 → S1   ·   Floor plan") :
+                T("Стол B1   $1200   ·   $60 за сеанс","B1 desk   $1200   ·   $60 per session"),click,true);
+            button.style.flexShrink=0;
+            button.style.height=40;
+            button.style.width=326;
+        }
+
         string Shortfall(int price)
         {
             int gap=price-game.Current.money;
-            int rate=game.Current.StandardPrice;
+            bool desk=game.Current.IsBudgetRig(0) && game.Current.stations.Count==1;
+            int rate=desk ? ClubState.BudgetRigFee : game.Current.StandardPrice;
             return T("Не хватает $","Short by $")+gap+"\n"+
-                T("Сеансов S1 без доплат   ","Base S1 sessions needed   ")+(gap+rate-1)/rate;
+                (desk?T("Сеансов B1   ","B1 sessions   "):T("Сеансов S1 без доплат   ","Base S1 sessions needed   "))+(gap+rate-1)/rate;
         }
 
         public void Offer(VisualElement row,string model,string title,string detail,string rate,
@@ -556,7 +574,8 @@ namespace Club
             var bill=Box(desk,"","bill");
             var header=Box(bill,"row between");
             Write(header,T("Корзина","Cart"),28,"",bold);
-            bool completeRig=fullOrder && model=="S1";
+            bool convert=fullOrder && model=="S1" && price==ClubState.BudgetUpgradePrice;
+            bool completeRig=fullOrder && !convert && (model=="S1" || model=="B1");
             if(completeRig)
             {
                 Write(header,T("Склад за стойкой   ·   Доставка через ","Storage behind reception   ·   Delivery in ")+
@@ -568,7 +587,7 @@ namespace Club
             Spacer(heading);
             Write(heading,T("Сумма","Amount"),17,"",bold);
             var item=Box(bill,"row","checkout-item");
-            item.Add(new Image {image=Resources.Load<Texture2D>("Desk/"+model+shot),scaleMode=ScaleMode.ScaleToFit,name="product"});
+            item.Add(new Image {image=Resources.Load<Texture2D>(model=="B1"?"Desk/S11":"Desk/"+model+shot),scaleMode=ScaleMode.ScaleToFit,name="product"});
             var copy=Box(item);
             copy.style.width=400;
             Write(copy,model+"   "+title,21,"",bold);
@@ -586,8 +605,8 @@ namespace Club
             if(fullOrder)
             {
                 bool direct=model=="D1";
-                int rate=direct?premiumRate-standard:standard;
-                string comparison=direct?
+                int rate=convert?standard-ClubState.BudgetRigFee:model=="B1"?ClubState.BudgetRigFee:direct?premiumRate-standard:standard;
+                string comparison=convert?T("по +$","at +$")+rate+T(" к B1"," over B1"):direct?
                     T("за счёт доплаты $","at an extra $")+rate+T(" к тарифу S1"," over S1"):
                     T("по $","at $")+rate;
                 var estimate=Box(bill,"row between estimate");
@@ -656,7 +675,7 @@ namespace Club
                 int index=i;
                 var station=state.stations[i];
                 var pin=AddButton(map,"rig-"+i,(i+1)+(wide?" · ":"  /  ")+
-                    (station.equipment==Equipment.DirectDrive?"D1":"S1"),()=>{if(!preview)pick(index);},true);
+                    (station.equipment==Equipment.Budget?"B1":station.equipment==Equipment.DirectDrive?"D1":"S1"),()=>{if(!preview)pick(index);},true);
                 if(preview) { pin.focusable=false; pin.pickingMode=PickingMode.Ignore; }
                 pin.AddToClassList("pin");
                 if(wide) pin.AddToClassList("compact");
@@ -696,7 +715,7 @@ namespace Club
             int standard=ClubState.Fee,int premiumRate=ClubState.DirectFee,
             bool expanded=false,int price=2400,int requiredVisits=10,Action expand=null,
             Func<int,bool> hasTelemetry=null,int telemetryTarget=0,Action<int> orderTelemetry=null,
-            Action cancelTelemetry=null,int telemetryPrice=600,int telemetryFee=25)
+            Action cancelTelemetry=null,int telemetryPrice=600,int telemetryFee=25,bool vacated=true)
         {
             string summary=expanded?T("60 м²   ·   Правое крыло открыто. Кокпиты приобретаются отдельно.",
                 "60 m²   ·   Right wing open. Purchase rigs separately."):
@@ -716,21 +735,24 @@ namespace Club
             bool busy=state.IsBusy(selected);
             bool pending=rig.equipment==Equipment.Pending;
             bool premium=rig.equipment==Equipment.DirectDrive;
+            bool desk=state.IsBudgetRig(selected);
             bool reserved=telemetryTarget==selected+1 && state.delivery==Delivery.Kit;
             var profile=Box(card,"row between","rig-profile");
-            var still=new Image{image=Resources.Load<Texture2D>(premium?"Desk/D10":"Desk/S10"),scaleMode=ScaleMode.ScaleToFit};
+            var still=new Image{image=Resources.Load<Texture2D>(desk?"Desk/S11":premium?"Desk/D10":"Desk/S10"),scaleMode=ScaleMode.ScaleToFit};
             still.style.backgroundColor=(Color)new Color32(222,229,232,255);
             profile.Add(still);
             var specs=Box(profile,"spec-lines");
             var header=Box(specs,"row between");
             Write(header,T("Место ","Rig ")+(selected+1),23,"",bold).name="station-number";
-            Write(header,premium?"D1":"S1",20,"",bold);
+            Write(header,desk?"B1":premium?"D1":"S1",20,"",bold);
             Write(specs,busy?T("Занято","Occupied"):rig.NeedsCleaning?T("Нужна уборка","Needs cleaning"):
                 reserved?T("Резерв для T1","Reserved for T1"):T("Свободно","Available"),17);
             Write(specs,"$"+state.Rate(selected)+T(" за сеанс"," per session"),18,"",bold).name="active-fee";
             int cost=ClubState.UpgradePrice;
             var drive=Box(card,"row between rig-option");
-            if(!premium&&!pending)
+            if(desk)
+                Write(drive,"S1   +$"+(standard-ClubState.BudgetRigFee)+T(" за сеанс"," per session"),17,"gain",bold);
+            else if(!premium&&!pending)
             {
                 int gain=premiumRate-standard;
                 Write(drive,"D1   +$"+gain+T(" за сеанс"," per session"),17,"gain",bold).name="uplift";
@@ -741,10 +763,19 @@ namespace Club
                 state.money<cost?Shortfall(cost):
                 busy?T("Замена после сеанса. Текущая цена сохранится.","Fitting after this session. Current fee unchanged."):
                 T("Установка сразу после оплаты.","Ready to fit after payment.");
+            if(desk)
+            {
+                cost=ClubState.BudgetUpgradePrice;
+                info=busy || !vacated ? T("Дождитесь ухода гостя.","Wait for the guest to leave.") :
+                    rig.NeedsCleaning ? T("Сначала очистите место.","Clean the station first.") :
+                    state.Modular ? T("Завершите сборку.","Finish assembly first.") :
+                    state.money<cost ? Shortfall(cost) :
+                    T("Замена стола на кокпит. Откроются D1 и T1.","Replace the desk with a cockpit to unlock D1 and T1.");
+            }
             AddButton(drive,"fit",pending?T("Оплачено","Paid"):premium?T("Установлено","Installed"):
-                T("Улучшить   $","Upgrade   $")+cost,review,!pending&&!premium&&state.money>=cost,true);
+                T("Улучшить   $","Upgrade   $")+cost,review,desk ? vacated && state.CanUpgradeBudgetRig(selected) : !pending&&!premium&&state.money>=cost,true);
             Write(card,info,16,"explanation");
-            if(hasTelemetry!=null || orderTelemetry!=null || telemetryTarget>0)
+            if(!desk && (hasTelemetry!=null || orderTelemetry!=null || telemetryTarget>0))
                 TelemetryOption(row,card,state,selected,hasTelemetry?.Invoke(selected)==true,telemetryTarget,
                     orderTelemetry,cancelTelemetry,telemetryPrice,telemetryFee,pending?premiumRate:state.Rate(selected));
             if(expanded || expand==null) return;
@@ -908,6 +939,8 @@ namespace Club
             Func<int,int,int> delay=null,bool hasDirectTelemetry=false)
         {
             var row=Catalogue(T("Тарифы за сеанс","Session rates"),funds,
+                game.Current.IsBudgetRig(0) ? T("У B1 фиксированная цена $60. Тарифы ниже действуют на S1 и D1.",
+                    "B1 stays at $60. The rates below apply to S1 and D1.") :
                 T("Новые цены действуют со следующей оплаты. Уже оплаченные сеансы не изменятся.",
                     "New rates apply at the next check-in. Paid sessions keep their original price."),"prices");
             var sheet=Box(row,"","price-list");
@@ -1236,7 +1269,12 @@ namespace Club
                 Spacer(caption);
                 Write(caption,"$"+revenue,19,"",bold).name="day-"+label.ToLowerInvariant();
             }
-            int basicCount=state.TodaySessions-state.TodayDirect;
+            int basicCount=state.TodaySessions-state.TodayDirect-state.TodayBudgetVisits;
+            if(state.TodayBudgetVisits>0)
+            {
+                visitors.AddToClassList("with-telemetry");
+                Tier("B1",state.TodayBudgetVisits,state.TodayBudgetRevenue);
+            }
             Tier("S1",basicCount,standardRevenue??(long)basicCount*ClubState.Fee);
             Tier("D1",state.TodayDirect,directRevenue??(long)state.TodayDirect*ClubState.DirectFee);
             if(telemetryRevenue>0)
@@ -1275,6 +1313,10 @@ namespace Club
             if(entries==11) workspace.AddToClassList("full-ledger");
             if(entries==12) workspace.AddToClassList("long-ledger");
             if(entries==14) workspace.AddToClassList("max-ledger");
+            // With every revenue stream unlocked, B1 adds a fifteenth row.
+            if(entries==15)
+                foreach(var line in workspace.Children())
+                    if(line.ClassListContains("entry")) line.style.height=27;
             if(id=="available" || id=="total") row.AddToClassList("subtotal");
             Write(row,title,18,"",bold).style.width=270;
             Write(row,detail,17,"muted");
@@ -1323,7 +1365,9 @@ namespace Club
         {
             if(!closed && game.Current.stations.Count==0 && game.Current.CanOrder)
             {
-                task=T(FirstOrderRu,FirstOrderEn);
+                task=game.Current.CanOrderBudgetRig ?
+                    T("ПК у стойки   ·   Стол B1 $1200 или кокпит S1 $2000","Desk PC   ·   B1 desk $1200 or S1 cockpit $2000") :
+                    T(FirstOrderRu,FirstOrderEn);
                 // Before the first order the PC is the only usable target.
                 if(hint.StartsWith("E    ",StringComparison.Ordinal))
                     hint=T("E    Открыть каталог","E    Open catalogue");

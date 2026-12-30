@@ -602,7 +602,7 @@ namespace Club.Tests
                     for (int i=0;i<2;i++)
                     {
                         Assert.Less(Vector3.Distance(pose.limbs[i].hand.position,pose.Grip(i)),.002f);
-                        Assert.Less(Vector3.Distance(pose.FootContact(i),rig.TransformPoint(DriverPose.Pedal(i))),.003f);
+                        Assert.Less(Vector3.Distance(pose.FootContact(i),pose.PedalContact(i)),.003f);
                     }
                 }
                 monitor.GetPropertyBlock(frame);
@@ -2739,6 +2739,59 @@ namespace Club.Tests
             finally
             {
                 foreach(string suffix in new[]{"",".bak",".auto",".auto.bak"}) System.IO.File.Delete(path+suffix);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator FirstDeskToCockpit()
+        {
+            yield return EnterClub();
+            yield return null;
+            var eye=Camera.main;
+            var game=eye.GetComponent<ClubGame>();
+            var root=eye.GetComponent<UIDocument>().rootVisualElement;
+            game.enabled=Object.FindAnyObjectByType<VisitorFlow>().enabled=false;
+            game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
+                "club-b1-"+System.Guid.NewGuid().ToString("N")+".xml");
+            try
+            {
+                Press(root,"new");
+                game.Act(0,true,false);
+                Press(root,"budget");
+                Assert.AreEqual("$1900",root.Q<Label>("projected").text);
+                game.Escape();
+                Assert.AreEqual(3100,game.Current.money);
+                Press(root,"budget");
+                Press(root,"pay");
+                Assert.AreEqual(1900,game.Current.money);
+                Assert.IsTrue(game.Current.BudgetRigPending);
+                game.Act(game.Current.DeliverySeconds,false,false);
+                Aim(eye,new(-1.15f,.03f,1),GameObject.Find("Delivery").transform.position);
+                game.Act(0,true,false);
+                Aim(eye,new(.5f,.03f,-1.5f),new(.5f,0,.5f));
+                game.Act(0,false,true);
+                Assert.IsTrue(game.Current.IsBudgetRig(0));
+                Assert.AreEqual(60,game.Current.Rate(0));
+                yield return Capture("DeskInstalled");
+                game.Pause();
+                Press(root,"save");
+                Press(root,"load");
+                Assert.IsTrue(game.Current.IsBudgetRig(0));
+                Aim(eye,new(-2.7f,.03f,-2.05f),ClubRoom.ScreenCentre);
+                game.Act(0,true,false);
+                Press(root,"budget");
+                Press(root,"fit");
+                Assert.AreEqual("$1100",root.Q<Label>("projected").text);
+                Press(root,"pay");
+                Assert.AreEqual(1100,game.Current.money);
+                Assert.AreEqual(Equipment.Standard,game.Current.stations[0].equipment);
+                Assert.IsTrue(game.Current.Valid());
+                Assert.AreEqual(1,game.Current.stations.Count);
+            }
+            finally
+            {
+                System.IO.File.Delete(game.slot);
+                System.IO.File.Delete(game.slot+".bak");
             }
         }
 

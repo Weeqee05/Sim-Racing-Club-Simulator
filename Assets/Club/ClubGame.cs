@@ -158,7 +158,7 @@ namespace Club
             var origin=transform.parent.TransformPoint(savedEye);
             transform.SetPositionAndRotation(Vector3.Lerp(origin,monitor,t),
                 Quaternion.Slerp(transform.parent.rotation*savedLook,Quaternion.identity,t));
-            float fraction=.85f*Mathf.Min(1f,deskCamera.aspect*9f/16f);
+            float fraction=(1088f/1280f)*Mathf.Min(1f,deskCamera.aspect*9f/16f);
             float fov=2*Mathf.Rad2Deg*Mathf.Atan(ClubRoom.ScreenHalfWidth*9f/16f/(distance*fraction));
             deskCamera.fieldOfView=Mathf.Lerp(savedFov,fov,t);
         }
@@ -224,7 +224,7 @@ namespace Club
                 if(next==Page.Floor) ui.FloorPlan(funds,state,selectedRig,OpenPlan,()=>ReviewUpgrade(selectedRig),
                     state.StandardPrice,state.PremiumPrice,state.Expanded,ClubState.AnnexPrice,state.VisitsToExpand,ExpandHall,
                     i=>state.stations[i].telemetry,state.telemetryTarget,OrderTiming,ReturnTiming,
-                    ClubState.TelemetryPrice,ClubState.TelemetryFee);
+                    ClubState.TelemetryPrice,ClubState.TelemetryFee,room.Vacated(selectedRig));
                 else if(next==Page.Prices) ui.Prices(funds,state.StandardPrice,state.PremiumPrice,
                     ApplyPrices,Escape,state.PreviewDelay,
                     state.stations.Exists(s=>s.telemetry && s.equipment!=Equipment.Standard));
@@ -386,7 +386,7 @@ namespace Club
 
         void Review(string model,string title,string detail,int price,Action buy,int shot=0)
         {
-            checkoutSource=page==Page.Floor?"fit":
+            checkoutSource=page==Page.Floor?"fit":model=="B1"?"budget":
                 page==Page.Parts || state.Modular ? (model=="S1"?"basic":"pro"):
                 model=="S1"?"order":"upgrade";
             returnPage=page;
@@ -441,8 +441,11 @@ namespace Club
                 T("   •   Пауза после оплаты   ","   •   After check-in   ")+
                 state.AdmissionDelaySeconds+T(" с"," s"),"report");
             ui.LedgerRow("opening",T("Стартовый капитал","Starting funds"),"","$"+state.StartingFunds);
+            if(state.BudgetVisits>0)
+                ui.LedgerRow("b1-takings","B1    /    "+T("Сеансы","Sessions"),
+                    state.BudgetVisits+" × $"+ClubState.BudgetRigFee,"$"+state.BudgetRevenue);
             ui.LedgerRow("s1-takings","S1    /    "+T("Сеансы","Sessions"),
-                (state.paidVisits-state.premiumVisits)+T("    Тариф сейчас   $","    Current rate   $")+state.StandardPrice,"$"+state.StandardRevenue);
+                (state.paidVisits-state.premiumVisits-state.BudgetVisits)+T("    Тариф сейчас   $","    Current rate   $")+state.StandardPrice,"$"+state.StandardRevenue);
             string directDetail=state.premiumVisits+T("    Тариф сейчас   $","    Current rate   $")+state.PremiumPrice;
             if(state.premiumVisits>0)
                 directDetail+=T("    На $","    $")+state.DirectUplift+T(" больше тарифа S1"," above the S1 rate");
@@ -485,7 +488,7 @@ namespace Club
             }
             string summary = state.stations.Count==0 ?
                 T("Для первого места нужен комплект S1.","Start with an S1 kit.") :
-                T("В зале   ","Installed   ") + "S1 × " + (state.stations.Count-direct) + "     D1 × " + direct;
+                T("В зале   ","Installed   ") + (state.IsBudgetRig(0)?"B1 × 1     ":"")+"S1 × " + (state.stations.Count-direct-(state.IsBudgetRig(0)?1:0)) + "     D1 × " + direct;
             if (pending>0) summary+=T("   ·   Оплачено улучшений  ","   ·   Upgrades pending  ") + pending;
             if(state.CoffeePending) summary+=T("   ·   Заказ кофе","   ·   Coffee order");
             else if(state.TelemetryPending)
@@ -497,8 +500,9 @@ namespace Club
                 T("После покупки   $","Balance after purchase   $") + (state.money-price) :
                 T("Не хватает   $","Short by   $") + (price-state.money);
             string rate=T(" за сеанс"," per session");
-            bool ordered=state.delivery != Delivery.None && !state.TelemetryPending && !state.CoffeePending;
-            string shipment=state.CoffeePending ? T("Сначала завершите заказ кофе","Finish the coffee order first") :
+            bool ordered=state.delivery != Delivery.None && !state.TelemetryPending && !state.CoffeePending && !state.BudgetRigPending;
+            string shipment=state.BudgetRigPending ? T("Заказ B1 • завершите монтаж","B1 ordered • finish setup") :
+                state.CoffeePending ? T("Сначала завершите заказ кофе","Finish the coffee order first") :
                 state.TelemetryPending ? T("Сначала установите или верните T1","Install or return T1 first") : state.delivery switch
             {
                 Delivery.InTransit=>T("Оплачено   /   Доставка на склад","Paid   /   Delivery to storage"),
@@ -510,9 +514,15 @@ namespace Club
                 T("Ременной привод, педали, кресло, ПК и монитор 31,5″. Самостоятельная установка.",
                   "Belt drive, pedals, seat, PC and 31.5″ screen. Set up the kit yourself."),
                 "$"+state.StandardPrice+rate,shipment,
-                "order",state.TelemetryPending || state.CoffeePending ? T("Доставка занята","Delivery busy") : ordered ? T("Заказ оплачен","Order paid") :
+                "order",state.BudgetRigPending || state.TelemetryPending || state.CoffeePending ? T("Доставка занята","Delivery busy") : ordered ? T("Заказ оплачен","Order paid") :
                     T("Купить S1","Buy S1"),Buy,state.CanOrder,ClubState.Price,0,Review,ordered);
 
+            if(state.CanOrderBudgetRig)
+                ui.DeskOffer(()=>Review("B1",T("Настольный комплект","Desk kit"),
+                    T("Стол, стул, ПК, монитор, руль и педали. Переход на S1 стоит $800.",
+                      "Desk, chair, PC, monitor, wheel and pedals. Convert to S1 for $800."),
+                    ClubState.BudgetRigPrice,()=>{ if(state.OrderBudgetRig()) Navigate(Page.Playing); },1));
+            else if(state.IsBudgetRig(0)) ui.DeskOffer(()=>OpenPlan(0));
             int index=state.NextUpgrade;
             bool installed=index>=0;
             string status=installed ? Balance(ClubState.UpgradePrice) :
@@ -559,6 +569,19 @@ namespace Club
 
         void ReviewUpgrade(int index)
         {
+            if(state.IsBudgetRig(index))
+            {
+                if(!state.CanUpgradeBudgetRig(index) || !room.Vacated(index)) return;
+                Review("S1",T("Замена B1 на S1","Convert B1 to S1"),
+                    T("Сохраняем ПК и руль. Вместо стола ставим раму и кресло. Новый тариф   $",
+                      "Reuse the PC and wheel. Replace the desk with a frame and seat. New rate   $")+state.StandardPrice,
+                    ClubState.BudgetUpgradePrice,()=>{
+                        if(!state.UpgradeBudgetRig(index)) return;
+                        room.ConvertDesk(index);
+                        Navigate(Page.Floor);
+                    });
+                return;
+            }
             bool busy=state.IsBusy(index);
             Review("D1",T("Место ","Rig ")+(index+1),
                 (busy ? T("Замена после текущего сеанса.","Fitting after this session.") :
@@ -706,7 +729,7 @@ namespace Club
                             int rate=state.ChargedRate(visit);
                             string status=visit.stage==VisitStage.Walking ? T("Идёт к месту","Walking to rig") :
                                 Mathf.CeilToInt(visit.remaining)+T(" с"," s");
-                            return T("Место ","Rig ")+(visit.station+1)+(state.IsDirect(visit.station)?"   D1":"   S1")+
+                            return T("Место ","Rig ")+(visit.station+1)+(state.IsBudgetRig(visit.station)?"   B1":state.IsDirect(visit.station)?"   D1":"   S1")+
                                 "   ·   $"+rate+(visit.telemetryPaid?" (T1)":"")+
                                 (visit.coffeePaid>0?T(" + кофе $"," + coffee $")+visit.coffeePaid:"")+"   ·   "+status;
                         }
