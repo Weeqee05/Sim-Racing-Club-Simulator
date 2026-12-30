@@ -29,7 +29,7 @@ namespace Club
         readonly List<ExitWalk> leaving=new List<ExitWalk>();
         ClubRoom room;
         ClubState state;
-        Transform arriving;
+        Transform arriving, manager;
         float delay, feedback;
         GuestRequest missed;
         internal bool Approaching => arriving;
@@ -128,6 +128,8 @@ namespace Club
         {
             room = club;
             if (state == model) return;
+            // Follow the controller, not the camera as it moves toward the terminal.
+            manager=Camera.main ? Camera.main.transform.parent : null;
             ResetService();
             ManualRig=-1;
             state = model;
@@ -188,6 +190,12 @@ namespace Club
             {
                 var p=exit.actor.transform.position;
                 if(p.z<-1.65f && p.z>-3.47f && Mathf.Abs(p.x-Entry.x)<.86f) sensor=true;
+            }
+            if(manager)
+            {
+                var p=manager.position;
+                // Approach from either side. Keep the leaf clear during a turn on the mat.
+                if(Mathf.Abs(p.x-Entry.x)<.92f && Mathf.Abs(p.z+2.434f)<1.38f) sensor=true;
             }
             room.SlideEntrance(sensor,dt);
             UpdateExits(dt);
