@@ -242,6 +242,7 @@
 .compact-ledger .entry { height: 40px; }
 .full-ledger .entry { height: 36px; }
 .long-ledger .entry { height: 31px; }
+.max-ledger .entry { height: 29px; }
 .entry.subtotal { background-color: var(--pale); }
 .entry .muted { color: var(--quiet); }
 #site { width: 538px; height: 409px; color: var(--quiet); }
@@ -296,7 +297,9 @@
 .shift-sheet { width: 492px; height: 410px; padding: 14px 0 20px; }
 .shift-caption { height: 36px; }
 .shift-line, .tier-caption, .shift-count { height: 63px; border-bottom-color: var(--line); border-bottom-width: 1px; }
-.with-telemetry .tier-caption, .with-telemetry .shift-count { height: 50px; }
+#shift-receipts .tier-caption, #shift-receipts .shift-count { height: 53px; }
+#shift-receipts.with-telemetry .tier-caption, #shift-receipts.with-telemetry .shift-count { height: 43px; }
+#shift-result { height: 32px; margin-top: 8px; }
 .shift-total { flex-direction: row; height: 48px; align-items: center; justify-content: space-between; }
 .shift-sheet Button { height: 46px; padding-left: 45px; -unity-text-align: middle-left; align-self: flex-end; min-width: 240px; }
 .shift-sheet .sub { color: var(--quiet); }
