@@ -988,6 +988,15 @@ namespace Club
             StopWipe();
             if (hit.collider && room.actions.TryGetValue(hit.collider, out var target))
             {
+                // Only redirect when the guest can actually be retained with a
+                // price change. Honour the existing delivery and assembly prompts.
+                if(target==computer && room.Service.Waiting && !state.Modular &&
+                    state.delivery==Delivery.None && state.CanFitAtLowestRates &&
+                    !state.CanServeNext(state.StandardPrice,state.PremiumPrice))
+                {
+                    if(use) Navigate(Page.Prices);
+                    return T("E    Тарифы   ·   Бюджет гостя $","E    Rates   ·   Guest budget $")+state.NextGuest.budget;
+                }
                 if (use) target.Use();
                 if(target==computer && state.closed) return T("E    Итоги дня","E    Day summary");
                 if(target==computer && !use && state.Day==1)
