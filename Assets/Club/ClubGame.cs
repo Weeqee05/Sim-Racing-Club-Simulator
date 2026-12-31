@@ -97,6 +97,8 @@ namespace Club
         void Begin(ClubState next)
         {
             room.RefreshWindow(false,false,false,0);
+            baristaPage=baristaReceipt=false;
+            brewSeconds=0;
             windowReceiptUntil=0;
             state = next;
             inClub=true;
@@ -172,6 +174,7 @@ namespace Club
             FocusDesk(next==Page.Shop || next==Page.Floor || next==Page.Report || next==Page.Day ||
                 next==Page.Parts || next==Page.Prices || next==Page.Staff || next==Page.Coffee,
                 (page==Page.Playing && next!=Page.Paused) || next==Page.Playing);
+            if(next!=Page.Staff) baristaPage=false;
             if(next!=Page.Coffee) coffeeFromCounter=false;
             ConfirmCheckout=null;
             if(next==Page.Title) inClub=false;
@@ -232,7 +235,8 @@ namespace Club
                     ApplyPrices,Escape,state.PreviewDelay,
                     state.stations.Exists(s=>s.telemetry && s.equipment!=Equipment.Standard),room.Service.Waiting);
                 else if(next==Page.Staff) ui.Staff(funds,state,ClubState.AttendantWage,state.AttendantHired,
-                    state.TodayServices,ServiceStatus(),Hire,Escape,room.Service.Waiting ? 1 : 0);
+                    state.TodayServices,ServiceStatus(),Hire,Escape,room.Service.Waiting ? 1 : 0,
+                    baristaPage,SelectRole,HireBarista);
                 else if(next==Page.Coffee) CoffeeDesk(funds);
                 else if(next==Page.Day) DayReport(funds);
                 else if(next==Page.Report) Report(funds);
@@ -368,9 +372,23 @@ namespace Club
                 T("   ·   Осталось: ","   ·   Remaining: ")+state.CoffeeStock;
         }
 
+        bool baristaPage;
+        void SelectRole(bool barista)
+        {
+            if(page!=Page.Staff) return;
+            baristaPage=barista;
+            Navigate(Page.Staff);
+            ui.FocusControl(barista?"staff-barista":"staff-tech");
+        }
+
+        void HireBarista()
+        {
+            if(page==Page.Staff && baristaPage && state.HireBarista()) SelectRole(true);
+        }
+
         void Hire()
         {
-            if(page==Page.Staff && state.HireAttendant()) Navigate(Page.Staff);
+            if(page==Page.Staff && !baristaPage && state.HireAttendant()) Navigate(Page.Staff);
         }
 
         string ServiceStatus()
@@ -473,8 +491,8 @@ namespace Club
                 T("С учётом заказов и возвратов","Includes orders and refunds"),
                 (state.EquipmentPaid>0?"−$":"$")+state.EquipmentPaid);
             if(state.TotalWages>0)
-                ui.LedgerRow("wages",T("Зарплаты","Wages"),T("Смен с техником   ","Staffed shifts   ")+
-                    state.TotalWages/ClubState.AttendantWage,"−$"+state.TotalWages);
+                ui.LedgerRow("wages",T("Зарплаты","Wages"),T("Смен   ·   Техник   ","Shifts   ·   Technician   ")+
+                    state.AttendantShifts+T("    Бариста   ","    Barista   ")+state.BaristaShifts,"−$"+state.TotalWages);
             if(state.Expanded)
                 ui.LedgerRow("expansion",T("Расширение","Expansion"),T("Восточный зал · 20 м²","East hall · 20 m²"),
                     "−$"+state.TotalExpansionCost);
@@ -844,7 +862,7 @@ namespace Club
         {
             if (page != Page.Playing || DeskMoving) return;
             room.ShowCoffee(state.CoffeeInstalled,state.CoffeeStock);
-            RefreshHatch(true);
+            RefreshHatch(true,dt);
             if(closingShift && state.visits.Count==0)
             {
                 closingShift=false;
@@ -864,6 +882,16 @@ namespace Club
             showingRateHint=overHatch=false;
             string hint = placing ? Placement(install) : Interact(dt,use,decline,matchBudget);
             if(page!=Page.Playing) return;
+            // A manual hand-off or decline on this frame has priority.
+            if(brewSeconds>=BrewTime && AtWindow)
+            {
+                int charged=Mathf.Min(state.CoffeePrice,state.WindowBudget);
+                if(state.ServeByBarista())
+                {
+                    FinishCup(charged,true);
+                    if(overHatch) hint=windowReceipt;
+                }
+            }
             MarkCleaning();
             ui.Status("$" + state.money,state.Day,state.closed,state.visits.Count + "/" +
                 state.stations.Count, wiping>=0 ? T("Обслуживание места ","Servicing rig ")+(wiping+1) : Objective(),
@@ -898,14 +926,43 @@ namespace Club
         float windowReceiptUntil;
         string windowReceipt;
         internal bool AtWindow => state.WindowPending && room.WindowReady;
-        void RefreshHatch(bool show) => room.RefreshWindow(show && state.CoffeeInstalled,
-            show && state.WindowOpen,show && state.WindowPending,state.coffee.window.offers%3);
+        const float BrewTime=4f;
+        float brewSeconds;
+        bool baristaReceipt;
+        void RefreshHatch(bool show,float dt=0)
+        {
+            room.RefreshWindow(show && state.CoffeeInstalled,show && state.WindowOpen,
+                show && state.WindowPending,state.coffee.window.offers%3);
+            bool active=show && state.BaristaHired && !state.closed;
+            bool brewing=active && state.WindowOpen && AtWindow;
+            brewSeconds=brewing ? Mathf.Min(BrewTime,brewSeconds+Mathf.Max(0,dt)) : 0;
+            room.ShowBarista(active,state.WindowOpen,brewing?brewSeconds/BrewTime:-1);
+        }
+
+        void FinishCup(int charged,bool automatic)
+        {
+            room.HandOffWindowCup();
+            room.ShowCoffee(true,state.CoffeeStock);
+            baristaReceipt=automatic;
+            windowReceipt=(automatic ? T("Бариста   +$","Barista   +$") :
+                T("Кофе с собой   +$","Takeaway coffee   +$"))+charged+
+                T("   ·   Осталось ","   ·   Stock ")+state.CoffeeStock;
+            windowReceiptUntil=Time.time+2.2f;
+            RefreshHatch(true);
+        }
 
         string GuestStatus()
         {
             var desk=DeskStatus();
-            if(!AtWindow || overHatch || placing) return desk;
-            string window=T("Кофе у окна   ·   До $","Coffee window   ·   Up to $")+state.WindowBudget;
+            if(placing) return desk;
+            string window;
+            if(AtWindow && state.BaristaHired)
+                window=T("Бариста   ·   ","Barista   ·   ")+Mathf.CeilToInt(BrewTime-brewSeconds)+T(" с"," s");
+            else if(!overHatch && AtWindow)
+                window=T("Кофе у окна   ·   До $","Coffee window   ·   Up to $")+state.WindowBudget;
+            else if(!overHatch && baristaReceipt && Time.time<windowReceiptUntil)
+                window=windowReceipt;
+            else return desk;
             return desk.Length==0 ? window : desk+"\n"+window;
         }
 
@@ -937,16 +994,12 @@ namespace Club
             {
                 int charged=discount ? state.WindowBudget : state.CoffeePrice;
                 if(!state.ServeWindow(discount)) return T("Продажа недоступна","Cannot complete sale");
-                room.HandOffWindowCup();
-                room.ShowCoffee(true,state.CoffeeStock);
-                windowReceipt=T("Кофе с собой   +$","Takeaway coffee   +$")+charged+
-                    T("   ·   Осталось ","   ·   Stock ")+state.CoffeeStock;
+                FinishCup(charged,false);
+                return windowReceipt;
             }
-            else
-            {
-                if(!state.SkipWindow()) return "";
-                windowReceipt=T("Заказ отклонён","Order declined");
-            }
+            if(!state.SkipWindow()) return "";
+            baristaReceipt=false;
+            windowReceipt=T("Заказ отклонён","Order declined");
             windowReceiptUntil=Time.time+2.2f;
             RefreshHatch(true);
             return windowReceipt;

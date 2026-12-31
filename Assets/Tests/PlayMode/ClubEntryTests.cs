@@ -1558,6 +1558,156 @@ namespace Club.Tests
         }
 
         [UnityTest]
+        public IEnumerator HireBaristaAfterThreeWalkups()
+        {
+            yield return EnterClub();
+            yield return null;
+            var eye=Camera.main;
+            var game=eye.GetComponent<ClubGame>();
+            var flow=Object.FindAnyObjectByType<VisitorFlow>();
+            var root=game.GetComponent<UIDocument>().rootVisualElement;
+            game.enabled=flow.enabled=false;
+            game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
+                "club-barista-"+System.Guid.NewGuid().ToString("N")+".xml");
+            void Use(Vector3 feet,Vector3 point)
+            {
+                Aim(eye,feet,point);
+                game.Act(0,true,false);
+            }
+            void Desk() => Use(new(-2.7f,.03f,-2.05f),ClubRoom.ScreenCentre);
+            void Box()
+            {
+                game.Act(game.Current.DeliverySeconds,false,false);
+                Use(new(-1.26f,.03f,1.12f),GameObject.Find("Delivery").transform.position);
+            }
+            void LeaveDesk()
+            {
+                game.Escape();
+                game.Escape();
+                SettleDesk(game);
+                flow.enabled=false;
+            }
+            void WaitForWalkup()
+            {
+                for(int i=0;i<2100 && !game.AtWindow;i++)
+                {
+                    flow.Tick(.05f);
+                    game.Act(.05f,false,false);
+                }
+                Assert.IsTrue(game.AtWindow,"Walk-up after sale "+game.Current.WindowSold);
+            }
+            try
+            {
+                Press(root,"new");
+                Desk();
+                Press(root,"order");
+                Press(root,"pay");
+                Box();
+                Aim(eye,new(1,.03f,-1.5f),new(1,0,.5f));
+                game.Act(0,false,true);
+                Desk();
+                Press(root,"coffee");
+                Press(root,"coffee-order");
+                Press(root,"coffee-pay");
+                Box();
+                Use(new(-3.4f,.03f,-1.9f),new(-3.45f,.86f,-.62f));
+                Desk();
+                Press(root,"staff");
+                Press(root,"staff-barista");
+                Assert.IsFalse(root.Q<Button>("hire-barista").enabledInHierarchy);
+                Press(root,"coffee");
+                Press(root,"coffee-16");
+                Press(root,"window-toggle");
+                LeaveDesk();
+                for(int n=1;n<=3;n++)
+                {
+                    WaitForWalkup();
+                    Aim(eye,new(-3.12f,.03f,-1.39f),ClubRoom.WindowAim);
+                    bool discount=game.Current.WindowBudget<16;
+                    game.Act(0,!discount,false,false,discount);
+                    Assert.AreEqual(n,game.Current.WindowSold);
+                }
+                Desk();
+                Press(root,"coffee");
+                Press(root,"window-toggle");
+                Assert.IsFalse(game.Current.WindowOpen);
+                Press(root,"staff");
+                Press(root,"hire-staff");
+                Press(root,"confirm-hire");
+                Press(root,"staff-barista");
+                int balance=game.Current.money;
+                yield return Capture("StaffBarista");
+                Press(root,"hire-barista");
+                game.Escape();
+                Assert.AreEqual(balance,game.Current.money);
+                Press(root,"hire-barista");
+                Press(root,"confirm-barista");
+                Assert.AreEqual(balance-48,game.Current.money);
+                Assert.IsTrue(game.Current.WindowOpen);
+                LeaveDesk();
+                game.Pause();
+                Press(root,"save");
+                Press(root,"load");
+                flow.enabled=false;
+                yield return null;
+                var s=game.Current;
+                Assert.IsTrue(s.BaristaHired && s.AttendantHired && s.Valid());
+                Assert.AreEqual(balance-48,s.money);
+                Assert.AreEqual(198,s.TodayWages);
+                Aim(eye,new(-2.12f,.03f,-1.43f),new(-3.58f,1.29f,-2.24f));
+                WaitForWalkup();
+                Assert.AreEqual(12,s.WindowBudget);
+                int before=s.money, stock=s.CoffeeStock;
+                for(int i=0;i<70;i++)
+                {
+                    flow.Tick(.05f);
+                    game.Act(.05f,false,false);
+                }
+                Assert.IsNotNull(GameObject.Find("Barista"));
+                Assert.IsNotNull(GameObject.Find("Service cup"));
+                yield return Capture("StaffBrew");
+                game.Pause();
+                game.Act(5,false,false);
+                Assert.AreEqual(before,s.money);
+                Press(root,"language");
+                Press(root,"resume");
+                flow.enabled=false;
+                game.Act(.55f,false,false);
+                Assert.AreEqual(before+12,s.money);
+                Assert.AreEqual(stock-1,s.CoffeeStock);
+                Assert.AreEqual(1,s.TodayBaristaSales);
+                Assert.AreEqual(12,s.TodayBaristaRevenue);
+                Assert.IsTrue(s.Valid());
+                WaitForWalkup();
+                Aim(eye,new(-3.12f,.03f,-1.39f),ClubRoom.WindowAim);
+                int charge=Mathf.Min(16,s.WindowBudget);
+                before=s.money;
+                game.Act(4,charge==16,false,false,charge<16);
+                Assert.AreEqual(before+charge,s.money);
+                Assert.AreEqual(5,s.WindowSold);
+                Assert.AreEqual(1,s.TodayBaristaSales,"Manual hand-off wins the tie");
+                Desk();
+                Press(root,"staff");
+                Press(root,"staff-barista");
+                Assert.IsFalse(root.Q<Button>("hire-barista").enabledInHierarchy);
+                yield return Capture("StaffBaristaEN");
+                Press(root,"day");
+                Assert.AreEqual("−$198",root.Q<Label>("day-wages").text);
+                Press(root,"close-day");
+                var saved=SaveSlot.Load(game.slot+".auto");
+                Assert.IsTrue(saved.closed && saved.Valid());
+                Assert.AreEqual(12,saved.TodayBaristaRevenue);
+                Assert.AreEqual(198,saved.TotalWages);
+                Assert.IsNull(GameObject.Find("Barista"));
+            }
+            finally
+            {
+                foreach(var suffix in new[]{"",".bak",".auto",".auto.bak"})
+                    System.IO.File.Delete(game.slot+suffix);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ServeStreetCoffeeFromNewClub()
         {
             yield return EnterClub();
