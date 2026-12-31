@@ -848,6 +848,7 @@ namespace Club
                 room.HidePreview();
             }
             if(placing) StopWipe();
+            showingRateHint=false;
             string hint = placing ? Placement(install) : Interact(dt,use);
             if(page!=Page.Playing) return;
             MarkCleaning();
@@ -878,6 +879,7 @@ namespace Club
             ui.ServiceMarker(0,default);
         }
 
+        bool showingRateHint;
         string DeskStatus()
         {
             if(room.Service.Waiting)
@@ -892,6 +894,7 @@ namespace Club
                 if(!state.CanFitAtLowestRates)
                     return queue+(guest.needsDirect ? T("   ·   Нужен D1","   ·   D1 required") :
                         T("   ·   До $","   ·   Up to $")+guest.budget+T("   ·   Нужен S1","   ·   S1 needed"));
+                if(showingRateHint) return T("Гость ждёт у стойки","Guest waiting at reception");
                 if(!state.CanServeNext(state.StandardPrice,state.PremiumPrice))
                     return queue+T("   ·   До $","   ·   Up to $")+guest.budget+T("   ·   ПК → Тарифы","   ·   PC → Rates");
                 return queue+(guest.needsDirect?"   ·   D1":"")+T("   ·   Бюджет $","   ·   Budget $")+guest.budget;
@@ -994,6 +997,7 @@ namespace Club
                     state.delivery==Delivery.None && state.CanFitAtLowestRates &&
                     !state.CanServeNext(state.StandardPrice,state.PremiumPrice))
                 {
+                    showingRateHint=true;
                     if(use) Navigate(Page.Prices);
                     return T("E    Тарифы   ·   Бюджет гостя $","E    Rates   ·   Guest budget $")+state.NextGuest.budget;
                 }
