@@ -305,9 +305,12 @@ namespace Club
             if(state.CoffeePending)
             {
                 if(state.delivery==Delivery.Box) return T("Заказ на складе. Распакуйте коробку (E).","Unpack your order in storage (E).");
-                if(state.delivery==Delivery.InTransit) return state.BulkCoffeePending ?
-                    T("24 порции в пути на склад","24 servings on the way") :
-                    T("Заказ в пути на склад","Order on its way to storage");
+                if(state.delivery==Delivery.InTransit)
+                {
+                    string shipment=state.BulkCoffeePending ? T("24 порции","24 servings") :
+                        state.CoffeeInstalled ? T("12 порций","12 servings") : T("Кофемашина","Coffee machine");
+                    return shipment+T("   ·   До склада ","   ·   Arrives in ")+Mathf.CeilToInt(state.Remaining)+T(" с"," s");
+                }
                 return state.CoffeeInstalled ? T("Загрузите запас в кофемашину (E)","Restock the machine (E)") :
                     T("Установите на стойку слева от ПК (E)","Fit on the counter left of the PC (E)");
             }
@@ -360,7 +363,7 @@ namespace Club
                     T("E    Установить кофемашину","E    Fit coffee machine");
             }
             if(state.CoffeePending) return CoffeeStatus();
-            if(state.CoffeeStock<=3)
+            if(state.CoffeeStock<=12)
             {
                 if(use)
                 {
@@ -369,8 +372,8 @@ namespace Club
                     return "";
                 }
                 string stock=state.CoffeeStock==0 ? T("Кофе закончился","Out of coffee") :
-                    T("Осталось порций: ","Servings left: ")+state.CoffeeStock;
-                return stock+T("   ·   E    Запасы кофе","   ·   E    Coffee supplies");
+                    "$"+state.CoffeePrice+"   ·   "+state.CoffeeStock+"/24";
+                return stock+T("   ·   E    Пополнить запас","   ·   E    Restock coffee");
             }
             return T("Кофе   $","Coffee   $")+state.CoffeePrice+
                 T("   ·   Осталось: ","   ·   Remaining: ")+state.CoffeeStock;
