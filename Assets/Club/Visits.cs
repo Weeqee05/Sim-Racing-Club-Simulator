@@ -107,8 +107,26 @@ namespace Club
         public bool AttendantHired => attendantOnDuty;
         public bool CanHireAttendant => !closed && !AttendantHired && stations.Count>0 && money>=AttendantWage;
         public int TodayServices => servicesThisShift;
-        public int TodayWages => AttendantHired ? AttendantWage : 0;
-        public long TotalWages => (long)priorAttendantShifts*AttendantWage+TodayWages;
+        public const int BaristaWage=48, BaristaUnlock=3;
+        public int priorBaristaShifts;
+        public bool baristaOnDuty;
+        public bool BaristaHired => baristaOnDuty;
+        public bool CanHireBarista => !closed && !BaristaHired && CoffeeInstalled &&
+            WindowSold>=BaristaUnlock && money>=BaristaWage;
+
+        public int AttendantShifts => priorAttendantShifts+(AttendantHired ? 1 : 0);
+        public int BaristaShifts => priorBaristaShifts+(BaristaHired ? 1 : 0);
+        public int TodayWages => (AttendantHired ? AttendantWage : 0)+(BaristaHired ? BaristaWage : 0);
+        long PriorWages => (long)priorAttendantShifts*AttendantWage+(long)priorBaristaShifts*BaristaWage;
+        public long TotalWages => PriorWages+TodayWages;
+
+        public bool HireBarista()
+        {
+            if(!CanHireBarista || !SetWindowOpen(true)) return false;
+            money-=BaristaWage;
+            baristaOnDuty=true;
+            return true;
+        }
 
         public bool HireAttendant()
         {
@@ -158,6 +176,9 @@ namespace Club
             startEquipment=EquipmentPaid;
             startLost=Walkouts;
             if(AttendantHired) priorAttendantShifts++;
+            if(BaristaHired) priorBaristaShifts++;
+            baristaOnDuty=false;
+            baristaCups=default;
             attendantOnDuty=false;
             servicesThisShift=0;
             completedDays++;
@@ -202,11 +223,12 @@ namespace Club
             if(!startStandardSales.Fits(startPaid-startPremium-startBudget) || !startPremiumSales.Fits(startPremium)) return false;
             // A full-price $200 D1 leaves no guest with enough for the add-on.
             if(startTelemetrySales>startPaid-startBudget-startPremiumSales.raised) return false;
-            if(!ValidCoffee()) return false;
+            if(!ValidCoffee() || priorBaristaShifts<0 || priorBaristaShifts>completedDays ||
+                (priorBaristaShifts>0 && startCoffee.window.Sold<BaristaUnlock) || !ValidBaristaSales()) return false;
             long opening=StartingFunds+startCoffee.Revenue-startCoffee.Spent+(long)startBudget*BudgetRigFee
                 +(long)(startPaid-startPremium-startBudget)*Fee+startStandardSales.StandardDelta
                 +(long)startPremium*DirectFee+startPremiumSales.PremiumDelta-startEquipment
-                +(long)startTelemetrySales*TelemetryFee-(long)priorAttendantShifts*AttendantWage
+                +(long)startTelemetrySales*TelemetryFee-PriorWages
                 -(expandedAtOpening ? AnnexPrice : 0);
             return opening>=0 && opening<=int.MaxValue;
         }
