@@ -5,7 +5,7 @@ namespace Club
     public sealed partial class ClubRoom
     {
         Transform counterMug, brewer, cups;
-        GameObject readyLamp, refillLamp;
+        GameObject readyLamp, refillLamp, reserveCoffee;
         Collider coffeeHit;
         internal Collider CoffeeTarget => coffeeHit;
         int displayedStock=-1;
@@ -19,6 +19,7 @@ namespace Club
             counterMug.gameObject.SetActive(!installed);
             brewer.gameObject.SetActive(installed);
             coffeeHit.enabled=installed;
+            reserveCoffee.SetActive(count>12);
             if(!installed) return;
             cups.gameObject.SetActive(count>0);
             cups.localPosition=new Vector3(.117f,.454f+(count-1)*.006f,-.066f);
@@ -121,6 +122,26 @@ namespace Club
             Round(t,"Finger grip",-.059f,.58f,-.042f,.055f,.012f,Alloy,0);
             Round(t,"Cup sleeve",.117f,.445f,-.066f,.111f,.014f,Dark,0);
             Batch(t,"Brewer");
+
+            // Sealed reserve pouch on the free 18 cm of worktop left of the boiler.
+            var bag=Group(t,"Reserve coffee",new Vector3(-.29f,0,-.266f));
+            reserveCoffee=bag.gameObject;
+            bag.localRotation=Quaternion.Euler(0,-14,0);
+            const string kraft="BA8051", paper="F2E4CB";
+            Loft(bag,"Gusseted beans",kraft,.32f,
+                S(0,.098f,.066f),S(.013f,.108f,.076f),S(.123f,.108f,.076f),
+                S(.146f,.104f,.066f),S(.175f,.116f,.012f),S(.18f,.118f,.004f));
+            Detail(bag,"Heat seal",0,.185f,0,.118f,.012f,.005f,kraft,.002f);
+            Detail(bag,"Fold",0,.177f,-.005f,.116f,.003f,.004f,roast);
+            Round(bag,"One-way valve",0,.131f,-.036f,.016f,.006f,roast);
+            Detail(bag,"Roaster label",0,.073f,-.038f,.071f,.074f,.002f,paper);
+            Detail(bag,"Roast stripe",0,.046f,-.0395f,.071f,.012f,.001f,roast);
+            Detail(bag,"Coffee bean",0,.087f,-.04f,.022f,.033f,.003f,roast,.001f,0,-27);
+            Detail(bag,"Crease",0,.087f,-.042f,.002f,.034f,.001f,paper,0,0,-27);
+            Batch(bag,"Sealed beans");
+            var contact=new Contacts();
+            contact.Patch(0,.0014f,0,.102f,.072f,.012f,.02f,.67f);
+            PlaceContacts(bag,"Pouch contact",contact);
 
             cups=Group(t,"Paper cups",Vector3.zero);
             // Nested cups sink into an opaque sleeve. One additional rim per serving.
