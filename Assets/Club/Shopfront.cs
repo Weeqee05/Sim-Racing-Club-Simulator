@@ -40,7 +40,9 @@ namespace Club
             }
             foreach(float y in new[]{.446f,2.134f})
                 Detail(root,"Transom",-2.82f,y,-2.55f,2.36f,.057f,.115f,Dark,.004f);
-            Detail(root,"Shop window",-2.821f,1.29f,-2.552f,2.311f,1.678f,.01f,Glazing);
+            Detail(root,"Shop window",-2.477f,1.29f,-2.552f,1.506f,1.678f,.01f,Glazing);
+            plainPane=Group(root,"West bay",new Vector3(HatchX,1.29f,-2.552f));
+            Detail(plainPane,"West pane",0,0,0,.664f,1.678f,.01f,Glazing);
             Detail(root,"Window pelmet",-2.832f,2.279f,-2.439f,2.326f,.086f,.163f,Dark,.005f);
             Detail(root,"Linear diffuser",-2.832f,2.233f,-2.393f,2.273f,.012f,.026f,Warm);
 
@@ -221,6 +223,172 @@ namespace Club
                 Detail(t,"Spoke",hub,1.104f,-2.15f,.003f,.59f,.003f,Frame,0,0,15*i);
         }
 
+        // Only the narrow west bay opens. Keep the facade's solid wall and add a
+        // separate, non-blocking ray target on the indoor side of that wall.
+        const float HatchX=-3.585f;
+        internal static readonly Vector3 WindowAim=new Vector3(HatchX,1.29f,-2.45f);
+        internal Collider WindowTarget {get; private set;}
+        Transform plainPane,hatch,sash,windowCup;
+        DriverPose windowBuyer;
+        bool hatchOpen,windowPending,departing,carrying;
+        float hatchSlide,walked,waited,pickup;
+        int buyerStyle;
+
+        void BuildWindow()
+        {
+            hatch=Group(root,"Coffee hatch",new Vector3(HatchX,0,-2.552f));
+            var hit=hatch.gameObject.AddComponent<BoxCollider>();
+            hit.center=new Vector3(0,1.42f,.098f);
+            hit.size=new Vector3(.641f,.942f,.078f);
+            hit.isTrigger=true;
+            WindowTarget=hit;
+
+            Detail(hatch,"Lower light",0,.72f,0,.664f,.544f,.01f,Glazing);
+            Detail(hatch,"Shelf",0,1.004f,-.016f,.704f,.046f,.49f,Oak,.007f);
+            Detail(hatch,"Service mat",-.05f,1.03f,-.139f,.38f,.006f,.21f,Rubber,.003f);
+            Detail(hatch,"Slide track",.346f,1.05f,-.093f,1.36f,.045f,.038f,Dark,.004f);
+            foreach(float x in new[]{-.251f,.251f})
+            {
+                Detail(hatch,"Support",x,.89f,.123f,.032f,.231f,.022f,Frame,.004f);
+                Detail(hatch,"Brace",x,.888f,.171f,.026f,.2f,.019f,Frame,.003f,31);
+                Round(hatch,"Fixing",x,.797f,.136f,.013f,.009f,Alloy);
+            }
+            // Nested paper cups stay indoors, clear of the moving pane.
+            Loft(hatch,"Hatch stack","F2E4CB",1,S(1.027f,.064f,.064f),S(1.18f,.093f,.093f))
+                .localPosition=new Vector3(.218f,0,.129f);
+            for(int i=0;i<6;i++)
+                Round(hatch,"Rim",.218f,1.137f+i*.009f,.129f,.095f,.005f,Porcelain,0);
+            Batch(hatch,"Coffee hatch");
+
+            sash=Group(hatch,"Coffee sash",Vector3.zero);
+            Detail(sash,"Sliding glass",0,1.587f,-.093f,.658f,1.03f,.01f,Glazing);
+            foreach(int side in new[]{-1,1})
+                Detail(sash,"Stile",side*.319f,1.587f,-.093f,.029f,1.04f,.025f,Frame,.004f);
+            Detail(sash,"Bottom rail",0,1.088f,-.093f,.655f,.034f,.026f,Dark,.004f);
+            Detail(sash,"Latch",-.307f,1.245f,-.069f,.043f,.155f,.03f,Alloy,.005f);
+            Batch(sash,"Coffee sash");
+        }
+
+        internal void RefreshWindow(bool installed,bool open,bool pending,int style)
+        {
+            if(!installed)
+            {
+                if(hatch && hatch.gameObject.activeSelf)
+                {
+                    hatch.gameObject.SetActive(false);
+                    plainPane.gameObject.SetActive(true);
+                    hatchSlide=0;
+                    sash.localPosition=Vector3.zero;
+                    hatchOpen=windowPending=false;
+                    RemoveWindowBuyer();
+                }
+                return;
+            }
+            if(!hatch) BuildWindow();
+            if(!hatch.gameObject.activeSelf) hatch.gameObject.SetActive(true);
+            if(plainPane.gameObject.activeSelf) plainPane.gameObject.SetActive(false);
+            hatchOpen=open;
+            windowPending=open && pending;
+            buyerStyle=Mathf.Abs(style%3);
+            if(!windowPending && windowBuyer) departing=true;
+        }
+
+        void RemoveWindowBuyer()
+        {
+            if(windowBuyer)
+            {
+                windowBuyer.gameObject.SetActive(false);
+                Object.Destroy(windowBuyer.gameObject);
+                windowBuyer=null;
+            }
+            walked=waited=pickup=0;
+            carrying=departing=false;
+        }
+
+        // Walk between the rack and the projecting brickwork, turn a quarter
+        // circle around the corner, then approach the ledge facing the player.
+        const float StartX=-10.51f, LaneZ=-4.15f, BendRadius=.43f;
+        const float WindowRun=HatchX-BendRadius-StartX, WindowCurve=BendRadius*Mathf.PI*.5f;
+        const float WalkLength=WindowRun+WindowCurve+.55f;
+        internal bool WindowReady => windowPending && !departing && windowBuyer && walked>=WalkLength && hatchSlide>=1;
+
+        void TickWindow(float dt)
+        {
+            if(!hatch || !hatch.gameObject.activeSelf) return;
+            hatchSlide=Mathf.MoveTowards(hatchSlide,hatchOpen?1:0,dt*1.6f);
+            sash.localPosition=Vector3.right*Mathf.SmoothStep(0,.692f,hatchSlide);
+            if(!windowBuyer)
+            {
+                if(!windowPending) return;
+                var actor=Customer(new Vector3(StartX,0,LaneZ),buyerStyle);
+                actor.name="Window customer";
+                actor.localRotation=Quaternion.LookRotation(Vector3.right);
+                windowBuyer=actor.GetComponent<DriverPose>();
+                var shade=new Contacts();
+                shade.Patch(0,.005f,0,.291f,.45f,.13f,.21f,.52f);
+                PlaceContacts(actor,"Pedestrian shadow",shade);
+            }
+
+            var body=windowBuyer.transform;
+            if(carrying) pickup=Mathf.Min(1,pickup+dt*1.4f);
+            if(walked>=WalkLength && (!departing || (carrying && pickup<1)))
+                windowBuyer.OnStandby(waited+=dt);
+            else
+            {
+                float angle=Mathf.Clamp(walked-WindowRun,0,WindowCurve)/BendRadius;
+                var forward=new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle));
+                var heading=Quaternion.LookRotation(departing?-forward:forward);
+                body.localRotation=Quaternion.RotateTowards(body.localRotation,heading,dt*265);
+                float step=1.31f*dt;
+                if(Quaternion.Angle(body.localRotation,heading)>5) step=0;
+                float next=Mathf.MoveTowards(walked,departing?0:WalkLength,step);
+                if(departing && next<=0) { RemoveWindowBuyer(); return; }
+                windowBuyer.Stride(Mathf.Abs(next-walked));
+                walked=next;
+                angle=Mathf.Clamp(walked-WindowRun,0,WindowCurve)/BendRadius;
+                body.localPosition=new Vector3(StartX+Mathf.Min(walked,WindowRun)+BendRadius*Mathf.Sin(angle),0,
+                    LaneZ+BendRadius*(1-Mathf.Cos(angle))+Mathf.Max(0,walked-WindowRun-WindowCurve));
+            }
+            if(carrying) CarryWindowCup();
+        }
+
+        internal void HandOffWindowCup()
+        {
+            if(!WindowReady) return;
+            carrying=departing=true;
+            windowCup=Group(windowBuyer.transform,"Window cup",Vector3.zero);
+            Loft(windowCup,"Tapered paper","F2E4CB",1,S(0,.061f,.061f),S(.111f,.088f,.088f));
+            Loft(windowCup,"Kraft sleeve","BA8051",1,S(.042f,.074f,.074f),S(.084f,.085f,.085f));
+            Round(windowCup,"Rim",0,.112f,0,.094f,.008f,Dark,0);
+            Round(windowCup,"Lid",0,.119f,0,.087f,.01f,Dark,0);
+            Batch(windowCup,"Handed coffee");
+            CarryWindowCup();
+        }
+
+        // Keep the drink upright through the turn. Override just the carrying
+        // arm after the normal stride so the shoes still plant at the same pace.
+        void CarryWindowCup()
+        {
+            var arm=windowBuyer.limbs[1];
+            var chest=windowBuyer.spine;
+            var shoulder=chest.localPosition+chest.localRotation*new Vector3(.188f,.466f,.025f);
+            var lift=Mathf.SmoothStep(0,1,pickup);
+            var drink=Vector3.Lerp(new Vector3(.108f,1.034f,.457f),
+                new Vector3(.184f,1.116f+.25f*(shoulder.y-1.41f),.338f),lift);
+            drink.y+=.062f*Mathf.Sin(Mathf.PI*lift);
+            windowCup.localPosition=drink;
+            var palm=drink+new Vector3(.042f,.064f,-.024f);
+            var wrist=palm-Vector3.forward*.113f;
+            var axis=wrist-shoulder;
+            float along=(axis.sqrMagnitude+.297f*.297f-.264f*.264f)/(2*axis.magnitude);
+            var pole=Vector3.ProjectOnPlane(new Vector3(.34f,-1,-.62f),axis).normalized;
+            var elbow=shoulder+axis.normalized*along+pole*Mathf.Sqrt(Mathf.Max(0,.297f*.297f-along*along));
+            arm.upper.SetLocalPositionAndRotation(elbow,Quaternion.FromToRotation(Vector3.up,shoulder-elbow));
+            arm.lower.SetLocalPositionAndRotation(wrist,Quaternion.FromToRotation(Vector3.up,elbow-wrist));
+            arm.upper.localScale=arm.lower.localScale=Vector3.one;
+            arm.hand.SetLocalPositionAndRotation(palm,Quaternion.Euler(0,-11,0));
+        }
+
         // The public footpath is beyond the guard rail. A single pooled passer-by
         // turns out of sight behind the brick returns, never entering the guest flow.
         DriverPose pedestrian;
@@ -230,15 +398,18 @@ namespace Club
         internal void ShowStreet(bool visible)
         {
             if(pedestrian) pedestrian.gameObject.SetActive(visible && streetWait<=0);
+            if(!visible) RefreshWindow(false,false,false,0);
         }
 
         internal void TickStreet(float dt)
         {
             if(dt<=0) return;
+            TickWindow(dt);
             if(streetWait>0)
             {
                 streetWait-=dt;
-                if(streetWait>0) return;
+                TickWindow(dt);
+            if(streetWait>0) return;
                 dt=-streetWait;
                 if(!pedestrian)
                 {
