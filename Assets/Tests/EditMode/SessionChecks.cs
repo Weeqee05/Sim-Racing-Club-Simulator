@@ -403,6 +403,49 @@ namespace Club.Tests
             Check(s.OrderTelemetry(0) && !s.OrderCoffee() && s.CancelTelemetry() && s.Valid());
         }
 
+        static ClubState EmptyMachine()
+        {
+            var s=WithBudgetRig();
+            Check(!s.OrderBulkCoffee() && s.OrderCoffee() && s.Receive() && s.Unpack() && s.FitCoffee());
+            Check(!s.CanOrderBulkCoffee && s.SetCoffeePrice(8) && s.SetWindowOpen(true));
+            for(int i=0;i<7;i++)
+            {
+                if(s.stations[0].NeedsCleaning) Check(s.Clean(0));
+                if(s.NextGuest.needsDirect) s.missingDirect++;
+                Check(s.TryCheckIn(0) && s.Seat(0));
+                if(i<5) Check(s.ServeWindow());
+                s.Advance(s.RideSeconds);
+            }
+            Check(s.ServeWindow() && s.CoffeeStock==0 && s.Valid());
+            return s;
+        }
+
+        [NUnit.Framework.Test]
+        public void BulkRefundCarriesExactChargeAcrossDays()
+        {
+            var s=EmptyMachine();
+            int cash=s.money;
+            Check(s.OrderBulkCoffee() && s.money==cash-60 && !s.OrderCoffee() && !s.OrderBulkCoffee());
+            Check(s.EndAdmissions() && s.StartNextDay());
+            s=ReloadState(s);
+            Check(s.BulkCoffeePending && s.CoffeeOrderCost==60 && s.CancelCoffee() && !s.CancelCoffee());
+            Check(s.TodayCoffeeSpent==-60 && s.money==cash && s.CoffeeOrderCost==36 && s.Valid());
+        }
+
+        [NUnit.Framework.Test]
+        public void BulkBoxFillsTwoBatchesAndRejectsForgedDiscounts()
+        {
+            var s=EmptyMachine();
+            Check(s.OrderBulkCoffee() && s.Receive() && s.Unpack() && s.FitCoffee() && !s.FitCoffee());
+            s=ReloadState(s);
+            Check(s.BulkCoffeeOrders==1 && s.CoffeeSpent==300 && s.CoffeeStock==24 && !s.CanOrderCoffee);
+            s.coffee.bulkPending=true;
+            Check(!s.Valid());
+            s.coffee.bulkPending=false;
+            s.coffee.bulkOrders++;
+            s.money+=12;
+            Check(!s.Valid());
+        }
         [NUnit.Framework.Test]
         public void CoffeeDemandAndRestockSurviveReload()
         {

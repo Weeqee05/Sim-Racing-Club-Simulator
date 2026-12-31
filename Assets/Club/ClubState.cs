@@ -83,14 +83,17 @@ namespace Club
     [Serializable]
     public struct CoffeeLedger
     {
+        // Bulk boxes count as two v1 batches, with one discount.
+        public int bulkOrders;
+        public bool bulkPending;
         public int batches, small, regular, large;
         public bool pending;
         public WindowLedger window;
         internal int DriverSold => small+regular+large;
         internal int Sold => DriverSold+window.Sold;
         internal int Stock => (int)(12L*batches-Sold);
-        internal int OrderCost => batches==0 ? 240 : 36;
-        internal long Spent => (batches==0 ? 0 : 240+(batches-1)*36L)+(pending ? OrderCost : 0);
+        internal int OrderCost => bulkPending ? 60 : batches==0 ? 240 : 36;
+        internal long Spent => (batches==0 ? 0 : 240+(batches-1)*36L-bulkOrders*12L)+(pending ? OrderCost : 0);
         internal long Revenue => small*8L+regular*12L+large*16L+window.Revenue;
         internal void Sell(int price)
         {
@@ -102,7 +105,9 @@ namespace Club
         {
             long sold=(long)small+regular+large;
             long stock=12L*batches-sold-window.Sold;
-            return batches>=0 && small>=0 && regular>=0 && large>=0 && sold<=sessions &&
+            return bulkOrders>=0 && (bulkOrders==0 || 2L*bulkOrders<batches) &&
+                (!bulkPending || (pending && batches>0 && stock==0)) &&
+                batches>=0 && small>=0 && regular>=0 && large>=0 && sold<=sessions &&
                 sold+window.Sold<=int.MaxValue && (window.offers==0 || batches>0) &&
                 stock>=0 && stock<=(pending ? 12 : 24);
         }
@@ -258,6 +263,10 @@ namespace Club
 
         public bool CoffeeInstalled => coffee.batches>0;
         public bool CoffeePending => coffee.pending;
+        public bool BulkCoffeePending => coffee.bulkPending;
+        public int BulkCoffeeOrders => coffee.bulkOrders;
+        public int CoffeeOrderCost => coffee.OrderCost;
+        public bool CanOrderBulkCoffee => CoffeeInstalled && CoffeeStock==0 && money>=60 && CanOrderCoffee;
         public int CoffeeStock => coffee.Stock;
         public int CoffeePrice => drinkPrice;
         public int CoffeeSold => coffee.Sold;
@@ -277,9 +286,13 @@ namespace Club
             return true;
         }
 
-        public bool OrderCoffee()
+        public bool OrderCoffee() => StartCoffeeOrder(false);
+        public bool OrderBulkCoffee() => StartCoffeeOrder(true);
+
+        bool StartCoffeeOrder(bool bulk)
         {
-            if(!CanOrderCoffee) return false;
+            if(!(bulk ? CanOrderBulkCoffee : CanOrderCoffee)) return false;
+            coffee.bulkPending=bulk;
             money-=coffee.OrderCost;
             coffee.pending=true;
             delivery=Delivery.InTransit;
@@ -292,7 +305,7 @@ namespace Club
         {
             if(!CoffeeShipment || money>int.MaxValue-coffee.OrderCost) return false;
             money+=coffee.OrderCost;
-            coffee.pending=false;
+            coffee.pending=coffee.bulkPending=false;
             transitElapsed=0;
             delivery=Delivery.None;
             return true;
@@ -301,8 +314,10 @@ namespace Club
         public bool FitCoffee()
         {
             if(!CoffeeShipment || delivery!=Delivery.Kit || CoffeeStock>12) return false;
-            coffee.batches++;
-            coffee.pending=false;
+            if(BulkCoffeePending && (!CoffeeInstalled || CoffeeStock!=0)) return false;
+            coffee.batches+=BulkCoffeePending ? 2 : 1;
+            if(BulkCoffeePending) coffee.bulkOrders++;
+            coffee.pending=coffee.bulkPending=false;
             delivery=Delivery.None;
             return true;
         }
@@ -314,7 +329,9 @@ namespace Club
                 (windowOpen && (closed || !CoffeeInstalled)) ||
                 (windowPending && (!windowOpen || CoffeeStock<=0))) return false;
             if(!DrinkPriceAllowed(CoffeePrice) || !coffee.Valid(paidVisits) || !startCoffee.Valid(startPaid) ||
-                coffee.batches<startCoffee.batches || coffee.small<startCoffee.small ||
+                coffee.bulkOrders<startCoffee.bulkOrders ||
+                coffee.batches-startCoffee.batches<2L*(coffee.bulkOrders-startCoffee.bulkOrders) ||
+                coffee.small<startCoffee.small ||
                 coffee.regular<startCoffee.regular || coffee.large<startCoffee.large ||
                 coffee.DriverSold-startCoffee.DriverSold>TodaySessions) return false;
             if(startCoffee.Spent>0 && (completedDays==0 || startEquipment<FirstRigCost)) return false;
