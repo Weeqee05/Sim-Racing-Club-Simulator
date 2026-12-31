@@ -331,6 +331,10 @@
 #coffee-actions Button { width: 212px; margin-left: 12px; }
 #coffee-refund { color: #8c4327; }
 .annex-copy { white-space: normal; color: var(--quiet); height: 98px; }
+#staff-roles Button { width: 49%; min-width: 0; height: 42px; padding: 0 8px; -unity-text-align: middle-center; }
+#staff-roles Button.selected { background-color: var(--blue); color: white; }
+#staff-roles Button:focus { border-width: 2px; border-color: #06294b; }
+#staff-roles Button:disabled { opacity: 0.75; }
 .staff-sheet .shift-line { height: 47px; }
 .staff-sheet .attention { color: #8c4327; }
 .staff-copy, .staff-status { white-space: normal; color: var(--quiet); height: 58px; }
