@@ -1333,7 +1333,7 @@ namespace Club
             long refills=(afterStock+caseMargin-1)/caseMargin;
             long cups=(deficit+refills*36+price-1)/price;
             string forecast=deficit<=0?T("Кофемашина окупилась","Machine paid off"):
-                T("До окупаемости с учётом закупок, чашек   ","Cups to break even incl. refills   ")+cups;
+                T("Чашек до окупаемости без скидок и зарплат   ","Break-even cups excl. discounts and wages   ")+cups;
             var question=Write(supply,forecast,18,"",bold);
             question.name="coffee-projection";
             string prediction=question.text;
@@ -1364,13 +1364,13 @@ namespace Club
                 Mark(button,"check",17,Color.white).AddToClassList("tick");
                 Write(choice,interested+T(" из 6 гостей"," of 6 guests"),16,"coffee-count");
             }
-            Write(sales,T("Спрос водителей зависит от бюджета после заезда и T1. Цена единая для всех.",
-                "Drivers pay for the ride and T1 first. Walk-ups pay the same price per cup."),17,"coffee-note");
+            Write(sales,T("Водители сначала оплачивают заезд и T1. В окне возможна разовая скидка.",
+                "Drivers pay for the ride and T1 first. Walk-ups can get a one-off discount."),17,"coffee-note");
             Line(sales,"coffee-sold",T("Продано чашек","Cups sold"),sold.ToString());
             Line(sales,"coffee-revenue",T("Выручка","Revenue"),"$"+revenue);
             Line(sales,"window-sales",T("В том числе через окно","Window sales included"),state.WindowSold+"   ·   $"+state.WindowRevenue);
             Line(sales,"coffee-spent",T("Машина и закупки","Machine and supplies"),"$"+spent);
-            Line(sales,"coffee-net",T("Итог по кофе","Net earnings"),
+            Line(sales,"coffee-net",T("До зарплат","Before wages"),
                 (revenue<spent?"−$":revenue>spent?"+$":"$")+Math.Abs(revenue-spent),true);
 
             void Offer()

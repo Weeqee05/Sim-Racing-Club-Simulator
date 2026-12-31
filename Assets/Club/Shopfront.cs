@@ -87,7 +87,9 @@ namespace Club
             CityBike(pavement);
             Avenue(pavement);
             Spot("Canopy key",new Vector3(-1.14f,2.48f,-3.32f),new Vector3(-.83f,0,-3.95f),"FFE5C8",4.5f,112,true);
-            Spot("Window fill",new Vector3(-2.89f,2.13f,-2.75f),new Vector3(-2.57f,.68f,-.87f),"B6D8FF",3.7f,105,false);
+            // Place the fill behind the glass, under the pelmet. A light in front
+            // of both panes produced a white hotspot next to the open hatch.
+            Spot("Window fill",new Vector3(-2.89f,2.17f,-2.394f),new Vector3(-2.8f,.72f,-.86f),"C6DCFF",2.65f,112,false);
             Spot("Twilight",new Vector3(-3.52f,3.52f,-6.78f),new Vector3(-3.34f,.18f,-4.75f),"BDD7FF",13.2f,123,true);
             Spot("Porch bounce",new Vector3(-1.43f,2.165f,-2.19f),new Vector3(-1.1f,1.12f,-3.42f),"F8E8DB",1.72f,110,false);
         }
@@ -423,13 +425,23 @@ namespace Club
             else reach=lastReach*Mathf.SmoothStep(1,0,(Time.time-releaseTime)/.55f);
 
             barista.OnStandby(Time.time);
+            if(!serving && reach<=0) return;
             barista.spine.localRotation*=Quaternion.Euler(11*reach,0,0);
             barista.head.localRotation*=Quaternion.Euler(9+(serving?16*(1-reach):0),0,0);
             var drink=Vector3.Lerp(new Vector3(.084f,1.028f,.351f),body.InverseTransformPoint(ExchangePoint),reach);
             drink.y+=.074f*Mathf.Sin(Mathf.PI*reach);
             serviceCup.localPosition=drink;
             var palm=drink+new Vector3(.048f,.065f,-.022f);
-            HoldCup(barista,palm);
+            if(!serving)
+            {
+                // Ease the wrist back to its resting stance after releasing the cup.
+                float recover=Mathf.SmoothStep(0,1,(Time.time-releaseTime)/.55f);
+                var hand=barista.limbs[1].hand;
+                var rest=hand.localRotation;
+                HoldCup(barista,Vector3.Lerp(palm,hand.localPosition,recover));
+                hand.localRotation=Quaternion.Slerp(hand.localRotation,rest,recover);
+            }
+            else HoldCup(barista,palm);
         }
 
         Transform TakeawayCup(Transform parent,string label)
