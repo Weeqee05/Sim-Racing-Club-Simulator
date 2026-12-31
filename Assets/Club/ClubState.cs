@@ -215,13 +215,15 @@ namespace Club
             return true;
         }
 
-        public bool ServeWindow()
+        public bool ServeWindow(bool matchBudget=false)
         {
+            if(matchBudget && CoffeePrice<=WindowBudget) return false;
+            int price=matchBudget ? WindowBudget : CoffeePrice;
             if(!windowPending || !windowOpen || closed || CoffeeStock<=0 ||
-                !DrinkPriceAllowed(CoffeePrice) || CoffeePrice>WindowBudget ||
-                money>int.MaxValue-ReservedRefund-CoffeePrice) return false;
-            coffee.window.Sell(CoffeePrice);
-            money+=CoffeePrice;
+                !DrinkPriceAllowed(price) || price>WindowBudget ||
+                money>int.MaxValue-ReservedRefund-price) return false;
+            coffee.window.Sell(price);
+            money+=price;
             windowPending=false;
             return true;
         }

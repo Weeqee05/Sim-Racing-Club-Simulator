@@ -837,10 +837,10 @@ namespace Club
             Vector3 axis = new Vector3(Input.GetAxisRaw("Horizontal"),0,Input.GetAxisRaw("Vertical"));
             speedY = body.isGrounded ? -2 : Mathf.Max(-12,speedY - dt*20);
             body.Move((Quaternion.Euler(0,yaw,0) * Vector3.ClampMagnitude(axis,1)*3 + Vector3.up*speedY)*dt);
-            Act(dt, Input.GetKeyDown(KeyCode.E), Input.GetMouseButtonDown(0),Input.GetKeyDown(KeyCode.Q));
+            Act(dt, Input.GetKeyDown(KeyCode.E), Input.GetMouseButtonDown(0),Input.GetKeyDown(KeyCode.Q),Input.GetKeyDown(KeyCode.F));
         }
 
-        internal void Act(float dt, bool use, bool install,bool decline=false)
+        internal void Act(float dt, bool use, bool install,bool decline=false,bool matchBudget=false)
         {
             if (page != Page.Playing || DeskMoving) return;
             room.ShowCoffee(state.CoffeeInstalled,state.CoffeeStock);
@@ -862,7 +862,7 @@ namespace Club
             }
             if(placing) StopWipe();
             showingRateHint=overHatch=false;
-            string hint = placing ? Placement(install) : Interact(dt,use,decline);
+            string hint = placing ? Placement(install) : Interact(dt,use,decline,matchBudget);
             if(page!=Page.Playing) return;
             MarkCleaning();
             ui.Status("$" + state.money,state.Day,state.closed,state.visits.Count + "/" +
@@ -909,7 +909,7 @@ namespace Club
             return desk.Length==0 ? window : desk+"\n"+window;
         }
 
-        string WindowSale(bool use,bool decline)
+        string WindowSale(bool use,bool decline,bool matchBudget)
         {
             if(!state.WindowOpen) return state.closed ? "" : T("Откройте окно на ПК в разделе «Кофе»","Open the window under Coffee on the PC");
             if(!AtWindow)
@@ -920,10 +920,11 @@ namespace Club
                     T("Окно открыто   ·   Нет заказа","Window open   ·   No order");
             }
             bool affordable=state.CoffeePrice<=state.WindowBudget;
-            if(!use && !decline)
+            bool discount=matchBudget && !use && !decline && !affordable;
+            if(!use && !decline && !discount)
             {
                 string action=affordable ? T("E    Подать кофе за $","E    Sell coffee for $")+state.CoffeePrice :
-                    T("E    Изменить цену   ·   Бюджет $","E    Change price   ·   Budget $")+state.WindowBudget;
+                    T("E    Общая цена      F    Разово за $","E    Set price      F    Sell once for $")+state.WindowBudget;
                 return action+T("      Q    Отказать","      Q    Decline");
             }
             if(use && !affordable)
@@ -932,12 +933,13 @@ namespace Club
                 Navigate(Page.Coffee);
                 return "";
             }
-            if(use)
+            if(use || discount)
             {
-                if(!state.ServeWindow()) return T("Продажа недоступна","Cannot complete sale");
+                int charged=discount ? state.WindowBudget : state.CoffeePrice;
+                if(!state.ServeWindow(discount)) return T("Продажа недоступна","Cannot complete sale");
                 room.HandOffWindowCup();
                 room.ShowCoffee(true,state.CoffeeStock);
-                windowReceipt=T("Кофе с собой   +$","Takeaway coffee   +$")+state.CoffeePrice+
+                windowReceipt=T("Кофе с собой   +$","Takeaway coffee   +$")+charged+
                     T("   ·   Осталось ","   ·   Stock ")+state.CoffeeStock;
             }
             else
@@ -1027,7 +1029,7 @@ namespace Club
         }
 
         bool overMachine, coffeeFromCounter;
-        string Interact(float dt,bool use,bool decline)
+        string Interact(float dt,bool use,bool decline,bool matchBudget)
         {
             overMachine=false;
             if(Physics.Raycast(transform.position,transform.forward,out var hit,2.4f))
@@ -1036,7 +1038,7 @@ namespace Club
                 {
                     StopWipe();
                     overHatch=true;
-                    return WindowSale(use,decline);
+                    return WindowSale(use,decline,matchBudget);
                 }
                 if((state.CoffeeInstalled && hit.collider==room.CoffeeTarget) ||
                     (!state.CoffeeInstalled && state.CoffeePending && state.delivery==Delivery.Kit && room.AtCoffeeBay(hit)))

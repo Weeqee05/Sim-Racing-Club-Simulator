@@ -1229,7 +1229,7 @@ namespace Club
             {
                 windowStatus=T("Бюджет $","Budget $")+state.WindowBudget+
                     (stock==1 ? T("   ·   Последняя порция отложена","   ·   Last cup reserved") : "")+"\n"+
-                    (price>state.WindowBudget ? T("Снизьте цену или откажите у окна (Q).","Lower the price or decline at the window (Q).") :
+                    (price>state.WindowBudget ? T("У окна F — разовая скидка, Q — отказ.","At window F discounts one cup, Q declines.") :
                     T("Выдать за $","Serve for $")+price+T(" у окна справа от двери (E)."," at the window right of the door (E)."));
             }
             else if(stock==0) windowStatus=T("Нет порций. Пополните запас для выдачи.","Out of coffee. Restock to serve walk-ups.");
