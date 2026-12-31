@@ -1551,6 +1551,7 @@ namespace Club.Tests
                 game.Act(game.Current.DeliverySeconds,false,false);
                 var box=GameObject.Find("Delivery").transform;
                 Aim(eye,new(-1.83f,.03f,1.23f),box.position);
+                game.Act(0,false,false);
                 yield return Capture("CoffeeBox24");
                 Aim(eye,new(-1.26f,.03f,1.12f),box.position);
                 game.Act(0,true,false);
