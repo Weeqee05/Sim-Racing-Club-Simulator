@@ -332,7 +332,6 @@ namespace Club
                     if(page!=Page.Coffee || !state.SetWindowOpen(open)) return;
                     windowReceiptUntil=0;
                     Navigate(Page.Coffee);
-                    ui.FocusControl("window-toggle");
                 });
         }
 
@@ -422,6 +421,9 @@ namespace Club
             string detail=closing?T("Вернитесь в зал, чтобы завершить оплаченные сеансы.","Return to the floor to finish paid sessions."):
                 state.closed?T("До открытия можно заказать оборудование. Покупки войдут в этот день.",
                     "You can still order equipment. Costs count toward this day until you reopen."):
+                state.WindowPending ? (room.Approaching ?
+                    T("После закрытия гость уйдёт, а заказ у окна отменится.","Closing turns the guest away and cancels the takeaway order.") :
+                    T("У окна ждут кофе. Закрытие смены отменит заказ.","A takeaway order is waiting. Closing cancels it.")) :
                 room.Approaching?T("Гость ещё не оплатил сеанс. Если закрыть клуб сейчас, он уйдёт.",
                     "A guest is arriving. Closing now will turn them away without a charge."):
                 T("После закрытия новые гости не придут. Оплаченные сеансы продолжатся.",
@@ -897,7 +899,7 @@ namespace Club
         string windowReceipt;
         internal bool AtWindow => state.WindowPending && room.WindowReady;
         void RefreshHatch(bool show) => room.RefreshWindow(show && state.CoffeeInstalled,
-            show && state.WindowOpen,show && state.WindowPending,state.WindowSold%3);
+            show && state.WindowOpen,show && state.WindowPending,state.coffee.window.offers%3);
 
         string GuestStatus()
         {
