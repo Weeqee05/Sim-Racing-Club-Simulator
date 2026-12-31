@@ -1063,7 +1063,8 @@ namespace Club
         }
 
         public void Staff(string funds,ClubState state,int wage,bool hired,int services,string status,
-            Action hire,Action cancel,int waitingGuests=0)
+            Action hire,Action cancel,int waitingGuests=0,
+            bool barista=false,Action<bool> selectRole=null,Action hireBarista=null)
         {
             var row=Catalogue(T("Персонал","Staff"),funds,T("День ","Day ")+state.Day+
                 T("   ·   Одна смена до начала следующего дня. Без автопродления.",
@@ -1076,31 +1077,72 @@ namespace Club
                 Write(line,caption,18);
                 Write(line,value,21,style,bold).name=id;
             }
-            int ready=0,dirty=0,desk=0,standard=0,direct=0;
-            for(int i=0;i<state.stations.Count;i++)
+            var roles=Box(job,"row between","staff-roles");
+            void Role(bool coffee,string id,string caption)
             {
-                if(state.Available(i)) ready++;
-                if(state.stations[i].NeedsCleaning) dirty++;
-                if(state.IsBudgetRig(i)) desk=state.Rate(i);
-                else if(state.IsDirect(i) || state.stations[i].equipment==Equipment.Pending) direct=state.PremiumPrice;
-                else standard=state.Rate(i);
+                var tab=AddButton(roles,id,caption,()=>
+                {
+                    if(roles.panel==null || coffee==barista || cancelStaffReview!=null || selectRole==null) return;
+                    selectRole(coffee);
+                    FocusControl(id);
+                },selectRole!=null);
+                tab.EnableInClassList("selected",coffee==barista);
             }
-            Write(job,T("Техник по уборке","Cleaning technician"),23,"shift-caption",bold);
-            Write(job,T($"Чистит руль и кресло после каждых {Station.CleaningInterval} сеансов. Работает и после закрытия.",
-                $"Cleans each wheel and seat every {Station.CleaningInterval} sessions, even after closing."),18,"staff-copy");
-            Line(job,T("Свободных мест","Stations ready"),ready.ToString(),"staff-ready");
-            Line(job,T("Нужна уборка","Stations to clean"),dirty.ToString(),"staff-queue",dirty>0?"attention":"");
-            Line(job,T("Гостей в очереди","Guests waiting"),waitingGuests.ToString(),"staff-waiting");
-            Line(job,T("Уборок за смену","Cleanings by technician"),services.ToString(),"staff-services");
-            Spacer(job);
+            Role(false,"staff-tech",T("Техник","Technician"));
+            Role(true,"staff-barista",T("Бариста","Barista"));
             bool available=state.CanHireAttendant;
-            if(!hired)
-                status=dirty>0 && waitingGuests>0 && ready==0 && available?
-                    T("Гость ждёт. Уберите место сами (E) или наймите техника.",
-                      "A guest is waiting. Clean a station yourself (E) or hire a technician."):
-                    dirty>0?T("Для ручной уборки нажмите E у места.","Press E at a station to clean it yourself."):
-                    state.stations.Count>0?T("Сейчас уборка не нужна.","No cleaning needed right now."):"";
-            Write(job,status,19,"staff-status",bold).name="staff-status";
+            int desk=0,standard=0,direct=0;
+            if(barista)
+            {
+                wage=ClubState.BaristaWage;
+                hired=state.BaristaHired;
+                hire=hireBarista;
+                available=state.CanHireBarista && hire!=null;
+                Write(job,T("Откроет окно и выдаст кофе через 4 с. При необходимости снизит цену до бюджета гостя.",
+                    "Opens the window and serves after 4 s. Discounts the cup to match each guest’s budget if needed."),18,"staff-copy");
+                Line(job,T("Продажи в окне за всё время","All-time window sales"),state.WindowSold.ToString(),"barista-window");
+                Line(job,T("Порций в запасе","Servings in stock"),state.CoffeeStock.ToString(),"barista-stock",state.CoffeeStock==0?"attention":"");
+                Line(job,T("Продажи бариста сегодня","Cups sold by barista today"),state.TodayBaristaSales.ToString(),"barista-sales");
+                Line(job,T("Выручка бариста сегодня","Barista revenue today"),"$"+state.TodayBaristaRevenue,"barista-revenue");
+                Spacer(job);
+                status=!state.CoffeeInstalled?T("Установите кофемашину.","Install a coffee machine."):
+                    state.WindowSold<ClubState.BaristaUnlock?
+                        T($"Продайте кофе через окно: {state.WindowSold} из {ClubState.BaristaUnlock}.",
+                          $"Sell coffee at the window: {state.WindowSold} of {ClubState.BaristaUnlock}."):
+                    state.closed?T("Клуб закрыт.","Club closed."):
+                    state.CoffeeStock==0?T("Пополните запас кофе.","Restock coffee."):
+                    !hired?T("До найма обслуживайте окно сами.","Serve at the window yourself until you hire."):
+                    !state.WindowOpen?T("Окно закрыто. Откройте в разделе «Кофе».","Window closed. Reopen it in Coffee."):
+                    state.WindowPending?T("Гость у окна. Можно выдать кофе вручную.","Guest waiting. You can still serve manually."):
+                    T("Бариста на смене. Окно открыто.","Barista on duty. Window open.");
+                Write(job,status,19,"staff-status",bold).name="barista-status";
+            }
+            else
+            {
+                int ready=0,dirty=0;
+                for(int i=0;i<state.stations.Count;i++)
+                {
+                    if(state.Available(i)) ready++;
+                    if(state.stations[i].NeedsCleaning) dirty++;
+                    if(state.IsBudgetRig(i)) desk=state.Rate(i);
+                    else if(state.IsDirect(i) || state.stations[i].equipment==Equipment.Pending) direct=state.PremiumPrice;
+                    else standard=state.Rate(i);
+                }
+                Write(job,T($"Чистит руль и кресло после каждых {Station.CleaningInterval} сеансов. Работает и после закрытия.",
+                    $"Cleans each wheel and seat every {Station.CleaningInterval} sessions, even after closing."),18,"staff-copy");
+                Line(job,T("Свободных мест","Stations ready"),ready.ToString(),"staff-ready");
+                Line(job,T("Нужна уборка","Stations to clean"),dirty.ToString(),"staff-queue",dirty>0?"attention":"");
+                Line(job,T("Гостей в очереди","Guests waiting"),waitingGuests.ToString(),"staff-waiting");
+                Line(job,T("Уборок за смену","Cleanings by technician"),services.ToString(),"staff-services");
+                Spacer(job);
+                if(!hired)
+                    status=dirty>0 && waitingGuests>0 && ready==0 && available?
+                        T("Гость ждёт. Уберите место сами (E) или наймите техника.",
+                          "A guest is waiting. Clean a station yourself (E) or hire a technician."):
+                        dirty>0?T("Для ручной уборки нажмите E у места.","Press E at a station to clean it yourself."):
+                        state.stations.Count>0?T("Сейчас уборка не нужна.","No cleaning needed right now."):"";
+                Write(job,status,19,"staff-status",bold).name="staff-status";
+            }
 
             Write(pay,T("Оплата смены","Shift pay"),23,"shift-caption",bold);
             Line(pay,hired?T("Выплачено","Paid"):T("При найме","Due on hire"),"$"+wage,"staff-wage");
@@ -1110,8 +1152,24 @@ namespace Club
                 Line(pay,remaining>=0?T("Останется на счёте","Balance after hire"):T("Не хватает","Short by"),
                     "$"+Math.Abs(remaining),"staff-after",remaining<0?"attention":"");
             }
+            if(barista)
+            {
+                // Estimate over one complete cycle of window budgets, net of refills.
+                int gross=0;
+                for(int i=1;i<=3;i++)
+                {
+                    var offer=new WindowLedger{offers=i};
+                    gross+=Math.Min(state.CoffeePrice,offer.Budget);
+                }
+                int margin=gross-3*3;
+                int cups=(wage*3+margin-1)/margin;
+                Write(pay,T("Чтобы покрыть зарплату при цене $","To cover the wage at $")+state.CoffeePrice,18,"staff-estimate");
+                Write(pay,T($"Около {cups} чашек",$"About {cups} cups"),21,"",bold).name="barista-coverage";
+                Write(pay,T($"За 3 чашки: ${gross} − $9 на порции = ${margin}.",
+                    $"Per 3 cups: ${gross} − $9 in supplies = ${margin}."),18,"staff-copy");
+            }
             // Gross receipts at the next session's base rate, excluding optional sales.
-            if(state.stations.Count>0)
+            else if(state.stations.Count>0)
             {
                 Write(pay,T("Сколько сеансов покроют зарплату","Sessions to cover the wage"),18,"staff-estimate");
                 string coverage="";
@@ -1129,17 +1187,21 @@ namespace Club
             }
             string reason=hired?T("Смена оплачена.","Shift paid."):
                 state.closed?T("Для найма откройте клуб.","Open the club to hire."):
+                barista && (!state.CoffeeInstalled || state.WindowSold<ClubState.BaristaUnlock)?T("Найм пока недоступен.","Hiring not yet unlocked."):
                 state.stations.Count==0?T("Сначала установите игровое место.","Install a station first."):
                 state.money<wage?T("Недостаточно средств.","Insufficient funds."):"";
             Spacer(pay);
             var prompt=Write(pay,reason,18,"staff-copy",bold);
             prompt.name="hire-prompt";
             var actions=Box(pay,"row","hire-actions");
+            string hireId=barista?"hire-barista":"hire-staff";
+            string cancelId=barista?"cancel-barista":"cancel-hire";
             void OfferHire()
             {
                 actions.Clear();
                 prompt.text=available?T("Оплата сразу после подтверждения.","Charged on confirmation."):reason;
-                AddButton(actions,"hire-staff",hired?T("На смене","On duty"):T("Нанять на смену","Hire for shift"),
+                roles.SetEnabled(true);
+                AddButton(actions,hireId,hired?T("На смене","On duty"):T("Нанять на смену","Hire for shift"),
                     Review,available,true);
             }
             void Review()
@@ -1148,26 +1210,29 @@ namespace Club
                 var back=taskbar.Q<Button>("back");
                 string previous=back?.text;
                 if(back!=null) back.text=T("Назад","Back");
-                prompt.text=T("Нанять техника и списать $","Hire the technician and pay $")+wage+T(" сейчас?"," now?");
+                roles.SetEnabled(false);
+                prompt.text=(barista?T("Нанять бариста и списать $","Hire the barista and pay $"):
+                    T("Нанять техника и списать $","Hire the technician and pay $"))+wage+T(" сейчас?"," now?");
                 actions.Clear();
                 void Restore()
                 {
                     if(back!=null) back.text=previous;
                     OfferHire();
-                    FocusControl("hire-staff");
+                    FocusControl(hireId);
                 }
                 cancelStaffReview=Restore;
-                AddButton(actions,"confirm-hire",T("Оплатить $","Pay $")+wage,()=>
+                AddButton(actions,barista?"confirm-barista":"confirm-hire",T("Оплатить $","Pay $")+wage,()=>
                 {
                     if(cancelStaffReview!=Restore) return;
                     cancelStaffReview=null;
                     hire();
                 },true,true);
                 // A second click at the original position must never confirm a payment.
-                AddButton(actions,"cancel-hire",T("Отмена","Cancel"),cancel,true);
-                FocusControl("cancel-hire");
+                AddButton(actions,cancelId,T("Отмена","Cancel"),cancel,true);
+                FocusControl(cancelId);
             }
             OfferHire();
+            if(available) FocusControl(hireId);
         }
 
         public bool CancelCoffeeReview()
@@ -1212,7 +1277,7 @@ namespace Club
             bool open=state.WindowOpen, waiting=state.WindowPending;
             var window=Box(supply,"","window-service");
             var windowRow=Box(window,"row between");
-            Write(windowRow,T("Кофе с собой","Takeaway window"),20,"",bold);
+            Write(windowRow,state.BaristaHired?T("Бариста на смене","Barista on duty"):T("Кофе с собой","Takeaway window"),20,"",bold);
             string toggleText=waiting ? T("Закрыть и отменить","Close and cancel") :
                 open ? T("Закрыть окно","Close window") : T("Открыть окно","Open window");
             bool canToggle=setWindow!=null && (open || (installed && !state.closed));
@@ -1233,9 +1298,15 @@ namespace Club
                     T("Выдать за $","Serve for $")+price+T(" у окна справа от двери (E)."," at the window right of the door (E)."));
             }
             else if(stock==0) windowStatus=T("Нет порций. Пополните запас для выдачи.","Out of coffee. Restock to serve walk-ups.");
-            else windowStatus=(open ? T("Окно открыто. ","Open. ") : "")+
-                T("До одной заявки за заезд.\nВыдача у окна справа от двери (E).",
-                  "Up to one order per paid ride.\nServe at the window right of the door (E).");
+            else if(state.BaristaHired)
+                windowStatus=open?T("Окно открыто. Бариста выдаст кофе через 4 с.\nПри необходимости сделает скидку.",
+                    "Window open. Barista serves after 4 s.\nDiscounts the cup if needed."):
+                    T("Откройте окно для работы бариста.","Reopen the window for the barista.");
+            else windowStatus=T("До одной заявки за заезд. Выдача у окна (E).\n","Up to one order per ride. Serve at window (E).\n")+
+                (state.WindowSold<ClubState.BaristaUnlock?
+                    T($"Продажи для найма бариста: {state.WindowSold} из {ClubState.BaristaUnlock}.",
+                      $"Sales to unlock barista: {state.WindowSold} of {ClubState.BaristaUnlock}."):
+                    T("Найм бариста в разделе «Персонал».","Hire a barista in Staff."));
             Write(window,windowStatus,17,waiting && price>state.WindowBudget?"window-warning":"").name="window-status";
             Spacer(supply);
             // Break-even must cover whole future cases and count paid stock only once.
