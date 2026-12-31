@@ -96,6 +96,8 @@ namespace Club
 
         void Begin(ClubState next)
         {
+            room.RefreshWindow(false,false,false,0);
+            windowReceiptUntil=0;
             state = next;
             inClub=true;
             closingShift=state.closed && state.visits.Count>0;
@@ -183,6 +185,7 @@ namespace Club
             room.LocalizeDesk(english,state);
             room.Showcase(title);
             room.ShowCoffee(!title && state.CoffeeInstalled,state.CoffeeStock);
+            RefreshHatch(!title);
             if (title)
             {
                 transform.SetPositionAndRotation(new Vector3(-1.18f,1.37f,-.56f),Quaternion.Euler(10,40,0));
@@ -324,7 +327,13 @@ namespace Club
             }
             ui.Coffee(funds,state.CoffeeInstalled,state.CanOrderCoffee,state.CoffeeStock,state.CoffeePrice,
                 state.CoffeeSold,state.CoffeeRevenue,state.CoffeeSpent,CoffeeStatus(),BuyCoffee,state.CoffeePending?Refund:null,
-                price=>{if(page==Page.Coffee && state.SetCoffeePrice(price)) Navigate(Page.Coffee);});
+                price=>{if(page==Page.Coffee && state.SetCoffeePrice(price)) Navigate(Page.Coffee);},
+                open=>{
+                    if(page!=Page.Coffee || !state.SetWindowOpen(open)) return;
+                    windowReceiptUntil=0;
+                    Navigate(Page.Coffee);
+                    ui.FocusControl("window-toggle");
+                });
         }
 
         string CoffeeAtCounter(bool use)
@@ -454,7 +463,8 @@ namespace Club
                 ui.LedgerRow("t1-takings",T("Телеметрия T1","T1 telemetry"),
                     state.TelemetryRevenue/ClubState.TelemetryFee+" × $"+ClubState.TelemetryFee,"$"+state.TelemetryRevenue);
             if(state.CoffeeRevenue>0)
-                ui.LedgerRow("coffee-takings",T("Кофе","Coffee"),T("Продано порций   ","Cups sold   ")+state.CoffeeSold,"$"+state.CoffeeRevenue);
+                ui.LedgerRow("coffee-takings",T("Кофе","Coffee"),T("Продано порций   ","Cups sold   ")+state.CoffeeSold+
+                    (state.WindowSold>0 ? T("    В том числе с собой   $","    Including takeaway   $")+state.WindowRevenue : ""),"$"+state.CoffeeRevenue);
             ui.LedgerRow("total",T("Выручка",state.CoffeeRevenue>0?"Total revenue":"Session revenue"),T("Всего сеансов   ","Total sessions   ")+
                 state.paidVisits,"$"+state.Revenue,true);
             ui.LedgerRow("outlay",T("Оборудование","Equipment"),
@@ -825,13 +835,14 @@ namespace Club
             Vector3 axis = new Vector3(Input.GetAxisRaw("Horizontal"),0,Input.GetAxisRaw("Vertical"));
             speedY = body.isGrounded ? -2 : Mathf.Max(-12,speedY - dt*20);
             body.Move((Quaternion.Euler(0,yaw,0) * Vector3.ClampMagnitude(axis,1)*3 + Vector3.up*speedY)*dt);
-            Act(dt, Input.GetKeyDown(KeyCode.E), Input.GetMouseButtonDown(0));
+            Act(dt, Input.GetKeyDown(KeyCode.E), Input.GetMouseButtonDown(0),Input.GetKeyDown(KeyCode.Q));
         }
 
-        internal void Act(float dt, bool use, bool install)
+        internal void Act(float dt, bool use, bool install,bool decline=false)
         {
             if (page != Page.Playing || DeskMoving) return;
             room.ShowCoffee(state.CoffeeInstalled,state.CoffeeStock);
+            RefreshHatch(true);
             if(closingShift && state.visits.Count==0)
             {
                 closingShift=false;
@@ -848,13 +859,13 @@ namespace Club
                 room.HidePreview();
             }
             if(placing) StopWipe();
-            showingRateHint=false;
-            string hint = placing ? Placement(install) : Interact(dt,use);
+            showingRateHint=overHatch=false;
+            string hint = placing ? Placement(install) : Interact(dt,use,decline);
             if(page!=Page.Playing) return;
             MarkCleaning();
             ui.Status("$" + state.money,state.Day,state.closed,state.visits.Count + "/" +
                 state.stations.Count, wiping>=0 ? T("Обслуживание места ","Servicing rig ")+(wiping+1) : Objective(),
-                hint,wiping>=0?"":DeskStatus(),(state.TelemetryPending && state.delivery==Delivery.Kit) || (!placing && overMachine));
+                hint,wiping>=0?"":GuestStatus(),(state.TelemetryPending && state.delivery==Delivery.Kit) || (!placing && overMachine));
         }
 
         void MarkCleaning()
@@ -877,6 +888,64 @@ namespace Club
                     break;
                 }
             ui.ServiceMarker(0,default);
+        }
+
+        // The window shares the brewer's physical stock. Only the counter side
+        // can accept the sale, and only after the pedestrian reaches the hatch.
+        bool overHatch;
+        float windowReceiptUntil;
+        string windowReceipt;
+        internal bool AtWindow => state.WindowPending && room.WindowReady;
+        void RefreshHatch(bool show) => room.RefreshWindow(show && state.CoffeeInstalled,
+            show && state.WindowOpen,show && state.WindowPending,state.WindowSold%3);
+
+        string GuestStatus()
+        {
+            var desk=DeskStatus();
+            if(!AtWindow || overHatch || placing) return desk;
+            string window=T("Кофе у окна   ·   До $","Coffee window   ·   Up to $")+state.WindowBudget;
+            return desk.Length==0 ? window : desk+"\n"+window;
+        }
+
+        string WindowSale(bool use,bool decline)
+        {
+            if(!state.WindowOpen) return state.closed ? "" : T("Откройте окно на ПК в разделе «Кофе»","Open the window under Coffee on the PC");
+            if(!AtWindow)
+            {
+                if(Time.time<windowReceiptUntil) return windowReceipt;
+                if(state.WindowPending) return T("Гость подходит к окну","Guest approaching the window");
+                return state.CoffeeStock==0 ? T("Кофе закончился","Out of coffee") :
+                    T("Окно открыто   ·   Нет заказа","Window open   ·   No order");
+            }
+            bool affordable=state.CoffeePrice<=state.WindowBudget;
+            if(!use && !decline)
+            {
+                string action=affordable ? T("E    Подать кофе за $","E    Sell coffee for $")+state.CoffeePrice :
+                    T("E    Изменить цену   ·   Бюджет $","E    Change price   ·   Budget $")+state.WindowBudget;
+                return action+T("      Q    Отказать","      Q    Decline");
+            }
+            if(use && !affordable)
+            {
+                coffeeFromCounter=true;
+                Navigate(Page.Coffee);
+                return "";
+            }
+            if(use)
+            {
+                if(!state.ServeWindow()) return T("Продажа недоступна","Cannot complete sale");
+                room.HandOffWindowCup();
+                room.ShowCoffee(true,state.CoffeeStock);
+                windowReceipt=T("Кофе с собой   +$","Takeaway coffee   +$")+state.CoffeePrice+
+                    T("   ·   Осталось ","   ·   Stock ")+state.CoffeeStock;
+            }
+            else
+            {
+                if(!state.SkipWindow()) return "";
+                windowReceipt=T("Заказ отклонён","Order declined");
+            }
+            windowReceiptUntil=Time.time+2.2f;
+            RefreshHatch(true);
+            return windowReceipt;
         }
 
         bool showingRateHint;
@@ -956,11 +1025,17 @@ namespace Club
         }
 
         bool overMachine, coffeeFromCounter;
-        string Interact(float dt,bool use)
+        string Interact(float dt,bool use,bool decline)
         {
             overMachine=false;
             if(Physics.Raycast(transform.position,transform.forward,out var hit,2.4f))
             {
+                if(state.CoffeeInstalled && hit.collider==room.WindowTarget && transform.position.z>ClubRoom.WindowAim.z)
+                {
+                    StopWipe();
+                    overHatch=true;
+                    return WindowSale(use,decline);
+                }
                 if((state.CoffeeInstalled && hit.collider==room.CoffeeTarget) ||
                     (!state.CoffeeInstalled && state.CoffeePending && state.delivery==Delivery.Kit && room.AtCoffeeBay(hit)))
                 {

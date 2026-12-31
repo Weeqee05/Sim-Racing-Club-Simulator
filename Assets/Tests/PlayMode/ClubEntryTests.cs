@@ -1558,6 +1558,141 @@ namespace Club.Tests
         }
 
         [UnityTest]
+        public IEnumerator ServeStreetCoffeeFromNewClub()
+        {
+            yield return EnterClub();
+            yield return null;
+            var eye=Camera.main;
+            var game=eye.GetComponent<ClubGame>();
+            var flow=Object.FindAnyObjectByType<VisitorFlow>();
+            var root=game.GetComponent<UIDocument>().rootVisualElement;
+            game.enabled=flow.enabled=false;
+            game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
+                "club-hatch-"+System.Guid.NewGuid().ToString("N")+".xml");
+            void Look(Vector3 feet,Vector3 point,bool use=true)
+            {
+                Aim(eye,feet,point);
+                game.Act(0,use,false);
+            }
+            void Desk() => Look(new(-2.7f,.03f,-2.05f),ClubRoom.ScreenCentre);
+            void Box()
+            {
+                game.Act(game.Current.DeliverySeconds,false,false);
+                Look(new(-1.26f,.03f,1.12f),GameObject.Find("Delivery").transform.position);
+                Assert.AreEqual(Delivery.Kit,game.Current.delivery);
+            }
+            void Window() => Look(new(-3.12f,.03f,-1.36f),ClubRoom.WindowAim,false);
+            void WaitForGuest()
+            {
+                for(int i=0;i<2100 && !game.AtWindow;i++)
+                {
+                    flow.Tick(.05f);
+                    game.Act(.05f,false,false);
+                }
+                Assert.IsTrue(game.AtWindow,"The visitor must reach the counter before serving");
+                Window();
+            }
+            void Reload()
+            {
+                game.Pause();
+                Press(root,"save");
+                Press(root,"load");
+                flow.enabled=false;
+            }
+            try
+            {
+                Press(root,"new");
+                Desk();
+                Press(root,"order");
+                Press(root,"pay");
+                Box();
+                Aim(eye,new(1,.03f,-1.5f),new(1,0,.5f));
+                game.Act(0,false,true);
+                Desk();
+                Press(root,"coffee");
+                Press(root,"coffee-order");
+                Press(root,"coffee-pay");
+                Box();
+                Look(new(-3.4f,.03f,-1.9f),new(-3.45f,.86f,-.62f));
+                Assert.IsTrue(game.Current.CoffeeInstalled);
+                Desk();
+                Press(root,"coffee");
+                Press(root,"coffee-16");
+                Press(root,"window-toggle");
+                Assert.IsTrue(game.Current.WindowOpen && !game.Current.WindowPending);
+                game.Escape();
+                game.Escape();
+                SettleDesk(game);
+                for(int i=0;i<320 && !game.Current.WindowPending;i++) flow.Tick(.05f);
+                Assert.IsTrue(game.Current.WindowPending && !game.AtWindow);
+                Window();
+                game.Act(0,true,false);
+                Assert.AreEqual(0,game.Current.WindowSold);
+                WaitForGuest();
+                Assert.AreEqual(976,game.Current.money);
+                Assert.AreEqual(11,game.Current.CoffeeStock);
+                Assert.AreEqual(12,game.Current.WindowBudget);
+                StringAssert.Contains("$12",((Label)root.Q("keys")[1]).text);
+                yield return Capture("CoffeeWalkUp");
+                Reload();
+                yield return null;
+                Assert.IsTrue(game.Current.WindowPending);
+                Assert.AreEqual(12,game.Current.WindowBudget);
+                WaitForGuest();
+                game.Act(0,true,false);
+                SettleDesk(game);
+                StringAssert.Contains("$12",root.Q<Label>("window-status").text);
+                yield return Capture("CoffeeWindowPrice");
+                Press(root,"coffee-12");
+                game.Escape();
+                Window();
+                Assert.AreEqual(16,game.Current.visits[0].coffeePaid);
+                game.Act(0,true,false);
+                game.Act(0,true,false);
+                var s=game.Current;
+                Assert.AreEqual(988,s.money);
+                Assert.AreEqual(10,s.CoffeeStock);
+                Assert.AreEqual(1,s.WindowSold);
+                Assert.AreEqual(1,s.paidVisits);
+                Assert.AreEqual(28,s.CoffeeRevenue);
+                Assert.IsTrue(s.Valid());
+                yield return Capture("CoffeeHandoff");
+                Reload();
+                Assert.IsFalse(game.Current.WindowPending);
+                WaitForGuest();
+                Assert.AreEqual(8,game.Current.WindowBudget);
+                int before=game.Current.money, stock=game.Current.CoffeeStock;
+                game.Act(0,false,false,true);
+                Assert.IsFalse(game.Current.WindowPending);
+                Assert.AreEqual(before,game.Current.money);
+                Assert.AreEqual(stock,game.Current.CoffeeStock);
+                Assert.AreEqual(0,game.Current.Walkouts);
+                game.Pause();
+                Press(root,"language");
+                Press(root,"resume");
+                Desk();
+                Press(root,"coffee");
+                StringAssert.Contains("$12",root.Q<Label>("window-sales").text);
+                yield return Capture("CoffeeWindowEN");
+                Press(root,"report");
+                Assert.AreEqual("$40",root.Q<Label>("coffee-takings").text);
+                Press(root,"day");
+                Press(root,"close-day");
+                var saved=SaveSlot.Load(game.slot+".auto");
+                Assert.IsTrue(saved.closed && !saved.WindowOpen && saved.Valid());
+                Assert.AreEqual(1,saved.TodayWindowSold);
+                Assert.AreEqual(12,saved.TodayWindowRevenue);
+                Assert.AreEqual(2,saved.paidVisits);
+                Assert.AreEqual(1100,saved.money);
+            }
+            finally
+            {
+                foreach(var suffix in new[]{"",".bak",".auto",".auto.bak"})
+                    System.IO.File.Delete(game.slot+suffix);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator CoffeeFromFirstRigToRestock()
         {
             yield return EnterClub();
