@@ -246,6 +246,73 @@ namespace Club.Tests
         }
 
         [NUnit.Framework.Test]
+        public void BaristaAndAttendantChargeOnceAndExpireTogether()
+        {
+            var s=BaristaReady();
+            int cash=s.money;
+            Check(!s.WindowOpen && s.CanHireBarista && s.HireBarista() && s.WindowOpen);
+            Check(s.HireAttendant() && !s.HireBarista() && !s.HireAttendant() && s.ServiceRig(0));
+            Check(s.TodayWages==198 && s.TotalWages==198 && s.money==cash-198);
+            Check(s.SetCoffeePrice(16) && s.TryCheckIn(0) && s.Seat(0) && s.WindowBudget==12);
+            s=ReloadState(s);
+            cash=s.money;
+            int stock=s.CoffeeStock;
+            Check(s.ServeByBarista() && !s.ServeWindow() && !s.ServeByBarista());
+            Check(s.money==cash+12 && s.CoffeeStock==stock-1 && s.TodayWindowRevenue==36);
+            s=ReloadState(s);
+            Check(s.TodayBaristaSales==1 && s.TodayBaristaRevenue==12 && !s.ServeByBarista());
+            s.Advance(s.RideSeconds);
+            Check(s.EndAdmissions() && !s.CanHireBarista && s.StartNextDay());
+            s=ReloadState(s);
+            Check(!s.AttendantHired && !s.BaristaHired && !s.WindowOpen && s.CanHireBarista);
+            Check(s.BaristaShifts==1 && s.AttendantShifts==1 && s.TotalWages==198 && s.TodayWages==0);
+            Check(s.TodayNet==0 && s.money==cash+12 && s.TodayBaristaSales==0 && s.TodayBaristaRevenue==0);
+            Check(s.HireBarista() && s.BaristaShifts==2 && s.TotalWages==246 && s.TodayNet==-48);
+            Check(s.TryCheckIn(0) && s.WindowBudget==8 && s.SetWindowOpen(false) && !s.ServeByBarista());
+            Check(ReloadState(s).TodayBaristaSales==0);
+        }
+
+        static ClubState BaristaReady()
+        {
+            var s=ClubWithSessions(0);
+            Check(s.OrderCoffee() && s.Receive() && s.Unpack() && s.FitCoffee());
+            Check(s.SetCoffeePrice(8) && s.SetWindowOpen(true));
+            for(int i=0;i<3;i++)
+            {
+                Check(s.TryCheckIn(0) && s.Seat(0) && !s.HireBarista() && !s.ServeByBarista());
+                Check(s.ServeWindow());
+                s.Advance(s.RideSeconds);
+            }
+            Check(s.SetWindowOpen(false) && s.WindowSold==3);
+            return s;
+        }
+
+        [NUnit.Framework.Test]
+        public void BaristaCannotClaimUnlockSalesOrInventPriorShifts()
+        {
+            var s=BaristaReady();
+            int cash=s.money;
+            s.money=47;
+            Check(!s.HireBarista() && !s.WindowOpen && s.money==47);
+            s.money=cash;
+            Check(s.HireBarista() && s.Valid());
+            s.baristaCups.small=1;
+            Check(!s.Valid());
+            s.baristaCups.small=0;
+            s.priorBaristaShifts=1;
+            s.money-=ClubState.BaristaWage;
+            Check(!s.Valid());
+            s.priorBaristaShifts=0;
+            s.money+=ClubState.BaristaWage;
+            Check(s.Clean(0) && s.TryCheckIn(0) && s.ServeByBarista() && s.TodayBaristaRevenue==8 && s.Valid());
+            s.baristaCups.small=0;
+            s.baristaCups.regular=1;
+            Check(!s.Valid());
+            s.baristaCups.large=int.MaxValue;
+            Check(!s.Valid());
+        }
+
+        [NUnit.Framework.Test]
         public void WindowSaleSharesStockButNeverBooksASecondVisit()
         {
             var s=ClubWithSessions(0);

@@ -200,6 +200,32 @@ namespace Club
         public long WindowRevenue => coffee.window.Revenue;
         public long TodayWindowRevenue => WindowRevenue-startCoffee.window.Revenue;
 
+        // A subset of the window receipts, never an additional source of cash or offers.
+        public WindowLedger baristaCups;
+        public int TodayBaristaSales => baristaCups.Sold;
+        public long TodayBaristaRevenue => baristaCups.Revenue;
+
+        public bool ServeByBarista()
+        {
+            if(!BaristaHired) return false;
+            bool discount=CoffeePrice>WindowBudget;
+            int price=discount ? WindowBudget : CoffeePrice;
+            if(!ServeWindow(discount)) return false;
+            baristaCups.Sell(price);
+            return true;
+        }
+
+        bool ValidBaristaSales()
+        {
+            var sold=coffee.window;
+            var start=startCoffee.window;
+            if(baristaCups.offers!=0 || baristaCups.small<0 || baristaCups.regular<0 || baristaCups.large<0 ||
+                baristaCups.small>sold.small-start.small || baristaCups.regular>sold.regular-start.regular ||
+                baristaCups.large>sold.large-start.large) return false;
+            return BaristaHired ? CoffeeInstalled && WindowSold-TodayBaristaSales>=BaristaUnlock
+                : TodayBaristaSales==0;
+        }
+
         public bool SetWindowOpen(bool open)
         {
             if(open && (closed || !CoffeeInstalled)) return false;
