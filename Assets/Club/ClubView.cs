@@ -1050,50 +1050,83 @@ namespace Club
             return true;
         }
 
-        public void Staff(string funds,ClubState state,int wage,bool hired,int services,string status,Action hire,Action cancel)
+        public void Staff(string funds,ClubState state,int wage,bool hired,int services,string status,
+            Action hire,Action cancel,int waitingGuests=0)
         {
             var row=Catalogue(T("Персонал","Staff"),funds,T("День ","Day ")+state.Day+
-                T("   ·   Наём до начала следующего дня, без автопродления.",
-                  "   ·   The shift ends when the next day starts. No automatic renewal."),"staff");
-            var job=Box(row,"shift-sheet");
-            var pay=Box(row,"shift-sheet");
-            void Line(VisualElement parent,string caption,string value,string id)
+                T("   ·   Одна смена до начала следующего дня. Без автопродления.",
+                  "   ·   One shift until the next day starts. No automatic renewal."),"staff");
+            var job=Box(row,"shift-sheet staff-sheet");
+            var pay=Box(row,"shift-sheet staff-sheet");
+            void Line(VisualElement parent,string caption,string value,string id,string style="")
             {
                 var line=Box(parent,"row between shift-line");
                 Write(line,caption,18);
-                Write(line,value,21,"",bold).name=id;
+                Write(line,value,21,style,bold).name=id;
+            }
+            int ready=0,dirty=0,desk=0,standard=0,direct=0;
+            for(int i=0;i<state.stations.Count;i++)
+            {
+                if(state.Available(i)) ready++;
+                if(state.stations[i].NeedsCleaning) dirty++;
+                if(state.IsBudgetRig(i)) desk=state.Rate(i);
+                else if(state.IsDirect(i) || state.stations[i].equipment==Equipment.Pending) direct=state.PremiumPrice;
+                else standard=state.Rate(i);
             }
             Write(job,T("Техник по уборке","Cleaning technician"),23,"shift-caption",bold);
-            Write(job,T("Протирает рули и кресла по очереди, даже после закрытия клуба. Вы можете помочь с уборкой.",
-                "Cleans each rig in turn, even after closing. You can help by wiping down a wheel and seat yourself."),18,"staff-copy");
-            int dirty=0;
-            foreach(var rig in state.stations) if(rig.NeedsCleaning) dirty++;
-            Line(job,T("Ждут уборки","Rigs needing cleaning"),dirty.ToString(),"staff-queue");
-            Line(job,T("Уборок за смену","Cleanings this shift"),services.ToString(),"staff-services");
+            Write(job,T($"Чистит руль и кресло после каждых {Station.CleaningInterval} сеансов. Работает и после закрытия.",
+                $"Cleans each wheel and seat every {Station.CleaningInterval} sessions, even after closing."),18,"staff-copy");
+            Line(job,T("Свободных мест","Stations ready"),ready.ToString(),"staff-ready");
+            Line(job,T("Нужна уборка","Stations to clean"),dirty.ToString(),"staff-queue",dirty>0?"attention":"");
+            Line(job,T("Гостей в очереди","Guests waiting"),waitingGuests.ToString(),"staff-waiting");
+            Line(job,T("Уборок за смену","Cleanings by technician"),services.ToString(),"staff-services");
+            Spacer(job);
+            bool available=state.CanHireAttendant;
+            if(!hired)
+                status=dirty>0 && waitingGuests>0 && ready==0 && available?
+                    T("Гость ждёт. Уберите место сами (E) или наймите техника.",
+                      "A guest is waiting. Clean a station yourself (E) or hire a technician."):
+                    dirty>0?T("Для ручной уборки нажмите E у места.","Press E at a station to clean it yourself."):
+                    state.stations.Count>0?T("Сейчас уборка не нужна.","No cleaning needed right now."):"";
             Write(job,status,19,"staff-status",bold).name="staff-status";
 
             Write(pay,T("Оплата смены","Shift pay"),23,"shift-caption",bold);
-            Line(pay,hired?T("Выплачено","Paid"):T("К выплате при найме","Due on hire"),"$"+wage,"staff-wage");
+            Line(pay,hired?T("Выплачено","Paid"):T("При найме","Due on hire"),"$"+wage,"staff-wage");
             if(!hired)
             {
                 int remaining=state.money-wage;
                 Line(pay,remaining>=0?T("Останется на счёте","Balance after hire"):T("Не хватает","Short by"),
-                    "$"+Math.Abs(remaining),"staff-after");
+                    "$"+Math.Abs(remaining),"staff-after",remaining<0?"attention":"");
             }
-            string reason=hired?T("Смена оплачена. Повторного списания не будет.","Shift paid. No further charge today."):
-                state.closed?T("Нанять техника можно только в открытом клубе.","Open the club before hiring a technician."):
-                state.stations.Count==0?T("Сначала установите хотя бы один кокпит.","Install at least one rig before hiring."):
-                state.money<wage?T("Недостаточно средств для оплаты смены.","Insufficient funds to pay for this shift."):"";
-            bool available=reason.Length==0;
+            // Gross receipts at the next session's base rate, excluding optional sales.
+            if(state.stations.Count>0)
+            {
+                Write(pay,T("Сколько сеансов покроют зарплату","Sessions to cover the wage"),18,"staff-estimate");
+                string coverage="";
+                void Tier(string model,int price)
+                {
+                    if(price<=0) return;
+                    int count=(wage+price-1)/price;
+                    if(coverage.Length>0) coverage+="\n";
+                    coverage+=$"{model}     {count} × ${price}  =  ${count*price}";
+                }
+                Tier("B1",desk);
+                Tier("S1",standard);
+                Tier("D1",direct);
+                Write(pay,coverage,19,"",bold).name="staff-coverage";
+            }
+            string reason=hired?T("Смена оплачена.","Shift paid."):
+                state.closed?T("Для найма откройте клуб.","Open the club to hire."):
+                state.stations.Count==0?T("Сначала установите игровое место.","Install a station first."):
+                state.money<wage?T("Недостаточно средств.","Insufficient funds."):"";
+            Spacer(pay);
             var prompt=Write(pay,reason,18,"staff-copy",bold);
             prompt.name="hire-prompt";
-            Spacer(pay);
             var actions=Box(pay,"row","hire-actions");
             void OfferHire()
             {
                 actions.Clear();
-                prompt.text=available?T("Зарплата списывается сразу после подтверждения.",
-                    "The wage is charged as soon as you confirm."):reason;
+                prompt.text=available?T("Оплата сразу после подтверждения.","Charged on confirmation."):reason;
                 AddButton(actions,"hire-staff",hired?T("На смене","On duty"):T("Нанять на смену","Hire for shift"),
                     Review,available,true);
             }
