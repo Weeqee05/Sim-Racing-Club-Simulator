@@ -12,7 +12,7 @@ namespace Club
         static readonly Vector3 Alley = new Vector3(.31f,0,-3.78f);
         // Return along the existing shopfront, inside the bike rack. The corner
         // of the building hides retirement. No additional pedestrian is spawned.
-        static readonly Vector3 Corner = new Vector3(-6.7f,0,-3.78f);
+        static readonly Vector3 Corner = new Vector3(-10.48f,0,-3.78f);
         readonly Queue<Vector3> arrivalPath=new();
         static readonly Vector3 Desk = new Vector3(-2.05f,0,-1.52f);
         static readonly Vector3 Aisle = new Vector3(-1f,0,-1.75f);
@@ -163,6 +163,7 @@ namespace Club
 
         public void SetVisible(bool visible)
         {
+            room?.ShowStreet(visible);
             if(attendant) attendant.gameObject.SetActive(visible);
             foreach(var exit in leaving) exit.actor.gameObject.SetActive(visible);
             if (arriving) arriving.gameObject.SetActive(visible);
@@ -211,6 +212,7 @@ namespace Club
         internal void Tick(float dt)
         {
             if (dt <= 0 || state == null) return;
+            room.TickStreet(dt);
             if(feedback>0) feedback-=dt;
             // An unpaid guest can be on either side of the sliding door at closing.
             // Return them to the pavement without charging or recording a price rejection.
@@ -246,6 +248,9 @@ namespace Club
                         var reverse=new Queue<Vector3>(new Stack<Vector3>(exitPath));
                         reverse.Enqueue(Entry);
                         reverse.Enqueue(Vestibule);
+                        // Leave shoulder room at the brick return and the bike rack.
+                        reverse.Enqueue(new Vector3(-3.46f,0,-4.12f));
+                        reverse.Enqueue(new Vector3(-4.74f,0,-4.12f));
                         reverse.Enqueue(Corner);
                         pair.Value.name="Departing visitor";
                         leaving.Add(new ExitWalk {actor=driver,rig=room.Mount(index),path=reverse});

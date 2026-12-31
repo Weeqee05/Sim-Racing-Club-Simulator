@@ -962,7 +962,7 @@ namespace Club
         }
 
         public void Prices(string funds,int standard,int premium,Action<int,int> apply,Action cancel,
-            Func<int,int,int> delay=null,bool hasDirectTelemetry=false)
+            Func<int,int,int> delay=null,bool hasDirectTelemetry=false,bool waiting=false)
         {
             var row=Catalogue(T("Тарифы за сеанс","Session rates"),funds,
                 game.Current.IsBudgetRig(0) ? T("У B1 фиксированная цена $60. Тарифы ниже действуют на S1 и D1.",
@@ -980,12 +980,24 @@ namespace Club
             // Keep the draft in this panel. Back, Esc and switching tabs all discard it.
             int s1=standard,d1=premium;
             Button save=null;
-            Label forecast=null;
+            Label forecast=null,quote=null;
             void Preview()
             {
                 bool changed=s1!=standard || d1!=premium;
                 save.SetEnabled(changed);
                 save.EnableInClassList("hot",changed);
+                if(waiting)
+                {
+                    var request=game.Current.NextGuest;
+                    bool fits=game.Current.CanServeNext(s1,d1);
+                    quote.text=T("У стойки   ·   Бюджет $","At reception   ·   Budget $")+request.budget+
+                        (request.needsDirect ? T("   ·   Только D1","   ·   D1 only") : "")+
+                        (fits ? T("   ·   Есть подходящий тариф","   ·   Eligible rate available") :
+                        request.needsDirect && !game.Current.CanServeNext(90,150)
+                            ? T("   ·   Нужен прямой привод","   ·   Requires a direct drive rig")
+                            : T("   ·   Снизьте цену","   ·   Lower the rate"));
+                    quote.EnableInClassList("price-warning",!fits);
+                }
                 if(delay==null) return;
                 int current=delay(standard,premium), next=delay(s1,d1);
                 string unit=T(" с"," s");
@@ -1029,8 +1041,9 @@ namespace Club
             }
             Tier("S1",standard,90,ClubState.Fee,120);
             Tier("D1",premium,150,ClubState.DirectFee,200);
-            Write(sheet,T("Скидка на каждый тип кокпита в зале сокращает паузу после оплаты на 1 с. Минимальная пауза — 2 с.",
+            quote=Write(sheet,T("Скидка на каждый тип кокпита в зале сокращает паузу после оплаты на 1 с. Минимальная пауза — 2 с.",
                 "Each discounted rig type installed in the club cuts the wait after check-in by 1 s, down to a minimum of 2 s."),17,"price-rule");
+            quote.name="waiting-quote";
             var actions=Box(sheet,"row price-actions");
             forecast=Write(actions,"",19,"",bold);
             forecast.name="price-delay";

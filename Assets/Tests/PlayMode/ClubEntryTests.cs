@@ -120,7 +120,7 @@ namespace Club.Tests
         {
             if(name!="DeskApproach") SettleDesk(Camera.main.GetComponent<ClubGame>());
 #if UNITY_EDITOR
-            if(buffer && (name.StartsWith("Desk") || name.StartsWith("Shop") || name.StartsWith("Footwell") ||
+            if(buffer && (name.StartsWith("Queue") || name.StartsWith("Staff") || name=="Hire" || name.StartsWith("Desk") || name.StartsWith("Shop") || name.StartsWith("Footwell") ||
                 name.StartsWith("Pace") || name.StartsWith("Route") || name.StartsWith("Settings") || name=="Title" || name=="ContinueClub" ||
                 name=="ConfirmMode" || name=="Summary" || name=="ExitWarning" || name.StartsWith("Coffee") || name.StartsWith("Timing") || name=="AnnexOffer" || name=="EastOccupied" || name=="Paid"))
             {
@@ -2404,7 +2404,7 @@ namespace Club.Tests
                 for(int i=0;i<185;i++) flow.Tick(.05f);
                 Assert.AreEqual(2,game.Current.visits.Count);
                 Assert.AreEqual(2,game.Current.paidVisits);
-                var seats=Object.FindObjectsByType<DriverPose>();
+                var seats=System.Array.FindAll(Object.FindObjectsByType<DriverPose>(),p=>p.name!="Pedestrian");
                 Assert.AreEqual(2,seats.Length);
                 Assert.AreSame(ClubRoom.Monitor(seats[0].wheel.parent).sharedMaterial,
                     ClubRoom.Monitor(seats[1].wheel.parent).sharedMaterial);
@@ -2772,6 +2772,140 @@ namespace Club.Tests
             {
                 foreach(string suffix in new[]{"",".bak",".auto",".auto.bak"}) System.IO.File.Delete(path+suffix);
             }
+        }
+
+        [UnityTest]
+        public IEnumerator PriceForWaitingGuestAndHireBeforeCleaning()
+        {
+            yield return EnterClub();
+            yield return null;
+            var eye=Camera.main;
+            var game=eye.GetComponent<ClubGame>();
+            var root=game.GetComponent<UIDocument>().rootVisualElement;
+            var flow=Object.FindAnyObjectByType<VisitorFlow>();
+            game.enabled=flow.enabled=false;
+            game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
+                "club-queue-"+System.Guid.NewGuid().ToString("N")+".xml");
+            void Desk()
+            {
+                Aim(eye,new(-2.7f,.03f,-2.05f),ClubRoom.ScreenCentre);
+                game.Act(0,true,false);
+                SettleDesk(game);
+            }
+            void Until(System.Func<bool> done,string step)
+            {
+                for(int i=0;i<1800 && !done();i++) flow.Tick(.05f);
+                Assert.IsTrue(done(),step);
+            }
+            try
+            {
+                Press(root,"new");
+                Desk();
+                Press(root,"order");
+                Press(root,"pay");
+                var s=game.Current;
+                game.Act(s.DeliverySeconds,false,false);
+                Aim(eye,new(-1.15f,.03f,1),GameObject.Find("Delivery").transform.position);
+                game.Act(0,true,false);
+                Aim(eye,new(.5f,.03f,-1.5f),new(.5f,0,.5f));
+                game.Act(0,false,true);
+                Assert.AreEqual(1100,s.money);
+                for(int n=1;n<=3;n++)
+                {
+                    Until(()=>flow.Waiting,"Waiting at reception "+n);
+                    Assert.AreEqual(n,s.paidVisits);
+                    Assert.AreEqual(1100+n*100,s.money);
+                    Assert.AreEqual(1,s.visits.Count);
+                    Assert.IsTrue(s.Valid());
+                    if(n<3) Until(()=>!flow.Waiting,"Next check-in");
+                }
+                Assert.AreEqual(100,s.NextGuest.budget);
+                var waiting=GameObject.Find("Waiting visitor");
+                Assert.IsNotNull(waiting);
+                Aim(eye,new(.06f,.03f,-1.26f),new(-2.23f,1.32f,-1.3f));
+                game.Act(0,false,false);
+                StringAssert.Contains("$100",root.Q<Label>("guest-request").text);
+                yield return Capture("QueueDesk");
+                Desk();
+                Press(root,"prices");
+                Press(root,"s1-120");
+                StringAssert.Contains("Снизьте",root.Q<Label>("waiting-quote").text);
+                Assert.AreEqual(100,s.StandardPrice);
+                yield return Capture("QueueQuote");
+                Press(root,"s1-90");
+                Press(root,"apply-prices");
+                Assert.AreEqual(90,s.StandardPrice);
+                Assert.AreEqual(100,s.ChargedRate(s.visits[0]));
+                game.Escape();
+                SettleDesk(game);
+                Until(()=>s.stations[0].NeedsCleaning,"Dirty after third visit");
+                for(int i=0;i<175;i++) flow.Tick(.05f);
+                Assert.IsTrue(flow.Waiting);
+                Assert.AreEqual(1400,s.money);
+                Desk();
+                Press(root,"staff");
+                Assert.AreEqual("1",root.Q<Label>("staff-waiting").text);
+                Assert.AreEqual("0",root.Q<Label>("staff-ready").text);
+                yield return Capture("QueueStaff");
+                Press(root,"hire-staff");
+                Press(root,"confirm-hire");
+                Assert.AreEqual(1250,s.money);
+                game.Escape();
+                game.Escape();
+                SettleDesk(game);
+                Until(()=>s.paidVisits==4,"Admit after technician");
+                Assert.AreEqual(1340,s.money);
+                Assert.AreEqual(1,s.TodayServices);
+                Assert.AreEqual("Visitor",waiting.name);
+                Assert.AreEqual(0,s.Walkouts);
+                Assert.IsTrue(s.Valid());
+                Until(()=>flow.Waiting,"Guest for the next seat");
+                Desk();
+                Press(root,"day");
+                Press(root,"close-day");
+                flow.Tick(.1f);
+                Assert.IsFalse(flow.Approaching);
+                Assert.AreEqual(1340,s.money);
+                Assert.AreEqual(0,s.Walkouts);
+                Assert.IsTrue(s.closed && s.Valid());
+                var restored=SaveSlot.Load(game.slot+".auto");
+                Assert.IsTrue(restored.Valid() && restored.closed);
+                Assert.AreEqual(4,restored.paidVisits);
+                Assert.AreEqual(1340,restored.money);
+            }
+            finally
+            {
+                System.IO.File.Delete(game.slot+".auto");
+                System.IO.File.Delete(game.slot+".auto.bak");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator WalkWestPastTheCycleStand()
+        {
+            yield return EnterClub();
+            yield return null;
+            var eye=Camera.main;
+            var game=eye.GetComponent<ClubGame>();
+            var flow=Object.FindAnyObjectByType<VisitorFlow>();
+            var motor=eye.GetComponentInParent<CharacterController>();
+            game.enabled=flow.enabled=false;
+            Press(game.GetComponent<UIDocument>().rootVisualElement,"new");
+            Aim(eye,new(-1.1f,.03f,-4.15f),new(-2.64f,1.18f,-6.66f));
+            for(int i=0;i<135;i++) flow.Tick(.05f);
+            var walker=GameObject.Find("Pedestrian");
+            Assert.IsNotNull(walker);
+            Assert.Less(walker.transform.position.z,-5.7f);
+            yield return Capture("RouteNeighbour");
+            for(int i=0;i<100;i++) motor.Move(new Vector3(-.06f,-.04f,0));
+            Assert.Less(motor.transform.position.x,-7);
+            for(int i=0;i<15;i++) motor.Move(new Vector3(0,-.04f,-.06f));
+            eye.transform.LookAt(new Vector3(-9.22f,1.28f,-2.68f));
+            yield return Capture("RouteWorkshop");
+            for(int i=0;i<75;i++) motor.Move(new Vector3(-.06f,-.04f,0));
+            Assert.That(motor.transform.position.x,Is.InRange(-10.9f,-10.3f));
+            Assert.That(motor.transform.position.y,Is.InRange(-.1f,.16f));
+            Assert.AreEqual(0,game.Current.paidVisits);
         }
 
         [UnityTest]

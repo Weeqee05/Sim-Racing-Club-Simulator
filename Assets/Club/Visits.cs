@@ -261,6 +261,20 @@ namespace Club
         public bool Available(int index) => index>=0 && index<stations.Count &&
             !(delivery==Delivery.Kit && telemetryTarget==index+1) && !stations[index].NeedsCleaning && !IsBusy(index);
 
+        // A quote is for installed hardware after the current session ends.
+        // It never reserves a station, changes a tariff or advances demand.
+        internal bool CanServeNext(int standard,int premium)
+        {
+            var guest=NextGuest;
+            foreach(var rig in stations)
+            {
+                bool direct=rig.equipment==Equipment.DirectDrive || rig.equipment==Equipment.Pending;
+                int fee=direct ? premium : rig.equipment==Equipment.Budget ? BudgetRigFee : standard;
+                if(guest.Accepts(fee,direct)) return true;
+            }
+            return false;
+        }
+
         public bool HasAvailableRig()
         {
             for(int i=0;i<stations.Count;i++) if(Available(i)) return true;

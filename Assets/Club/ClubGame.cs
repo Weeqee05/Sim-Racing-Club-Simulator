@@ -227,9 +227,9 @@ namespace Club
                     ClubState.TelemetryPrice,ClubState.TelemetryFee,room.Vacated(selectedRig));
                 else if(next==Page.Prices) ui.Prices(funds,state.StandardPrice,state.PremiumPrice,
                     ApplyPrices,Escape,state.PreviewDelay,
-                    state.stations.Exists(s=>s.telemetry && s.equipment!=Equipment.Standard));
+                    state.stations.Exists(s=>s.telemetry && s.equipment!=Equipment.Standard),room.Service.Waiting);
                 else if(next==Page.Staff) ui.Staff(funds,state,ClubState.AttendantWage,state.AttendantHired,
-                    state.TodayServices,ServiceStatus(),Hire,Escape);
+                    state.TodayServices,ServiceStatus(),Hire,Escape,room.Service.Waiting ? 1 : 0);
                 else if(next==Page.Coffee) CoffeeDesk(funds);
                 else if(next==Page.Day) DayReport(funds);
                 else if(next==Page.Report) Report(funds);
@@ -716,7 +716,8 @@ namespace Club
                 case Delivery.Box: return T("Распакуйте коробку на складе за стойкой","Unpack the box in storage behind the desk");
                 case Delivery.Kit when state.Building: return T("Установите детали на раму в зале","Fit the parts to the frame in the hall");
                 case Delivery.Kit when state.Modular: return T("Разместите раму в зале","Place the frame in the hall");
-                case Delivery.Kit: return T("Установите кокпит в зале", "Place the cockpit in the hall");
+                case Delivery.Kit: return state.BudgetRigPending ? T("Поставьте стол B1 в зале","Place the B1 desk in the hall") :
+                    T("Установите кокпит в зале", "Place the cockpit in the hall");
                 default:
                     if (state.Building) return state.Required==ComponentPack.Belt || state.Required==ComponentPack.Direct ?
                         T("Закажите руль и педали на компьютере","Order the wheel and pedals at the desk") :
@@ -759,6 +760,7 @@ namespace Club
                         return T("Подойдите к кокпиту и нажмите E","Approach the rig and press E");
                     if(state.CoffeeInstalled && state.CoffeeStock==0)
                         return T("Кофе закончился   ·   E у кофемашины","Out of coffee   ·   E at the machine");
+                    if(room.Service.Waiting) return "";
                     if(room.Approaching) return T("Гость идёт к стойке","Guest approaching");
                     if(room.LastMiss.HasValue) return T("Ждём следующего гостя","Waiting for next guest");
                     return state.stations.Count > 0 ? "" :
@@ -878,6 +880,21 @@ namespace Club
 
         string DeskStatus()
         {
+            if(room.Service.Waiting)
+            {
+                string queue=T("У стойки 1","Waiting 1");
+                if(state.AttendantHired && (room.Service.AssignedRig>=0 || room.Service.Blocked))
+                    return queue+"   ·   "+ServiceStatus();
+                for(int i=0;i<state.stations.Count;i++)
+                    if(state.stations[i].NeedsCleaning)
+                        return queue+T("   ·   Нужна уборка места ","   ·   Clean rig ")+(i+1);
+                var guest=state.NextGuest;
+                if(!state.CanServeNext(state.StandardPrice,state.PremiumPrice))
+                    return guest.needsDirect && !state.stations.Exists(s=>s.equipment==Equipment.DirectDrive || s.equipment==Equipment.Pending)
+                        ? queue+T("   ·   Нужен D1","   ·   D1 required")
+                        : queue+T("   ·   До $","   ·   Up to $")+guest.budget+T("   ·   ПК → Тарифы","   ·   PC → Rates");
+                return queue+(guest.needsDirect?"   ·   D1":"")+T("   ·   Бюджет $","   ·   Budget $")+guest.budget;
+            }
             if(state.AttendantHired && (room.Service.AssignedRig>=0 || room.Service.Blocked))
                 return ServiceStatus();
             if(state.closed) return state.visits.Count>0?
