@@ -1180,7 +1180,8 @@ namespace Club
         }
 
         public void Coffee(string funds,bool installed,bool canOrder,int stock,int price,int sold,
-            long revenue,long spent,string status,Action order,Action refund,Action<int> changePrice)
+            long revenue,long spent,string status,Action order,Action refund,Action<int> changePrice,
+            Action<bool> setWindow=null)
         {
             int cost=installed?36:240;
             bool pending=refund!=null;
@@ -1207,6 +1208,35 @@ namespace Club
             Write(supply,installed?
                 T("Пополнение при остатке до 12 порций.","Reorder at 12 servings or fewer."):
                 T("Далее $36 за 12 порций.","Refills cost $36 for 12 servings."),17,"coffee-note");
+            var state=game.Current;
+            bool open=state.WindowOpen, waiting=state.WindowPending;
+            var window=Box(supply,"","window-service");
+            var windowRow=Box(window,"row between");
+            Write(windowRow,T("Кофе с собой","Takeaway window"),20,"",bold);
+            string toggleText=waiting ? T("Закрыть и отменить","Close and cancel") :
+                open ? T("Закрыть окно","Close window") : T("Открыть окно","Open window");
+            bool canToggle=setWindow!=null && (open || (installed && !state.closed));
+            var toggle=AddButton(windowRow,"window-toggle",toggleText,()=>
+            {
+                if(!canToggle || window.panel==null || cancelCoffeeReview!=null || open!=state.WindowOpen) return;
+                setWindow(!open);
+                FocusControl("window-toggle");
+            },canToggle);
+            string windowStatus;
+            if(!installed) windowStatus=T("Сначала установите кофемашину.","Install the coffee machine first.");
+            else if(state.closed) windowStatus=T("Доступно в следующую смену.","Available next shift.");
+            else if(waiting)
+            {
+                windowStatus=T("Бюджет $","Budget $")+state.WindowBudget+
+                    (stock==1 ? T("   ·   Последняя порция отложена","   ·   Last cup reserved") : "")+"\n"+
+                    (price>state.WindowBudget ? T("Снизьте цену или откажите у окна (Q).","Lower the price or decline at the window (Q).") :
+                    T("Выдать за $","Serve for $")+price+T(" у окна справа от двери (E)."," at the window right of the door (E)."));
+            }
+            else if(stock==0) windowStatus=T("Нет порций. Пополните запас для выдачи.","Out of coffee. Restock to serve walk-ups.");
+            else windowStatus=(open ? T("Окно открыто. ","Open. ") : "")+
+                T("До одной заявки за заезд.\nВыдача у окна справа от двери (E).",
+                  "Up to one order per paid ride.\nServe at the window right of the door (E).");
+            Write(window,windowStatus,17,waiting && price>state.WindowBudget?"window-warning":"").name="window-status";
             Spacer(supply);
             // Break-even must cover whole future cases and count paid stock only once.
             long deficit=spent-revenue+(!installed && !pending ? 240 : 0);
@@ -1247,10 +1277,11 @@ namespace Club
                 Mark(button,"check",17,Color.white).AddToClassList("tick");
                 Write(choice,interested+T(" из 6 гостей"," of 6 guests"),16,"coffee-count");
             }
-            Write(sales,T("Спрос при каждой цене. Покупка зависит от остатка денег после сеанса и T1.",
-                "Demand at each price. Guests buy only if they can afford it after the ride and T1."),17,"coffee-note");
+            Write(sales,T("Спрос водителей зависит от бюджета после заезда и T1. Цена единая для всех.",
+                "Drivers pay for the ride and T1 first. Walk-ups pay the same price per cup."),17,"coffee-note");
             Line(sales,"coffee-sold",T("Продано чашек","Cups sold"),sold.ToString());
             Line(sales,"coffee-revenue",T("Выручка","Revenue"),"$"+revenue);
+            Line(sales,"window-sales",T("В том числе через окно","Window sales included"),state.WindowSold+"   ·   $"+state.WindowRevenue);
             Line(sales,"coffee-spent",T("Машина и закупки","Machine and supplies"),"$"+spent);
             Line(sales,"coffee-net",T("Итог по кофе","Net earnings"),
                 (revenue<spent?"−$":revenue>spent?"+$":"$")+Math.Abs(revenue-spent),true);
@@ -1269,12 +1300,14 @@ namespace Club
                 string previous=back?.text;
                 if(back!=null) back.text=T("Назад","Back");
                 rates.SetEnabled(false);
+                toggle.SetEnabled(false);
                 actions.Clear();
                 question.text=T("После оплаты останется $","Balance after payment   $")+(game.Current.money-cost);
                 void Restore()
                 {
                     if(back!=null) back.text=previous;
                     rates.SetEnabled(true);
+                    toggle.SetEnabled(canToggle);
                     Offer();
                     FocusControl("coffee-order");
                 }
