@@ -990,7 +990,11 @@ namespace Club.Tests
                 Press(root,"prices");
                 Press(root,"s1-120");
                 Press(root,"d1-200");
-                yield return Capture("Rates");
+                StringAssert.Contains("4 из 6",root.Q<Label>("s1-effect").text);
+                StringAssert.Contains("$480",root.Q<Label>("s1-effect").text);
+                StringAssert.Contains("3 из 6",root.Q<Label>("d1-effect").text);
+                StringAssert.Contains("$600",root.Q<Label>("d1-effect").text);
+                yield return Capture("DeskRatesRU");
                 Press(root,"apply-prices");
                 Assert.AreEqual(5000,game.Current.money);
                 Press(root,"order");
@@ -1020,7 +1024,9 @@ namespace Club.Tests
                 Desk();
                 Assert.IsTrue(root.Q<Button>("s1-90").ClassListContains("selected"));
                 Press(root,"d1-150");
-                yield return Capture("RatesEN");
+                StringAssert.Contains("5 of 6",root.Q<Label>("d1-effect").text);
+                StringAssert.Contains("$750",root.Q<Label>("d1-effect").text);
+                yield return Capture("DeskRatesEN");
                 Press(root,"cancel-prices");
                 Assert.AreEqual(200,game.Current.PremiumPrice);
                 game.Escape();
@@ -2583,9 +2589,10 @@ namespace Club.Tests
                 Assert.IsTrue(root.Q<Button>("upgrade").enabledInHierarchy);
                 yield return Capture("Choice");
                 Press(root,"upgrade");
-                StringAssert.Contains("24",root.Q<Label>("break-even").text);
-                StringAssert.Contains("$75",root.Q<Label>("break-even").text);
-                yield return Capture("UpgradeBill");
+                StringAssert.Contains("30",root.Q<Label>("break-even").text);
+                StringAssert.Contains("S1 $500",root.Q<Label>("upgrade-comparison").text);
+                StringAssert.Contains("D1 $875",root.Q<Label>("upgrade-comparison").text);
+                yield return Capture("DeskUpgradeD1");
                 Press(root,"pay");
                 Assert.IsNull(root.Q<Button>("upgrade"));
                 Assert.IsFalse(root.Q<Button>("order").enabledInHierarchy);
@@ -2996,6 +3003,8 @@ namespace Club.Tests
                 yield return Capture("DeskPlan");
                 Press(root,"fit");
                 StringAssert.Contains("24",root.Q<Label>("break-even").text);
+                StringAssert.Contains("B1 $300",root.Q<Label>("upgrade-comparison").text);
+                StringAssert.Contains("S1 $500",root.Q<Label>("upgrade-comparison").text);
                 yield return Capture("DeskUpgrade");
                 Assert.AreEqual("$1100",root.Q<Label>("projected").text);
                 Press(root,"pay");

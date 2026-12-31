@@ -402,7 +402,7 @@ namespace Club
             ConfirmCheckout=Pay;
             bool fullOrder=returnPage==Page.Floor || (returnPage==Page.Shop && !state.Modular);
             ui.Basket(model,title,detail,price,state.money,shot,Pay,Escape,fullOrder,
-                state.StandardPrice,state.PremiumPrice);
+                state.StandardPrice);
         }
 
         void DayReport(string funds)
@@ -891,7 +891,7 @@ namespace Club
                 var guest=state.NextGuest;
                 if(!state.CanFitAtLowestRates)
                     return queue+(guest.needsDirect ? T("   ·   Нужен D1","   ·   D1 required") :
-                        T("   ·   До $","   ·   Up to $")+guest.budget+T("   ·   Нужен S1 или B1","   ·   S1 or B1 needed"));
+                        T("   ·   До $","   ·   Up to $")+guest.budget+T("   ·   Нужен S1","   ·   S1 needed"));
                 if(!state.CanServeNext(state.StandardPrice,state.PremiumPrice))
                     return queue+T("   ·   До $","   ·   Up to $")+guest.budget+T("   ·   ПК → Тарифы","   ·   PC → Rates");
                 return queue+(guest.needsDirect?"   ·   D1":"")+T("   ·   Бюджет $","   ·   Budget $")+guest.budget;

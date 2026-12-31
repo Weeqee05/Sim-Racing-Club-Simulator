@@ -215,7 +215,7 @@ namespace Club
             1 or 4 => 12,
             _ => 8
         };
-        const int DemandCycle=6;
+        internal const int DemandCycle=6;
         static GuestRequest GuestAt(long ordinal) => (ordinal%DemandCycle) switch
         {
             0 => new GuestRequest(Fee,200),
@@ -225,26 +225,27 @@ namespace Club
             _ => new GuestRequest(Fee,DirectFee)
         };
 
-        // Compare one always-ready B1 or S1 over the same arrivals, not paid rides.
-        // Both lack direct drive. Drinks and optional hardware are separate sales.
+        // One always-ready rig serving the same arrivals. Optional sales and
+        // spillover to other equipment are deliberately outside this comparison.
+        internal int EligibleGuests(int price,bool direct)
+        {
+            long next=paidVisits+Walkouts;
+            int count=0;
+            for(int i=0;i<DemandCycle;i++)
+                if(GuestAt(next+i).Accepts(price,direct)) count++;
+            return count;
+        }
+
         public int ProjectedRigRevenue(bool desk)
         {
             int price=desk ? BudgetRigFee : StandardPrice;
-            long next=paidVisits+Walkouts;
-            int receipts=0;
-            for(int i=0;i<DemandCycle;i++)
-                if(GuestAt(next+i).Accepts(price,direct:false)) receipts+=price;
-            return receipts;
+            return price*EligibleGuests(price,false);
         }
 
-        public int BudgetPaybackGroups
-        {
-            get
-            {
-                int uplift=ProjectedRigRevenue(false)-ProjectedRigRevenue(true);
-                return uplift>0 ? (BudgetUpgradePrice+uplift-1)/uplift : 0;
-            }
-        }
+        internal int ProjectedDirectRevenue => PremiumPrice*EligibleGuests(PremiumPrice,true);
+        public int BudgetPaybackGroups => Payback(BudgetUpgradePrice,ProjectedRigRevenue(false)-ProjectedRigRevenue(true));
+        internal int DirectPaybackGroups => Payback(UpgradePrice,ProjectedDirectRevenue-ProjectedRigRevenue(false));
+        static int Payback(int cost,int gain) => gain>0 ? (cost+gain-1)/gain : 0;
 
         public bool IsDirect(int index) => stations[index].equipment==Equipment.DirectDrive;
         public int Rate(int index) => IsBudgetRig(index) ? BudgetRigFee : IsDirect(index) ? PremiumPrice : StandardPrice;

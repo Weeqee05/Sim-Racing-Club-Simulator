@@ -650,6 +650,36 @@ namespace Club.Tests
             Check(s.EquipmentMargin==-3240 && s.money==1760);
         }
 
+        [NUnit.Framework.TestCase(90,150,450,750,6)]
+        [NUnit.Framework.TestCase(100,175,500,875,5)]
+        [NUnit.Framework.TestCase(120,200,480,600,15)]
+        [NUnit.Framework.TestCase(100,200,500,600,18)]
+        public void CompareTheSameSixArrivalsBeforeReplacingAnS1(int standard,int premium,int s1,int d1,int groups)
+        {
+            foreach(bool direct in new[]{false,true})
+            {
+                var s=LegacyClub();
+                Check(s.Order() && s.Receive() && s.Unpack() && s.Place(new Station(4,2,0)));
+                Check(s.SetPrices(standard,premium) && (!direct || s.Upgrade(0)));
+                int opening=s.money;
+                Check(s.ProjectedDirectRevenue==d1 && s.ProjectedRigRevenue(false)==s1 && s.DirectPaybackGroups==groups);
+                for(int i=0;i<ClubState.DemandCycle;i++)
+                {
+                    if(s.stations[0].NeedsCleaning) Check(s.Clean(0));
+                    var guest=s.NextGuest;
+                    if(!guest.Accepts(s.Rate(0),direct))
+                    {
+                        if(guest.needsDirect) s.missingDirect++;
+                        else s.overBudget++;
+                        continue;
+                    }
+                    Check(s.TryCheckIn(0) && s.Seat(0));
+                    s.Advance(s.RideSeconds);
+                }
+                Check(s.money-opening==(direct ? d1 : s1) && s.Valid());
+            }
+        }
+
         [NUnit.Framework.Test]
         public void AHighDirectOnlyPriceStillHasThreePayingGuestsPerCycle()
         {

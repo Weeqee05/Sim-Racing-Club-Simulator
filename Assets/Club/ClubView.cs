@@ -580,7 +580,7 @@ namespace Club
         }
 
         public void Basket(string model,string title,string detail,int price,int balance,int shot,Action accept,Action cancel,
-            bool fullOrder,int standard=ClubState.Fee,int premiumRate=ClubState.DirectFee)
+            bool fullOrder,int standard=ClubState.Fee)
         {
             var desk=Display(T("Оформление заказа","Checkout"),"$"+balance,"cart");
             var bill=Box(desk,"","bill");
@@ -617,27 +617,25 @@ namespace Club
             if(fullOrder)
             {
                 bool direct=model=="D1";
-                int rate=convert?standard-ClubState.BudgetRigFee:model=="B1"?ClubState.BudgetRigFee:direct?premiumRate-standard:standard;
-                string comparison=convert?T("по +$","at +$")+rate+T(" к B1"," over B1"):direct?
-                    T("за счёт доплаты $","at an extra $")+rate+T(" к тарифу S1"," over S1"):
-                    T("по $","at $")+rate;
                 var estimate=Box(bill,"row between estimate");
-                if(convert)
+                if(convert || direct)
                 {
-                    int groups=game.Current.BudgetPaybackGroups;
+                    var state=game.Current;
+                    int groups=direct ? state.DirectPaybackGroups : state.BudgetPaybackGroups;
                     Write(estimate,T("Окупаемость замены","Upgrade payback"),18,"",bold);
-                    Write(estimate,groups>0 ? T("Около ","About ")+(groups*6)+T(" заявок"," requests") :
+                    Write(estimate,groups>0 ? T("Около ","About ")+(groups*ClubState.DemandCycle)+T(" заявок"," requests") :
                         T("Нет прироста","No uplift"),18,"",bold).name="break-even";
-                    Write(bill,T("Одно свободное место, без доплат. Учитывается бюджет гостей.",
-                        "One available rig, no extras. Includes guests who cannot afford the rate."),16,"sub");
+                    string before=direct ? "S1 $" + state.ProjectedRigRevenue(false) : "B1 $" + state.ProjectedRigRevenue(true);
+                    string after=direct ? "D1 $" + state.ProjectedDirectRevenue : "S1 $" + state.ProjectedRigRevenue(false);
+                    Write(bill,T("За ","Per ")+ClubState.DemandCycle+T(" заявок    "," requests    ")+before+"  →  "+after+
+                        T("    ·    Одно свободное место, без доплат","    ·    One available rig, no extras"),17,"sub").name="upgrade-comparison";
                 }
                 else
                 {
+                    int rate=model=="B1" ? ClubState.BudgetRigFee : standard;
                     Write(estimate,T("Сеансов до окупаемости","Sessions to break even"),18,"",bold);
-                    Write(estimate,(price+rate-1)/rate+" "+comparison,18,"",bold).name="break-even";
+                    Write(estimate,(price+rate-1)/rate+T(" по $"," at $")+rate,18,"",bold).name="break-even";
                 }
-                if(direct)
-                    Write(bill,T("Для D1 нужен бюджет от $","D1 requires a budget of at least $")+premiumRate+".",16,"sub");
             }
             Spacer(bill);
             var actions=Box(bill,"row between");
@@ -975,7 +973,7 @@ namespace Club
             Write(head,T("Скидка","Discount"),17,"price-column",bold);
             Write(head,T("Базовая","Base"),17,"price-column",bold);
             Write(head,T("Повышенная","High"),17,"price-column",bold);
-            Write(head,T("Спрос","Demand"),17,"price-impact",bold);
+            Write(head,T("Спрос без доплат","Demand before extras"),17,"price-impact",bold);
 
             // Keep the draft in this panel. Back, Esc and switching tabs all discard it.
             int s1=standard,d1=premium;
@@ -995,7 +993,7 @@ namespace Club
                         (fits ? T("   ·   Есть подходящий тариф","   ·   Eligible rate available") :
                         game.Current.CanFitAtLowestRates ? T("   ·   Снизьте цену","   ·   Lower the rate") :
                         request.needsDirect ? T("   ·   Нужен прямой привод","   ·   Requires a direct drive rig") :
-                        T("   ·   D1 от $150. Нужен S1 или B1","   ·   D1 starts at $150. Needs S1 or B1"));
+                        T("   ·   D1 от $150. Нужен S1","   ·   D1 starts at $150. Needs S1"));
                     quote.EnableInClassList("price-warning",!fits);
                 }
                 if(delay==null) return;
@@ -1023,14 +1021,15 @@ namespace Club
                     foreach(var item in options.Children())
                         item.EnableInClassList("selected",item.name==prefix+amount);
                     effect.EnableInClassList("price-warning",amount==high);
-                    effect.text=hasDirectTelemetry && model=="D1" && amount==high ?
-                        T("При бюджете $175 D1 недоступен. Доплат за T1 не будет.",
-                          "Guests with $175 cannot book D1. No T1 surcharges.") :
-                        amount==low ?
-                        T("Гости приходят быстрее, если в зале есть ","Guests arrive sooner with an installed ")+model+"." :
-                        amount==normal ? T("Доступно при бюджете от $","Available to guests with at least $")+amount+"." :
-                        T("Гости с бюджетом $","Guests with a $")+normal+
-                            T(" не смогут выбрать "," budget cannot choose ")+model+".";
+                    int count=game.Current.EligibleGuests(amount,model=="D1");
+                    string demand=count+T(" из "," of ")+ClubState.DemandCycle+T(" гостей   ·   $"," guests   ·   $")+(amount*count);
+                    string reason=hasDirectTelemetry && model=="D1" && amount==high ?
+                        T("Доплат за T1 не будет.","No T1 surcharges.") :
+                        amount==low ? T("Быстрее при наличии ","Shorter waits with ")+model :
+                        amount==normal ? T("Базовый тариф","Standard rate") :
+                        T("Вместо $","Down from $")+(normal*game.Current.EligibleGuests(normal,model=="D1"))+
+                            T(" по базовой цене"," at the standard rate");
+                    effect.text=demand+"\n"+reason;
                 }
                 foreach(int amount in new[]{low,normal,high})
                 {
