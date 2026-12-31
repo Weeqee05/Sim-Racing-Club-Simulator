@@ -1098,8 +1098,8 @@ namespace Club
                 hired=state.BaristaHired;
                 hire=hireBarista;
                 available=state.CanHireBarista && hire!=null;
-                Write(job,T("Откроет окно и выдаст кофе через 4 с. При необходимости снизит цену до бюджета гостя.",
-                    "Opens the window and serves after 4 s. Discounts the cup to match each guest’s budget if needed."),18,"staff-copy");
+                Write(job,T("Готовит кофе за 4 с. Если цена выше бюджета гостя, делает разовую скидку.",
+                    "Serves in 4 s. Discounts individual orders to fit the customer’s budget."),18,"staff-copy");
                 Line(job,T("Продажи в окне за всё время","All-time window sales"),state.WindowSold.ToString(),"barista-window");
                 Line(job,T("Порций в запасе","Servings in stock"),state.CoffeeStock.ToString(),"barista-stock",state.CoffeeStock==0?"attention":"");
                 Line(job,T("Продажи бариста сегодня","Cups sold by barista today"),state.TodayBaristaSales.ToString(),"barista-sales");
@@ -1111,9 +1111,9 @@ namespace Club
                           $"Sell coffee at the window: {state.WindowSold} of {ClubState.BaristaUnlock}."):
                     state.closed?T("Клуб закрыт.","Club closed."):
                     state.CoffeeStock==0?T("Пополните запас кофе.","Restock coffee."):
-                    !hired?T("До найма обслуживайте окно сами.","Serve at the window yourself until you hire."):
+                    !hired?T("При найме окно откроется автоматически.","Hiring opens the window automatically."):
                     !state.WindowOpen?T("Окно закрыто. Откройте в разделе «Кофе».","Window closed. Reopen it in Coffee."):
-                    state.WindowPending?T("Гость у окна. Можно выдать кофе вручную.","Guest waiting. You can still serve manually."):
+                    state.WindowPending?T("Заказ принят. Бариста подаст кофе.","Order received. The barista will serve it."):
                     T("Бариста на смене. Окно открыто.","Barista on duty. Window open.");
                 Write(job,status,19,"staff-status",bold).name="barista-status";
             }
@@ -1152,7 +1152,17 @@ namespace Club
                 Line(pay,remaining>=0?T("Останется на счёте","Balance after hire"):T("Не хватает","Short by"),
                     "$"+Math.Abs(remaining),"staff-after",remaining<0?"attention":"");
             }
-            if(barista)
+            if(barista && hired)
+            {
+                // Cost each serving at its replacement value. No new cash transaction.
+                long cost=3L*state.TodayBaristaSales;
+                long earned=state.TodayBaristaRevenue-cost;
+                Line(pay,T("Стоимость порций","Supply cost"),Signed(-cost),"barista-cost");
+                Line(pay,T("Итог с учётом зарплаты","Net after wages"),Signed(earned-wage),"barista-net");
+                Write(pay,T("Только продажи бариста. Порция стоит $3.",
+                    "Barista sales only. Each serving costs $3."),18,"staff-copy");
+            }
+            else if(barista)
             {
                 // Estimate over one complete cycle of window budgets, net of refills.
                 int gross=0;
@@ -1290,6 +1300,12 @@ namespace Club
             string windowStatus;
             if(!installed) windowStatus=T("Сначала установите кофемашину.","Install the coffee machine first.");
             else if(state.closed) windowStatus=T("Доступно в следующую смену.","Available next shift.");
+            else if(waiting && state.BaristaHired)
+            {
+                int offer=Math.Min(price,state.WindowBudget);
+                windowStatus=T("Бариста подаст кофе за $","Barista will serve for $")+offer+"\n"+
+                    T("Можно вернуться в зал.","You can return to the floor.");
+            }
             else if(waiting)
             {
                 windowStatus=T("Бюджет $","Budget $")+state.WindowBudget+
@@ -1307,7 +1323,7 @@ namespace Club
                     T($"Продажи для найма бариста: {state.WindowSold} из {ClubState.BaristaUnlock}.",
                       $"Sales to unlock barista: {state.WindowSold} of {ClubState.BaristaUnlock}."):
                     T("Найм бариста в разделе «Персонал».","Hire a barista in Staff."));
-            Write(window,windowStatus,17,waiting && price>state.WindowBudget?"window-warning":"").name="window-status";
+            Write(window,windowStatus,17,waiting && !state.BaristaHired && price>state.WindowBudget?"window-warning":"").name="window-status";
             Spacer(supply);
             // Break-even must cover whole future cases and count paid stock only once.
             long deficit=spent-revenue+(!installed && !pending ? 240 : 0);

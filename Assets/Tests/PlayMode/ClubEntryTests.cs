@@ -1666,6 +1666,9 @@ namespace Club.Tests
                 Assert.IsNotNull(GameObject.Find("Barista"));
                 Assert.IsNotNull(GameObject.Find("Service cup"));
                 yield return Capture("StaffBrew");
+                Aim(eye,new(-2.75f,.03f,-3.87f),new(-3.57f,1.39f,-2.55f));
+                game.Act(0,false,false);
+                yield return Capture("StaffWindow");
                 game.Pause();
                 game.Act(5,false,false);
                 Assert.AreEqual(before,s.money);
@@ -1677,8 +1680,16 @@ namespace Club.Tests
                 Assert.AreEqual(stock-1,s.CoffeeStock);
                 Assert.AreEqual(1,s.TodayBaristaSales);
                 Assert.AreEqual(12,s.TodayBaristaRevenue);
+                Assert.IsNull(GameObject.Find("Service cup"));
+                Assert.IsNotNull(GameObject.Find("Window cup"));
+                yield return Capture("StaffTransfer");
                 Assert.IsTrue(s.Valid());
                 WaitForWalkup();
+                Desk();
+                Press(root,"coffee");
+                StringAssert.Contains("$8",root.Q<Label>("window-status").text);
+                yield return Capture("StaffOrder");
+                LeaveDesk();
                 Aim(eye,new(-3.12f,.03f,-1.39f),ClubRoom.WindowAim);
                 int charge=Mathf.Min(16,s.WindowBudget);
                 before=s.money;
@@ -1690,6 +1701,7 @@ namespace Club.Tests
                 Press(root,"staff");
                 Press(root,"staff-barista");
                 Assert.IsFalse(root.Q<Button>("hire-barista").enabledInHierarchy);
+                Assert.AreEqual("−$39",root.Q<Label>("barista-net").text);
                 yield return Capture("StaffBaristaEN");
                 Press(root,"day");
                 Assert.AreEqual("−$198",root.Q<Label>("day-wages").text);
