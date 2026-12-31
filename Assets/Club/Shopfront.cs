@@ -6,6 +6,7 @@ namespace Club
     public sealed partial class ClubRoom
     {
         const string Glazing="8BAFBE";
+        const float WestPassage=-10.9f, EastPassage=.73f;
 
         void Shopfront()
         {
@@ -59,7 +60,7 @@ namespace Club
             // Staggered 900 x 600 mm granite slabs meet the projected bicycle lane.
             Detail(pavement,"Subgrade",-2,-.086f,-4.158f,19,.116f,3.32f,Dark);
             for(int row=0;row<5;row++)
-                for(int i=-10;i<=10;i++)
+                for(int i=-11;i<=10;i++)
                     Detail(pavement,"Paver",-2+.9f*i+.45f*(row%2),-.021f,-2.80f-.6f*row,
                         .895f,.037f,.595f,Tile,.003f);
             Detail(pavement,"Mat surround",-1.1f,.001f,-3.34f,1.352f,.007f,1.51f,Rubber);
@@ -78,6 +79,7 @@ namespace Club
                 Round(pavement,"Cap",x,.865f,-5.63f,.102f,.027f,Dark,0);
             }
             WalkableFrontage(pavement);
+            CycleWindow(pavement,shadows);
             Batch(pavement,"Paving");
             PlaceContacts(pavement,"Kerb contacts",shadows);
             CityBike(pavement);
@@ -97,7 +99,8 @@ namespace Club
                 var shape=Group(t,label,new Vector3(x,y,z)).gameObject.AddComponent<BoxCollider>();
                 shape.size=new Vector3(w,h,d);
             }
-            Solid("Forecourt floor",-3.18f,-.1f,-4.15f,8.1f,.2f,3.3f);
+            const float mid=(WestPassage+EastPassage)/2, span=EastPassage-WestPassage;
+            Solid("Forecourt floor",mid,-.1f,-4.15f,span+.15f,.2f,3.3f);
             Solid("Pier",-.343f,1.36f,-3.068f,.36f,2.72f,.81f);
             Solid("Shop return",-4.17f,1.4f,-3.098f,.34f,2.8f,1.17f);
             Solid("Cycle rack",-4.038f,.52f,-4.975f,1.77f,1.04f,.64f);
@@ -107,9 +110,11 @@ namespace Club
             Detail(t,"Cornice",-2.1f,3.04f,-2.712f,19,.12f,.125f,Frame);
             Detail(t,"Neighbour",-5.78f,1.5f,-2.605f,3.54f,3,.205f,Brick);
             Solid("Neighbour wall",-5.78f,1.5f,-2.605f,3.54f,3,.205f);
-            // End the walk at the neighbouring passage doors. Their recesses line
-            // up with both existing pedestrian endpoints, clear of the bike rack.
-            foreach(float x in new[]{-7.12f,.73f})
+            Solid("Cycle shop window",-9.22f,1.5f,-2.605f,3.34f,3,.205f);
+            Solid("Bench seat",-5.99f,.223f,-3.004f,1.68f,.446f,.55f);
+            Solid("Bench back",-5.99f,.643f,-2.805f,1.68f,.394f,.12f);
+            // Both passage doors stand behind the ends of the customer route.
+            foreach(float x in new[]{WestPassage,EastPassage})
             {
                 Solid("Passage end",x,1.51f,-4.09f,.15f,3.02f,3.26f);
                 Detail(t,"Passage",x,1.51f,-4.09f,.15f,3.02f,3.26f,Brick);
@@ -120,9 +125,9 @@ namespace Club
                     Detail(t,"Push bar",face,1.012f,-3.78f+side*.31f,.092f,.051f,.52f,Alloy,.006f);
                 Detail(t,"Bulkhead",face,2.365f,-3.78f,.14f,.089f,.55f,Warm,.018f);
             }
-            Solid("Kerb railing",-3.195f,.437f,-5.63f,7.85f,.874f,.102f);
+            Solid("Kerb railing",mid,.437f,-5.63f,span,.874f,.102f);
             foreach(float y in new[]{.35f,.59f,.832f})
-                Round(t,"Guard rail",-3.195f,y,-5.63f,y>.8f ? .048f : .026f,7.85f,Frame,0,90);
+                Round(t,"Guard rail",mid,y,-5.63f,y>.8f ? .048f : .026f,span,Frame,0,90);
 
             // A left-facing information marker over the near end of reception.
             const float cx=-2.18f;
@@ -134,6 +139,119 @@ namespace Club
             Detail(t,"Desk arrow",cx-.062f,2.315f,-.339f,.21f,.024f,.013f,Trim);
             for(int side=-1;side<=1;side+=2)
                 Detail(t,"Desk arrow",cx-.136f,2.315f+side*.032f,-.339f,.11f,.024f,.013f,Trim,0,0,side*42);
+        }
+
+        // Low seating leaves a clear line from the mat to the west passage.
+        // Keep the seat and the new shop fittings in the existing paving batches.
+        void CycleWindow(Transform t,Contacts shade)
+        {
+            const float seat=-5.99f;
+            for(int i=0;i<5;i++)
+                Detail(t,"Seat slat",seat,.426f,-3.226f+.102f*i,1.68f,.042f,.094f,Oak,.006f);
+            for(int i=0;i<3;i++)
+                Detail(t,"Back slat",seat,.555f+.112f*i,-2.838f+.021f*i,1.68f,.099f,.04f,Oak,.005f,11);
+            foreach(float x in new[]{seat-.63f,seat+.63f})
+            {
+                Detail(t,"Seat runner",x,.377f,-3.015f,.06f,.058f,.506f,Frame,.006f);
+                Detail(t,"Rear leg",x,.414f,-2.845f,.06f,.84f,.046f,Frame,.005f,11);
+                Detail(t,"Front leg",x,.18f,-3.209f,.06f,.36f,.046f,Frame,.005f,-8);
+                foreach(float z in new[]{-2.925f,-3.234f})
+                {
+                    Detail(t,"Shoe",x,.011f,z,.094f,.025f,.082f,Dark,.004f);
+                    shade.Patch(x,-.001f,z,.094f,.082f,.01f,.1f,.8f);
+                }
+            }
+            shade.Patch(seat,-.001f,-3,1.59f,.46f,.08f,.19f,.46f);
+
+            // A recessed display case behind the glass. The backlit panel gives the
+            // frame a legible silhouette at dusk without another realtime light.
+            const float cx=-9.22f;
+            const string linen="E3D3B8";
+            var panel=Paint(linen);
+            panel.EnableKeyword("_EMISSION");
+            panel.SetColor("_EmissionColor",panel.color.linear*.39f);
+            Detail(t,"Shop fascia",cx,2.66f,-2.22f,3.34f,.68f,1.1f,Brick);
+            Detail(t,"Stall riser",cx,.29f,-2.2f,3.34f,.58f,1.02f,Counter);
+            Detail(t,"Display deck",cx,.603f,-2.18f,3.34f,.046f,1.14f,Oak,.006f);
+            Detail(t,"Light box",cx,1.47f,-1.675f,3.34f,1.73f,.078f,linen);
+            Detail(t,"Transom strip",cx,2.299f,-2.399f,2.79f,.045f,.055f,Warm);
+            Detail(t,"Store glass",cx,1.47f,-2.681f,2.89f,1.71f,.012f,Glazing);
+            foreach(float sign in new[]{-1f,1f})
+            {
+                Detail(t,"Shop jamb",cx+sign*1.555f,1.46f,-2.19f,.23f,1.76f,1.04f,Brick);
+                Detail(t,"Upright",cx+sign*1.422f,1.47f,-2.688f,.056f,1.73f,.112f,Dark,.004f);
+                Detail(t,"Rail",cx,1.47f+sign*.823f,-2.688f,2.84f,.056f,.1f,Frame,.004f);
+            }
+            // A wheel truing stand on the service end of the bench.
+            float hub=cx+1.024f;
+            Detail(t,"Truing base",hub,.652f,-2.15f,.33f,.052f,.33f,Dark,.012f);
+            foreach(float z in new[]{-2.26f,-2.04f})
+                Detail(t,"Truing fork",hub,.91f,z,.05f,.464f,.034f,Frame,.005f);
+            Ring(t,hub,1.104f,-2.15f,.308f,Rubber);
+            Round(t,"Spindle",hub,1.104f,-2.15f,.055f,.293f,Alloy);
+            for(int i=0;i<12;i++)
+                Detail(t,"Spoke",hub,1.104f,-2.15f,.003f,.59f,.003f,Frame,0,0,15*i);
+        }
+
+        // The public footpath is beyond the guard rail. A single pooled passer-by
+        // turns out of sight behind the brick returns, never entering the guest flow.
+        DriverPose pedestrian;
+        float streetWait=2.6f, streetTravel;
+        int streetDirection=-1;
+
+        internal void ShowStreet(bool visible)
+        {
+            if(pedestrian) pedestrian.gameObject.SetActive(visible && streetWait<=0);
+        }
+
+        internal void TickStreet(float dt)
+        {
+            if(dt<=0) return;
+            if(streetWait>0)
+            {
+                streetWait-=dt;
+                if(streetWait>0) return;
+                dt=-streetWait;
+                if(!pedestrian)
+                {
+                    // Reuse the title driver's already loaded mesh and textures.
+                    var walker=Customer(Vector3.zero,0);
+                    walker.name="Pedestrian";
+                    pedestrian=walker.GetComponent<DriverPose>();
+                    var outfit=pedestrian.face.sharedMaterials;
+                    outfit[1]=Costume("male_casualsuit01_diffuse","FFAA73",.15f,normal:true);
+                    pedestrian.face.sharedMaterials=outfit;
+                    var shade=new Contacts();
+                    shade.Patch(0,.005f,0,.291f,.45f,.13f,.21f,.52f);
+                    PlaceContacts(walker,"Pedestrian shadow",shade);
+                }
+                pedestrian.gameObject.SetActive(true);
+            }
+            const float radius=.84f, arc=radius*Mathf.PI*.5f, approach=arc+.87f;
+            const float west=WestPassage-.25f, east=EastPassage+.25f, straight=east-west;
+            const float length=approach*2+straight;
+            float step=dt*(streetDirection<0 ? 1.39f : 1.21f);
+            streetTravel+=step;
+            if(streetTravel>=length)
+            {
+                streetTravel=0;
+                streetWait=streetDirection<0 ? 16 : 25;
+                streetDirection=-streetDirection;
+                pedestrian.gameObject.SetActive(false);
+                return;
+            }
+            // Parameterise both quarter circles by arc length so the stance foot
+            // stays planted through each turn. The projected street is 36 mm down.
+            float along=(streetDirection<0 ? length-streetTravel : streetTravel)-approach;
+            float bend=along-Mathf.Clamp(along,0,straight);
+            float angle=Mathf.Clamp(bend,-arc,arc)/radius;
+            float x=west+along-bend+radius*Mathf.Sin(angle);
+            float z=-5.82f-radius*Mathf.Cos(angle)+Mathf.Max(0,Mathf.Abs(bend)-arc);
+            float y=Mathf.SmoothStep(-.036f,0,(z+5.97f)/.21f);
+            var heading=new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle))*streetDirection;
+            pedestrian.transform.SetLocalPositionAndRotation(new Vector3(x,y,z),Quaternion.LookRotation(heading));
+            float glance=Mathf.SmoothStep(1,0,Mathf.Abs(x+2.6f)/1.8f);
+            pedestrian.Stride(step,-streetDirection*glance);
         }
 
         // Ground-project the lane at street level, then turn up at the opposite
@@ -232,6 +350,15 @@ namespace Club
             foreach(float x in new[]{-.526f,.526f}) shade.Patch(x,-.001f,0,.136f,.047f,.021f,.119f,.76f);
             shade.Patch(0,-.001f,0,1.23f,.16f,.072f,.28f,.28f);
             PlaceContacts(t,"Bicycle contacts",shade);
+
+            // Reuse the baked geometry and the shop's Sheffield stand. Change only
+            // the display frame finish, leaving the parked bicycle untouched.
+            var model=Object.Instantiate(t,parent,false);
+            model.name="Window bicycle";
+            model.localPosition=new Vector3(-9.56f,.63f,-2.145f);
+            model.localRotation=Quaternion.Euler(0,9,0);
+            foreach(var part in model.GetComponentsInChildren<MeshRenderer>())
+                if(part.sharedMaterial==Paint(paint)) part.sharedMaterial=Paint("267C78");
         }
     }
 }
