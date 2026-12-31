@@ -242,7 +242,8 @@ namespace Club
             bool frame=pack==ComponentPack.Steel || pack==ComponentPack.Profile;
             bool controls=pack==ComponentPack.Belt || pack==ComponentPack.Direct;
             bool full=pack==ComponentPack.None;
-            var size=coffee?(state.CoffeeInstalled?new Vector3(.38f,.31f,.54f):new Vector3(.57f,.604f,.58f)):
+            var size=state.BulkCoffeePending ? new Vector3(.48f,.40f,.59f) :
+                coffee?(state.CoffeeInstalled?new Vector3(.38f,.31f,.54f):new Vector3(.57f,.604f,.58f)):
                 target>0?new Vector3(.41f,.32f,.53f) : full?new Vector3(1.04f,.86f,.98f) :
                 frame?new Vector3(.84f,.69f,1.09f) :
                 controls?new Vector3(.56f,.396f,.717f) : new Vector3(.64f,.626f,d1?1.09f:.885f);
@@ -259,7 +260,8 @@ namespace Club
             if(coffee)
             {
                 packNumber.text="1 / 1";
-                manifest.text=state.CoffeeInstalled ? T("Кофе · 12 порций","Coffee · 12 cups") :
+                manifest.text=state.BulkCoffeePending ? T("Кофе · 24 порции","Coffee · 24 cups") :
+                    state.CoffeeInstalled ? T("Кофе · 12 порций","Coffee · 12 cups") :
                     T("Кофемашина","Coffee machine");
                 return;
             }
@@ -406,7 +408,8 @@ namespace Club
             {
                 product.style.display=DisplayStyle.None;
                 model.text=T("Кофе","Coffee");
-                contents.text=state.CoffeeInstalled?T("12 порций","12 cups"):T("Кофемашина","Coffee machine");
+                contents.text=state.BulkCoffeePending ? T("24 порции","24 cups") :
+                    state.CoffeeInstalled?T("12 порций","12 cups"):T("Кофемашина","Coffee machine");
                 cost.text=state.delivery==Delivery.Box?T("На складе","In storage"):
                     state.delivery==Delivery.Kit?T("Распаковано","Unpacked"):T("В пути","In transit");
                 cost.style.color=Tint("176449");

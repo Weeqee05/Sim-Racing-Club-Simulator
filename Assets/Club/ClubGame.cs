@@ -362,7 +362,7 @@ namespace Club
                 return refill?T("E    Загрузить 12 порций","E    Restock 12 portions"):
                     T("E    Установить кофемашину","E    Fit coffee machine");
             }
-            if(state.CoffeePending) return CoffeeStatus();
+            if(state.CoffeePending) return "";
             if(state.CoffeeStock<=12)
             {
                 if(use)

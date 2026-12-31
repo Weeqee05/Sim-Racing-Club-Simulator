@@ -1545,8 +1545,14 @@ namespace Club.Tests
                 Press(root,"coffee-bulk");
                 yield return Capture("CoffeeCaseEN");
                 Press(root,"coffee-pay");
+                Aim(eye,new(-2.7f,.03f,-2.05f),ClubRoom.ScreenCentre);
+                game.Act(0,false,false);
+                yield return Capture("CoffeeMonitor24");
                 game.Act(game.Current.DeliverySeconds,false,false);
-                Aim(eye,new(-1.26f,.03f,1.12f),GameObject.Find("Delivery").transform.position);
+                var box=GameObject.Find("Delivery").transform;
+                Aim(eye,new(-1.83f,.03f,1.23f),box.position);
+                yield return Capture("CoffeeBox24");
+                Aim(eye,new(-1.26f,.03f,1.12f),box.position);
                 game.Act(0,true,false);
                 Assert.AreEqual(Delivery.Kit,game.Current.delivery);
                 Assert.AreEqual(0,game.Current.CoffeeStock);
