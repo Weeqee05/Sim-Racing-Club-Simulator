@@ -408,8 +408,7 @@ namespace Club
             if(streetWait>0)
             {
                 streetWait-=dt;
-                TickWindow(dt);
-            if(streetWait>0) return;
+                if(streetWait>0) return;
                 dt=-streetWait;
                 if(!pedestrian)
                 {
