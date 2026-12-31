@@ -322,7 +322,12 @@
 #coffee-actions { justify-content: flex-end; }
 #coffee-actions Button { width: 212px; margin-left: 12px; }
 #coffee-refund { color: #8c4327; }
-.staff-copy, .staff-status, .annex-copy { white-space: normal; color: var(--quiet); height: 98px; }
+.annex-copy { white-space: normal; color: var(--quiet); height: 98px; }
+.staff-sheet .shift-line { height: 47px; }
+.staff-sheet .attention { color: #8c4327; }
+.staff-copy, .staff-status { white-space: normal; color: var(--quiet); height: 58px; }
 .staff-status { color: var(--blue); }
+.staff-estimate { color: var(--quiet); height: 36px; margin-top: 10px; }
+#staff-coverage { white-space: normal; }
 #hire-actions { justify-content: flex-end; }
-#hire-actions Button { width: 208px; margin-left: 12px; padding: 0 14px; align-self: center; }
+#hire-actions Button { width: 220px; min-width: 220px; margin-left: 12px; padding: 0 14px; align-self: center; -unity-text-align: middle-center; }
