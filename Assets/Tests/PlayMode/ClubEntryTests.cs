@@ -1581,7 +1581,27 @@ namespace Club.Tests
                 Look(new(-1.26f,.03f,1.12f),GameObject.Find("Delivery").transform.position);
                 Assert.AreEqual(Delivery.Kit,game.Current.delivery);
             }
-            void Window() => Look(new(-3.12f,.03f,-1.36f),ClubRoom.WindowAim,false);
+            // Start at the desk after a PC visit or a reload. Use the player's
+            // controller so a shelf blocking the aisle cannot pass this check.
+            void Window()
+            {
+                SettleDesk(game);
+                var motor=eye.GetComponentInParent<CharacterController>();
+                Assert.IsTrue(motor.enabled);
+                for(int i=0;i<60;i++)
+                {
+                    var pos=motor.transform.position;
+                    Vector3 delta=new(-3.12f-pos.x,0,-1.39f-pos.z);
+                    if(delta.magnitude<.025f) break;
+                    motor.Move(Vector3.ClampMagnitude(delta,.05f));
+                }
+                var end=motor.transform.position;
+                Assert.That(end.x,Is.EqualTo(-3.12f).Within(.05f),"Window access X");
+                Assert.That(end.z,Is.EqualTo(-1.39f).Within(.05f),"Window access Z");
+                eye.transform.LookAt(ClubRoom.WindowAim);
+                Physics.SyncTransforms();
+                game.Act(0,false,false);
+            }
             void WaitForGuest()
             {
                 for(int i=0;i<2100 && !game.AtWindow;i++)
@@ -1636,7 +1656,17 @@ namespace Club.Tests
                 Assert.AreEqual(11,game.Current.CoffeeStock);
                 Assert.AreEqual(12,game.Current.WindowBudget);
                 StringAssert.Contains("$12",((Label)root.Q("keys")[1]).text);
+                flow.enabled=false;
                 yield return Capture("CoffeeWalkUp");
+                double start=Time.realtimeSinceStartupAsDouble;
+                for(int i=0;i<120;i++)
+                {
+                    flow.Tick(Time.deltaTime);
+                    game.Act(Time.deltaTime,false,false);
+                    yield return null;
+                }
+                Debug.Log($"Window view {eye.pixelWidth}x{eye.pixelHeight}, {120/(Time.realtimeSinceStartupAsDouble-start):F1} FPS (120 Editor frames, scripted customer)");
+                Assert.IsTrue(game.AtWindow);
                 Reload();
                 yield return null;
                 Assert.IsTrue(game.Current.WindowPending);
@@ -1650,6 +1680,7 @@ namespace Club.Tests
                 game.Escape();
                 Window();
                 Assert.AreEqual(16,game.Current.visits[0].coffeePaid);
+                flow.enabled=false;
                 game.Act(0,true,false);
                 game.Act(0,true,false);
                 var s=game.Current;
@@ -1669,6 +1700,10 @@ namespace Club.Tests
                 Assert.IsFalse(game.Current.WindowPending);
                 WaitForGuest();
                 Assert.AreEqual(8,game.Current.WindowBudget);
+                eye.transform.LookAt(ClubRoom.ScreenCentre);
+                game.Act(0,false,false);
+                StringAssert.Contains("$8",root.Q<Label>("guest-request").text);
+                Window();
                 int before=game.Current.money, stock=game.Current.CoffeeStock;
                 game.Act(0,false,false,true);
                 Assert.IsFalse(game.Current.WindowPending);
