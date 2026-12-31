@@ -159,6 +159,15 @@ namespace Club
                     routes.Add(index, path);
                 else Sit(index,true);
             }
+            deskTime=0;
+            if(state.waitingAtDesk)
+            {
+                arriving=room.Customer(Desk,state.NextAppearance);
+                arriving.name="Waiting visitor";
+                arriving.rotation=Quaternion.identity;
+                arrivalDay=state.Day;
+                arriving.GetComponent<DriverPose>().OnStandby(0);
+            }
         }
 
         public void SetVisible(bool visible)
@@ -203,6 +212,7 @@ namespace Club
             if(arriving.position.z>Entry.z) back.Enqueue(Entry);
             if(arriving.position.z>Vestibule.z) back.Enqueue(Vestibule);
             back.Enqueue(Alley);
+            state.waitingAtDesk=false;
             arriving.name=reason;
             leaving.Add(new ExitWalk {actor=arriving.GetComponent<DriverPose>(),rise=1,path=back});
             arrivalPath.Clear();
@@ -304,6 +314,7 @@ namespace Club
             // frees the model immediately, before the outgoing actor has stood up.
             if((delay-=dt)>0 || !ready || !ThresholdClear())
             {
+                state.waitingAtDesk=true;
                 if(deskTime==0) arriving.name="Waiting visitor";
                 arriving.rotation=Quaternion.RotateTowards(arriving.rotation,Quaternion.identity,dt*190);
                 arriving.GetComponent<DriverPose>().OnStandby(deskTime+=dt);

@@ -2849,6 +2849,18 @@ namespace Club.Tests
                 for(int i=0;i<175;i++) flow.Tick(.05f);
                 Assert.IsTrue(flow.Waiting);
                 Assert.AreEqual(1400,s.money);
+                game.Pause();
+                Press(root,"save");
+                Press(root,"load");
+                yield return null;
+                flow.enabled=false;
+                s=game.Current;
+                Assert.IsTrue(flow.Waiting && s.waitingAtDesk && s.stations[0].NeedsCleaning);
+                waiting=GameObject.Find("Waiting visitor");
+                Assert.IsNotNull(waiting);
+                Assert.AreEqual(100,s.NextGuest.budget);
+                Assert.AreEqual(3,s.paidVisits);
+                Assert.AreEqual(1400,s.money);
                 Desk();
                 Press(root,"staff");
                 Assert.AreEqual("1",root.Q<Label>("staff-waiting").text);
@@ -2864,6 +2876,7 @@ namespace Club.Tests
                 Assert.AreEqual(1340,s.money);
                 Assert.AreEqual(1,s.TodayServices);
                 Assert.AreEqual("Visitor",waiting.name);
+                Assert.IsFalse(s.waitingAtDesk);
                 Assert.AreEqual(0,s.Walkouts);
                 Assert.IsTrue(s.Valid());
                 Until(()=>flow.Waiting,"Guest for the next seat");
@@ -2876,12 +2889,13 @@ namespace Club.Tests
                 Assert.AreEqual(0,s.Walkouts);
                 Assert.IsTrue(s.closed && s.Valid());
                 var restored=SaveSlot.Load(game.slot+".auto");
-                Assert.IsTrue(restored.Valid() && restored.closed);
+                Assert.IsTrue(restored.Valid() && restored.closed && !restored.waitingAtDesk);
                 Assert.AreEqual(4,restored.paidVisits);
                 Assert.AreEqual(1340,restored.money);
             }
             finally
             {
+                System.IO.File.Delete(game.slot);
                 System.IO.File.Delete(game.slot+".auto");
                 System.IO.File.Delete(game.slot+".auto.bak");
             }

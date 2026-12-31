@@ -94,6 +94,9 @@ namespace Club
         public int completedDays, startPaid, startPremium, startEquipment;
         public long startLost;
         public bool closed;
+        // An unpaid person at reception always corresponds to NextGuest.
+        // Older XML defaults to an empty queue. Never store a second receipt.
+        public bool waitingAtDesk;
         public int Day => completedDays+1;
 
         // Legacy slots default to zero paid shifts. Keep the active contract
@@ -165,12 +168,14 @@ namespace Club
         public bool EndAdmissions()
         {
             if(closed) return false;
+            waitingAtDesk=false;
             closed=true;
             return true;
         }
 
         bool ValidDay()
         {
+            if(waitingAtDesk && (closed || stations.Count==0)) return false;
             if(completedDays<0 || completedDays==int.MaxValue || startPaid<0 || startPaid>paidVisits ||
                 startPremium<0 || startPremium>startPaid || startPremium>premiumVisits ||
                 TodayDirect>TodaySessions || TodaySessions<visits.Count || startLost<0 ||
@@ -309,6 +314,7 @@ namespace Club
                 charged=fee, budgetRig=IsBudgetRig(index), standardAlternative=StandardPrice, telemetryPaid=extra,
                 telemetryGuest=stations[index].telemetry ? paidVisits+Walkouts+1 : 0});
             if(extra) telemetrySales++;
+            waitingAtDesk=false;
             paidVisits++;
             if(IsDirect(index))
             {
