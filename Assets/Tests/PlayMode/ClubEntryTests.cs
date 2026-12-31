@@ -2845,8 +2845,22 @@ namespace Club.Tests
                 Assert.AreEqual(120,s.StandardPrice);
                 Assert.AreEqual(100,s.ChargedRate(s.visits[0]));
                 game.Act(0,false,false);
-                StringAssert.Contains("Тарифы",((Label)root.Q("keys")[1]).text);
+                void CheckPricePrompt()
+                {
+                    var hint=((Label)root.Q("keys")[1]).text;
+                    StringAssert.Contains("Тарифы",hint);
+                    StringAssert.Contains("$100",hint);
+                    Assert.AreEqual(hint.IndexOf("$100"),hint.LastIndexOf("$100"));
+                    StringAssert.DoesNotContain("$100",root.Q<Label>("guest-request").text);
+                }
+                CheckPricePrompt();
                 yield return Capture("QueueShortcut");
+                Aim(eye,new(-2.7f,.03f,-2.05f),new(0,1.32f,-1.8f));
+                game.Act(0,false,false);
+                StringAssert.Contains("$100",root.Q<Label>("guest-request").text);
+                Aim(eye,new(-2.7f,.03f,-2.05f),ClubRoom.ScreenCentre);
+                game.Act(0,false,false);
+                CheckPricePrompt();
                 Desk();
                 Assert.IsNotNull(root.Q<Button>("s1-90"));
                 game.Escape();
@@ -2865,6 +2879,8 @@ namespace Club.Tests
                 for(int i=0;i<175;i++) flow.Tick(.05f);
                 Assert.IsTrue(flow.Waiting);
                 Assert.AreEqual(1400,s.money);
+                game.Act(0,false,false);
+                StringAssert.Contains("уборка",root.Q<Label>("guest-request").text);
                 game.Pause();
                 Press(root,"save");
                 Press(root,"load");
