@@ -169,6 +169,7 @@ namespace Club
         {
             if(closed) return false;
             waitingAtDesk=false;
+            SetWindowOpen(false);
             closed=true;
             return true;
         }
@@ -304,10 +305,11 @@ namespace Club
             int fee = Rate(index);
             bool extra=WantsTelemetry(index,NextGuest);
             int total=fee+(extra ? TelemetryFee : 0);
-            int refund=TelemetryPending ? TelemetryPrice : CoffeePending ? coffee.OrderCost : 0;
+            int refund=ReservedRefund;
             if (money > int.MaxValue-total-refund) return false;
             long ordinal=paidVisits+Walkouts;
-            int drink=CoffeeStock>0 && CoffeePrice<=DrinkLimit(ordinal) && total+CoffeePrice<=NextGuest.budget &&
+            // A waiting passer-by has a reserved cup, still visible on the counter.
+            int drink=CoffeeStock>(windowPending ? 1 : 0) && CoffeePrice<=DrinkLimit(ordinal) && total+CoffeePrice<=NextGuest.budget &&
                 money<=int.MaxValue-total-refund-CoffeePrice ? CoffeePrice : 0;
             visits.Add(new Visit {station=index, appearance=NextAppearance, remaining=RideSeconds,
                 coffeePaid=drink, coffeeGuest=drink>0 ? ordinal+1 : 0,
@@ -325,6 +327,11 @@ namespace Club
             else if(IsBudgetRig(index)) budgetSessions++;
             else standardSales.Record(fee,Fee);
             coffee.Sell(drink);
+            if(windowOpen && !windowPending && CoffeeStock>0)
+            {
+                coffee.window.offers++;
+                windowPending=true;
+            }
             money += total+drink;
             return true;
         }
@@ -423,7 +430,7 @@ namespace Club
             int activeBasic=visits.Count-activePremium-activeBudget;
             int completedBudget=TodayBudgetVisits-activeBudget;
             if(accounted.small>coffee.small || accounted.regular>coffee.regular || accounted.large>coffee.large ||
-                CoffeeSold-accounted.Sold>TodaySessions-visits.Count) return false;
+                coffee.DriverSold-accounted.DriverSold>TodaySessions-visits.Count) return false;
             int completedExtras=telemetrySales-startTelemetrySales-activeTelemetry;
             var completedPremium=premiumSales.Except(startPremiumSales).Except(activeDirect);
             return completedBudget>=0 && completedPremium.Fits(TodayDirect-activePremium)

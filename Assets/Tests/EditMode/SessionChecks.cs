@@ -246,6 +246,82 @@ namespace Club.Tests
         }
 
         [NUnit.Framework.Test]
+        public void WindowSaleSharesStockButNeverBooksASecondVisit()
+        {
+            var s=ClubWithSessions(0);
+            Check(!s.WindowOpen && !s.SetWindowOpen(true));
+            Check(s.OrderCoffee() && s.Receive() && s.Unpack() && s.FitCoffee());
+            Check(s.SetWindowOpen(true) && !s.WindowPending && s.WindowBudget==0);
+            Check(s.TryCheckIn(0) && s.Seat(0) && s.CoffeeStock==11 && s.WindowBudget==12);
+            s=ReloadState(s);
+            Check(s.WindowPending && s.WindowOpen && s.SetCoffeePrice(16) && !s.ServeWindow());
+            Check(s.WindowPending && s.CoffeeStock==11 && s.visits[0].coffeePaid==12);
+            int before=s.money;
+            Check(s.SetCoffeePrice(8) && s.ServeWindow() && !s.ServeWindow() && !s.SkipWindow());
+            Check(s.money==before+8 && s.WindowSold==1 && s.TodayWindowRevenue==8);
+            Check(s.CoffeeStock==10 && s.CoffeeSold==2 && s.CoffeeRevenue==20);
+            Check(s.paidVisits==1 && s.visits.Count==1 && s.Walkouts==0 && s.TodayRevenue==120);
+            s=ReloadState(s);
+            Check(!s.WindowPending && s.WindowBudget==0 && s.visits[0].coffeePaid==12);
+            s.Advance(s.RideSeconds);
+            Check(s.TryCheckIn(0) && s.Seat(0) && s.WindowBudget==8 && s.SkipWindow());
+            Check(!s.SkipWindow() && s.SetWindowOpen(false) && s.SetWindowOpen(true) && !s.WindowPending);
+            s.Advance(s.RideSeconds);
+            Check(s.EndAdmissions() && !s.WindowOpen && !s.SetWindowOpen(true) && s.StartNextDay());
+            s=ReloadState(s);
+            Check(s.TodayWindowSold==0 && s.TodayWindowRevenue==0 && s.WindowRevenue==8 && s.TodayNet==0);
+            Check(s.SetWindowOpen(true) && s.TryCheckIn(0) && s.WindowBudget==16);
+            Check(s.SetCoffeePrice(16) && s.ServeWindow() && s.TodayWindowRevenue==16);
+            Check(ReloadState(s).WindowRevenue==24);
+        }
+
+        [NUnit.Framework.Test]
+        public void OneWaitingOrderReservesTheLastCupUntilServedOrCancelled()
+        {
+            var s=WithBudgetRig();
+            Check(s.OrderCoffee() && s.Receive() && s.Unpack() && s.FitCoffee() && s.SetCoffeePrice(8));
+            Check(s.SetWindowOpen(true));
+            for(int i=0;i<7;i++)
+            {
+                if(s.stations[0].NeedsCleaning) Check(s.Clean(0));
+                if(s.NextGuest.needsDirect) s.missingDirect++;
+                Check(s.TryCheckIn(0) && s.Seat(0));
+                if(i<5) Check(s.ServeWindow());
+                else Check(s.WindowBudget==16 && s.CoffeeStock==1);
+                s.Advance(s.RideSeconds);
+            }
+            s=ReloadState(s);
+            Check(s.WindowSold==5 && s.CoffeeSold==11 && s.CoffeeStock==1);
+            var closing=ReloadState(s);
+            Check(closing.EndAdmissions() && !closing.WindowPending && !closing.ServeWindow());
+            Check(closing.CoffeeStock==1 && closing.StartNextDay() && !closing.WindowOpen && closing.Valid());
+            var cancel=ReloadState(s);
+            Check(cancel.SetWindowOpen(false) && cancel.SetWindowOpen(true) && !cancel.WindowPending);
+            Check(cancel.TryCheckIn(0) && cancel.CoffeeStock==0 && !cancel.WindowPending && cancel.Valid());
+            Check(s.ServeWindow() && s.CoffeeStock==0 && s.WindowSold==6 && s.CoffeeRevenue==96);
+            Check(s.TryCheckIn(0) && !s.WindowPending && s.visits[0].coffeePaid==0 && s.Valid());
+        }
+
+        [NUnit.Framework.Test]
+        public void WindowLedgerRejectsImpossibleBudgetsAndMisattributedDriverSales()
+        {
+            var s=ClubWithSessions(0);
+            Check(s.OrderCoffee() && s.Receive() && s.Unpack() && s.FitCoffee());
+            Check(s.SetWindowOpen(true) && s.TryCheckIn(0) && s.ServeWindow() && s.Valid());
+            var high=ReloadState(s);
+            high.coffee.window.regular--;
+            high.coffee.window.large++;
+            high.money+=4;
+            Check(!high.Valid());
+            var forged=ReloadState(s);
+            forged.coffee.window.offers=int.MaxValue;
+            Check(!forged.Valid());
+            s.visits[0].coffeePaid=0;
+            s.visits[0].coffeeGuest=0;
+            Check(!s.Valid());
+        }
+
+        [NUnit.Framework.Test]
         public void CoffeeDeliveryIsExclusiveAndRefundableAcrossShifts()
         {
             Check(!ClubState.NewGame().OrderCoffee());
