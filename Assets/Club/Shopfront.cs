@@ -182,6 +182,34 @@ namespace Club
                 Detail(t,"Upright",cx+sign*1.422f,1.47f,-2.688f,.056f,1.73f,.112f,Dark,.004f);
                 Detail(t,"Rail",cx,1.47f+sign*.823f,-2.688f,2.84f,.056f,.1f,Frame,.004f);
             }
+            // Keep a diffuse backing behind the bike, with the mechanic's tools
+            // on a real rail in front of it. All fittings share the paving batch.
+            const float railZ=-1.784f;
+            Detail(t,"Tool strip",cx,1.995f,railZ,2.92f,.059f,.04f,Frame,.004f);
+            foreach(float x in new[]{cx-1.29f,cx+.07f,cx+1.29f})
+                Detail(t,"Strip bracket",x,1.995f,railZ+.045f,.054f,.128f,.07f,Alloy,.003f);
+            // Ring spanners hang in ascending sizes from their box ends.
+            for(int i=0;i<6;i++)
+            {
+                float x=cx+.24f+i*.106f, reach=.161f+i*.032f;
+                Round(t,"Hook",x,1.994f,railZ-.041f,.019f,.078f,Alloy);
+                Ring(t,x,1.992f,railZ-.052f,.019f,Alloy);
+                Detail(t,"Spanner",x,1.973f-reach*.5f,railZ-.052f,.016f,reach,.01f,Alloy,.004f);
+                for(int side=-1;side<=1;side+=2)
+                    Detail(t,"Jaw",x+side*.014f,1.96f-reach,railZ-.052f,.013f,.044f,.011f,Alloy,.003f,0,0,side*28);
+            }
+            float tyre=cx-1.04f;
+            Round(t,"Tyre peg",tyre,1.994f,railZ-.095f,.044f,.21f,Oak);
+            foreach(float dz in new[]{.078f,.159f})
+                Ring(t,tyre,1.732f,railZ-dz,.32f,Rubber);
+            Detail(t,"Spares shelf",cx-.237f,1.755f,-1.86f,.578f,.028f,.28f,Oak,.005f);
+            for(int i=0;i<4;i++)
+            {
+                float x=cx-.437f+i*.118f;
+                Round(t,"Lubricant",x,1.845f,-1.91f,.073f,.151f,Dark,0);
+                Round(t,"Paper label",x,1.84f,-1.91f,.074f,.067f,i<2 ? Trim : Porcelain,0);
+                Round(t,"Cap",x,1.944f,-1.91f,.031f,.05f,Alloy,0);
+            }
             // A wheel truing stand on the service end of the bench.
             float hub=cx+1.024f;
             Detail(t,"Truing base",hub,.652f,-2.15f,.33f,.052f,.33f,Dark,.012f);
