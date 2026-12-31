@@ -281,6 +281,7 @@ namespace Club
         {
             if(!installed)
             {
+                ShowBarista(false,false,-1);
                 if(hatch && hatch.gameObject.activeSelf)
                 {
                     hatch.gameObject.SetActive(false);
@@ -360,16 +361,94 @@ namespace Club
             if(carrying) CarryWindowCup();
         }
 
+        DriverPose barista;
+        Transform serviceCup;
+        float lastReach,releaseTime;
+        static readonly Vector3 ExchangePoint=new Vector3(HatchX+.077f,1.118f,-2.695f);
+
+        void BuildBarista()
+        {
+            var person=Customer(new Vector3(HatchX-.025f,0,-2.063f),0);
+            person.name="Barista";
+            person.localRotation=Quaternion.Euler(0,180,0);
+            barista=person.GetComponent<DriverPose>();
+            var uniform=barista.face.sharedMaterials;
+            uniform[1]=Costume("male_casualsuit01_diffuse","E4BFA1",.13f,normal:true);
+            barista.face.sharedMaterials=uniform;
+
+            // Waxed canvas waist apron with a folded pocket and ties at the back.
+            const string canvas="583C32",binding="976744";
+            var apron=Group(barista.spine,"Waist apron",Vector3.zero);
+            Loft(apron,"Barista apron",canvas,.71f,
+                S(-.168f,.41f,.326f,.017f,.027f),S(-.16f,.412f,.326f,.017f,.027f),
+                S(.014f,.384f,.31f,.019f),S(.084f,.363f,.276f,.025f));
+            Loft(apron,"Apron binding",binding,.73f,
+                S(.063f,.377f,.294f,.024f),S(.105f,.37f,.286f,.024f));
+            Detail(apron,"Pocket",0,-.056f,.18f,.21f,.138f,.013f,canvas,.005f);
+            Detail(apron,"Turned seam",0,.007f,.187f,.209f,.012f,.005f,binding,.002f);
+            Detail(apron,"Knot",.022f,.08f,-.125f,.044f,.038f,.03f,binding,.009f);
+            foreach(int side in new[]{-1,1})
+                Detail(apron,"Tie",.022f+.026f*side,.004f,-.145f,.024f,.16f,.008f,binding,.003f,12,side*19);
+            Batch(apron,"Coffee uniform");
+            var shade=new Contacts();
+            shade.Patch(0,.005f,0,.291f,.45f,.13f,.21f,.52f);
+            PlaceContacts(person,"Pedestrian shadow",shade);
+            serviceCup=TakeawayCup(person,"Service cup");
+        }
+
+        internal void ShowBarista(bool onDuty,bool open,float progress)
+        {
+            if(!onDuty || !open || !hatchOpen || !hatch || !hatch.gameObject.activeSelf)
+            {
+                if(barista && barista.gameObject.activeSelf) barista.gameObject.SetActive(false);
+                lastReach=0;
+                return;
+            }
+            if(!barista) BuildBarista();
+            var body=barista.transform;
+            var camera=Camera.main;
+            bool visible=!camera || (camera.transform.position-body.TransformPoint(new Vector3(0,1.59f,.11f))).sqrMagnitude>.35f*.35f;
+            if(body.gameObject.activeSelf!=visible) body.gameObject.SetActive(visible);
+            if(!visible) return;
+
+            bool serving=progress>=0 && WindowReady;
+            if(serviceCup.gameObject.activeSelf!=serving) serviceCup.gameObject.SetActive(serving);
+            // Present at the sill, lift over the track, then draw back after the guest takes it.
+            float reach;
+            if(serving)
+            {
+                lastReach=reach=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.56f,.95f,progress));
+                releaseTime=Time.time;
+            }
+            else reach=lastReach*Mathf.SmoothStep(1,0,(Time.time-releaseTime)/.55f);
+
+            barista.OnStandby(Time.time);
+            barista.spine.localRotation*=Quaternion.Euler(11*reach,0,0);
+            barista.head.localRotation*=Quaternion.Euler(9+(serving?16*(1-reach):0),0,0);
+            var drink=Vector3.Lerp(new Vector3(.084f,1.028f,.351f),body.InverseTransformPoint(ExchangePoint),reach);
+            drink.y+=.074f*Mathf.Sin(Mathf.PI*reach);
+            serviceCup.localPosition=drink;
+            var palm=drink+new Vector3(.048f,.065f,-.022f);
+            HoldCup(barista,palm);
+        }
+
+        Transform TakeawayCup(Transform parent,string label)
+        {
+            var cup=Group(parent,label,Vector3.zero);
+            Loft(cup,"Tapered paper","F2E4CB",1,S(0,.061f,.061f),S(.111f,.088f,.088f));
+            Loft(cup,"Kraft sleeve","BA8051",1,S(.042f,.074f,.074f),S(.084f,.085f,.085f));
+            Round(cup,"Rim",0,.112f,0,.094f,.008f,Dark,0);
+            Round(cup,"Lid",0,.119f,0,.087f,.01f,Dark,0);
+            Batch(cup,"Handed coffee");
+            return cup;
+        }
+
         internal void HandOffWindowCup()
         {
             if(!WindowReady) return;
             carrying=departing=true;
-            windowCup=Group(windowBuyer.transform,"Window cup",Vector3.zero);
-            Loft(windowCup,"Tapered paper","F2E4CB",1,S(0,.061f,.061f),S(.111f,.088f,.088f));
-            Loft(windowCup,"Kraft sleeve","BA8051",1,S(.042f,.074f,.074f),S(.084f,.085f,.085f));
-            Round(windowCup,"Rim",0,.112f,0,.094f,.008f,Dark,0);
-            Round(windowCup,"Lid",0,.119f,0,.087f,.01f,Dark,0);
-            Batch(windowCup,"Handed coffee");
+            if(serviceCup) serviceCup.gameObject.SetActive(false);
+            windowCup=TakeawayCup(windowBuyer.transform,"Window cup");
             CarryWindowCup();
         }
 
@@ -377,15 +456,19 @@ namespace Club
         // arm after the normal stride so the shoes still plant at the same pace.
         void CarryWindowCup()
         {
-            var arm=windowBuyer.limbs[1];
-            var chest=windowBuyer.spine;
-            var shoulder=chest.localPosition+chest.localRotation*new Vector3(.188f,.466f,.025f);
             var lift=Mathf.SmoothStep(0,1,pickup);
-            var drink=Vector3.Lerp(new Vector3(.108f,1.034f,.457f),
-                new Vector3(.184f,1.116f+.25f*(shoulder.y-1.41f),.338f),lift);
+            var drink=Vector3.Lerp(windowBuyer.transform.InverseTransformPoint(ExchangePoint),
+                new Vector3(.184f,1.116f+.25f*(windowBuyer.spine.localPosition.y-.946f),.338f),lift);
             drink.y+=.062f*Mathf.Sin(Mathf.PI*lift);
             windowCup.localPosition=drink;
-            var palm=drink+new Vector3(.042f,.064f,-.024f);
+            HoldCup(windowBuyer,drink+new Vector3(.042f,.064f,-.024f));
+        }
+
+        static void HoldCup(DriverPose actor,Vector3 palm)
+        {
+            var arm=actor.limbs[1];
+            var chest=actor.spine;
+            var shoulder=chest.localPosition+chest.localRotation*new Vector3(.188f,.466f,.025f);
             var wrist=palm-Vector3.forward*.113f;
             var axis=wrist-shoulder;
             float along=(axis.sqrMagnitude+.297f*.297f-.264f*.264f)/(2*axis.magnitude);
