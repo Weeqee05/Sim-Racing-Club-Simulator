@@ -1512,6 +1512,54 @@ namespace Club.Tests
                 Assert.AreEqual(Delivery.Box,game.Current.delivery);
                 yield return Capture("CoffeeCollect");
                 Assert.IsTrue(game.Current.Valid());
+                void Desk()
+                {
+                    Aim(eye,new(-2.7f,.03f,-2.05f),ClubRoom.ScreenCentre);
+                    game.Act(0,true,false);
+                    Press(root,"coffee");
+                }
+                void ReturnOrder()
+                {
+                    Press(root,"coffee-refund");
+                    Assert.AreEqual(funds,game.Current.money);
+                    Assert.IsFalse(game.Current.CoffeePending);
+                }
+                Desk();
+                ReturnOrder();
+                yield return Capture("CoffeeWholesale");
+                Press(root,"coffee-bulk");
+                game.Escape();
+                Assert.AreEqual(funds,game.Current.money);
+                Press(root,"coffee-bulk");
+                Press(root,"coffee-pay");
+                Assert.AreEqual(funds-60,game.Current.money);
+                game.Pause();
+                Press(root,"language");
+                Press(root,"save");
+                Press(root,"load");
+                flow.enabled=false;
+                yield return null;
+                Assert.IsTrue(game.Current.BulkCoffeePending);
+                Desk();
+                ReturnOrder();
+                Press(root,"coffee-bulk");
+                yield return Capture("CoffeeCaseEN");
+                Press(root,"coffee-pay");
+                game.Act(game.Current.DeliverySeconds,false,false);
+                Aim(eye,new(-1.26f,.03f,1.12f),GameObject.Find("Delivery").transform.position);
+                game.Act(0,true,false);
+                Assert.AreEqual(Delivery.Kit,game.Current.delivery);
+                Assert.AreEqual(0,game.Current.CoffeeStock);
+                Counter();
+                game.Act(0,true,false);
+                game.Act(0,true,false);
+                Assert.AreEqual(funds-60,game.Current.money);
+                Assert.AreEqual(24,game.Current.CoffeeStock);
+                Assert.AreEqual(1,game.Current.BulkCoffeeOrders);
+                Assert.AreEqual(300,game.Current.CoffeeSpent);
+                Assert.IsTrue(game.Current.Valid());
+                Assert.IsNotNull(GameObject.Find("Reserve coffee"));
+                yield return Capture("CoffeeReserve");
             }
             finally
             {

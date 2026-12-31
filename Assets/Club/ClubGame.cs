@@ -305,14 +305,16 @@ namespace Club
             if(state.CoffeePending)
             {
                 if(state.delivery==Delivery.Box) return T("Заказ на складе. Распакуйте коробку (E).","Unpack your order in storage (E).");
-                if(state.delivery==Delivery.InTransit) return T("Заказ в пути на склад","Order on its way to storage");
+                if(state.delivery==Delivery.InTransit) return state.BulkCoffeePending ?
+                    T("24 порции в пути на склад","24 servings on the way") :
+                    T("Заказ в пути на склад","Order on its way to storage");
                 return state.CoffeeInstalled ? T("Загрузите запас в кофемашину (E)","Restock the machine (E)") :
                     T("Установите на стойку слева от ПК (E)","Fit on the counter left of the PC (E)");
             }
             if(state.stations.Count==0) return T("Сначала установите кокпит","Install a cockpit first");
             if(state.Modular || state.delivery!=Delivery.None) return T("Завершите текущий заказ","Finish the current order first");
             if(state.CoffeeStock>12) return T("Поставка доступна при остатке до 12 порций","Reorder when 12 portions or fewer remain");
-            if(!state.CanOrderCoffee) return T("Не хватает $","Short by $")+((state.CoffeeInstalled?36:240)-state.money);
+            if(!state.CanOrderCoffee) return T("Не хватает $","Short by $")+(state.CoffeeOrderCost-state.money);
             return state.CoffeeInstalled && state.CoffeeStock==0 ? T("Кофе закончился","Out of coffee") :
                 T("Доставка на склад за ","Delivery to storage in ")+ui.DeliverySeconds+T(" с"," s");
         }
@@ -336,7 +338,8 @@ namespace Club
                     if(page!=Page.Coffee || !state.SetWindowOpen(open)) return;
                     windowReceiptUntil=0;
                     Navigate(Page.Coffee);
-                });
+                },
+                ()=>{if(page==Page.Coffee && state.OrderBulkCoffee()) Navigate(Page.Playing);});
         }
 
         string CoffeeAtCounter(bool use)
@@ -352,6 +355,7 @@ namespace Club
                         for(int i=0;i<state.stations.Count;i++) room.FitCupHolder(i);
                     return refill?T("Запас пополнен","Coffee restocked"):T("Кофемашина установлена","Coffee machine fitted");
                 }
+                if(state.BulkCoffeePending) return T("E    Загрузить 24 порции","E    Restock 24 servings");
                 return refill?T("E    Загрузить 12 порций","E    Restock 12 portions"):
                     T("E    Установить кофемашину","E    Fit coffee machine");
             }
