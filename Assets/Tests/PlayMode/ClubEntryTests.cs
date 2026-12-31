@@ -1560,6 +1560,44 @@ namespace Club.Tests
                 Assert.IsTrue(game.Current.Valid());
                 Assert.IsNotNull(GameObject.Find("Reserve coffee"));
                 yield return Capture("CoffeeReserve");
+                Desk();
+                Press(root,"window-toggle");
+                game.Escape();
+                game.Escape();
+                SettleDesk(game);
+                flow.enabled=false;
+                for(int n=0;n<4;n++)
+                {
+                    if(n==3)
+                    {
+                        Desk();
+                        Press(root,"staff");
+                        Press(root,"staff-barista");
+                        Press(root,"hire-barista");
+                        Press(root,"confirm-barista");
+                        game.Escape();
+                        game.Escape();
+                        SettleDesk(game);
+                        flow.enabled=false;
+                    }
+                    for(int i=0;i<1800 && !game.AtWindow;i++)
+                    {
+                        flow.Tick(.05f);
+                        game.Act(.05f,false,false);
+                        if(game.Current.stations[0].NeedsCleaning) Assert.IsTrue(game.Current.Clean(0));
+                    }
+                    Assert.IsTrue(game.AtWindow);
+                    Aim(eye,new(-3.12f,.03f,-1.39f),ClubRoom.WindowAim);
+                    game.Act(n==3?4:0,n!=3,false);
+                    Assert.AreEqual(n+1,game.Current.WindowSold);
+                }
+                Assert.AreEqual(250,game.Current.BaristaCostCents);
+                Desk();
+                Press(root,"staff");
+                Press(root,"staff-barista");
+                Assert.AreEqual("−$42.50",root.Q<Label>("barista-net").text);
+                yield return Capture("CoffeeWholesaleNet");
+                Assert.IsTrue(game.Current.Valid());
             }
             finally
             {

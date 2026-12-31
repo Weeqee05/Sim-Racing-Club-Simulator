@@ -179,6 +179,7 @@ namespace Club
             if(BaristaHired) priorBaristaShifts++;
             baristaOnDuty=false;
             baristaCups=default;
+            baristaBulkToday=0;
             attendantOnDuty=false;
             servicesThisShift=0;
             completedDays++;
@@ -348,6 +349,7 @@ namespace Club
             }
             else if(IsBudgetRig(index)) budgetSessions++;
             else standardSales.Record(fee,Fee);
+            if(drink>0) coffee.UseServing();
             coffee.Sell(drink);
             if(windowOpen && !windowPending && CoffeeStock>0)
             {

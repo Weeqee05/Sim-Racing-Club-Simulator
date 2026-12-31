@@ -84,7 +84,13 @@ namespace Club
     public struct CoffeeLedger
     {
         // Bulk boxes count as two v1 batches, with one discount.
-        public int bulkOrders;
+        public int bulkOrders, bulkRemaining;
+        // A case fits only in an empty machine. Any later standard refill goes
+        // behind these servings, so a single FIFO counter covers mixed stock.
+        internal void UseServing()
+        {
+            if(bulkRemaining>0) bulkRemaining--;
+        }
         public bool bulkPending;
         public int batches, small, regular, large;
         public bool pending;
@@ -106,6 +112,8 @@ namespace Club
             long sold=(long)small+regular+large;
             long stock=12L*batches-sold-window.Sold;
             return bulkOrders>=0 && (bulkOrders==0 || 2L*bulkOrders<batches) &&
+                bulkRemaining>=0 && bulkRemaining<=stock && bulkRemaining<=24L*bulkOrders &&
+                24L*bulkOrders-bulkRemaining<=sold+window.Sold &&
                 (!bulkPending || (pending && batches>0 && stock==0)) &&
                 batches>=0 && small>=0 && regular>=0 && large>=0 && sold<=sessions &&
                 sold+window.Sold<=int.MaxValue && (window.offers==0 || batches>0) &&
@@ -207,6 +215,9 @@ namespace Club
 
         // A subset of the window receipts, never an additional source of cash or offers.
         public WindowLedger baristaCups;
+        public int baristaBulkToday;
+        public int BulkRemaining => coffee.bulkRemaining;
+        public long BaristaCostCents => TodayBaristaSales*300L-baristaBulkToday*50L;
         public int TodayBaristaSales => baristaCups.Sold;
         public long TodayBaristaRevenue => baristaCups.Revenue;
 
@@ -215,13 +226,19 @@ namespace Club
             if(!BaristaHired) return false;
             bool discount=CoffeePrice>WindowBudget;
             int price=discount ? WindowBudget : CoffeePrice;
+            bool wholesale=BulkRemaining>0;
             if(!ServeWindow(discount)) return false;
+            if(wholesale) baristaBulkToday++;
             baristaCups.Sell(price);
             return true;
         }
 
         bool ValidBaristaSales()
         {
+            long wholesale=24L*(coffee.bulkOrders-startCoffee.bulkOrders)+startCoffee.bulkRemaining-BulkRemaining;
+            if(wholesale<0 || wholesale>TodayCoffeeSold || baristaBulkToday<0 ||
+                baristaBulkToday>TodayBaristaSales || baristaBulkToday>wholesale ||
+                TodayBaristaSales-baristaBulkToday>TodayCoffeeSold-wholesale) return false;
             var sold=coffee.window;
             var start=startCoffee.window;
             if(baristaCups.offers!=0 || baristaCups.small<0 || baristaCups.regular<0 || baristaCups.large<0 ||
@@ -253,6 +270,7 @@ namespace Club
             if(!windowPending || !windowOpen || closed || CoffeeStock<=0 ||
                 !DrinkPriceAllowed(price) || price>WindowBudget ||
                 money>int.MaxValue-ReservedRefund-price) return false;
+            coffee.UseServing();
             coffee.window.Sell(price);
             money+=price;
             windowPending=false;
@@ -316,7 +334,11 @@ namespace Club
             if(!CoffeeShipment || delivery!=Delivery.Kit || CoffeeStock>12) return false;
             if(BulkCoffeePending && (!CoffeeInstalled || CoffeeStock!=0)) return false;
             coffee.batches+=BulkCoffeePending ? 2 : 1;
-            if(BulkCoffeePending) coffee.bulkOrders++;
+            if(BulkCoffeePending)
+            {
+                coffee.bulkOrders++;
+                coffee.bulkRemaining=24;
+            }
             coffee.pending=coffee.bulkPending=false;
             delivery=Delivery.None;
             return true;

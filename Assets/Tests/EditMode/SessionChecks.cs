@@ -421,6 +421,38 @@ namespace Club.Tests
         }
 
         [NUnit.Framework.Test]
+        public void BaristaUsesWholesaleStockBeforeStandardRefill()
+        {
+            var s=EmptyMachine();
+            Check(s.OrderBulkCoffee() && s.Receive() && s.Unpack() && s.FitCoffee());
+            Check(s.HireBarista());
+            int wholesale=0, regular=0;
+            for(int i=0;i<60 && s.CoffeeStock>0;i++)
+            {
+                if(s.NextGuest.needsDirect) { s.missingDirect++; continue; }
+                if(s.stations[0].NeedsCleaning) Check(s.Clean(0));
+                Check(s.TryCheckIn(0) && s.Seat(0));
+                if(s.WindowPending)
+                {
+                    if(s.BulkRemaining>0) wholesale++;
+                    else regular++;
+                    Check(s.ServeByBarista());
+                }
+                s.Advance(s.RideSeconds);
+                Check(s.Valid());
+                if(s.CoffeeStock<=12 && s.BulkRemaining>0 && s.CoffeeSpent==300)
+                {
+                    int reserve=s.BulkRemaining;
+                    Check(s.OrderCoffee() && s.Receive() && s.Unpack() && s.FitCoffee());
+                    s=ReloadState(s);
+                    Check(s.BulkRemaining==reserve && s.CoffeeStock==reserve+12);
+                }
+            }
+            Check(wholesale>0 && regular>0 && s.BaristaCostCents==250*wholesale+300*regular);
+            Check(s.EndAdmissions() && s.StartNextDay() && s.BaristaCostCents==0 && s.Valid());
+        }
+
+        [NUnit.Framework.Test]
         public void BulkRefundCarriesExactChargeAcrossDays()
         {
             var s=EmptyMachine();

@@ -1154,13 +1154,14 @@ namespace Club
             }
             if(barista && hired)
             {
-                // Cost each serving at its replacement value. No new cash transaction.
-                long cost=3L*state.TodayBaristaSales;
-                long earned=state.TodayBaristaRevenue-cost;
-                Line(pay,T("Стоимость порций","Supply cost"),Signed(-cost),"barista-cost");
-                Line(pay,T("Итог с учётом зарплаты","Net after wages"),Signed(earned-wage),"barista-net");
-                Write(pay,T("Только продажи бариста. Порция стоит $3.",
-                    "Barista sales only. Each serving costs $3."),18,"staff-copy");
+                string Amount(long cents) => cents%100==0 ? Signed(cents/100) :
+                    (cents<0?"−$":"+$")+Math.Abs(cents)/100+T(",50",".50");
+                long cost=state.BaristaCostCents;
+                Line(pay,T("Стоимость порций","Supply cost"),Amount(-cost),"barista-cost");
+                Line(pay,T("Итог с учётом зарплаты","Net after wages"),
+                    Amount((state.TodayBaristaRevenue-wage)*100-cost),"barista-net");
+                Write(pay,T("Только продажи бариста. Порций из оптовой партии   ",
+                    "Barista sales only. Bulk servings used   ")+state.baristaBulkToday,18,"staff-copy");
             }
             else if(barista)
             {
@@ -1171,12 +1172,14 @@ namespace Club
                     var offer=new WindowLedger{offers=i};
                     gross+=Math.Min(state.CoffeePrice,offer.Budget);
                 }
-                int margin=gross-3*3;
-                int cups=(wage*3+margin-1)/margin;
+                // Estimate in half-dollars. Beyond today's stock assume ordinary refills.
+                int cups=1;
+                while(2L*cups*(gross-9)+3L*Math.Min(cups,state.BulkRemaining)<6L*wage) cups++;
                 Write(pay,T("Чтобы покрыть зарплату при цене $","To cover the wage at $")+state.CoffeePrice,18,"staff-estimate");
                 Write(pay,T($"Около {cups} чашек",$"About {cups} cups"),21,"",bold).name="barista-coverage";
-                Write(pay,T($"За 3 чашки: ${gross} − $9 на порции = ${margin}.",
-                    $"Per 3 cups: ${gross} − $9 in supplies = ${margin}."),18,"staff-copy");
+                Write(pay,state.BulkRemaining>0 ?
+                    T("Опт $2,50 за чашку, затем $3. Скидки учтены.","Bulk $2.50 per cup, then $3. Includes discounts.") :
+                    T($"С трёх чашек после расходов   ${gross-9}",$"Per three cups after supplies   ${gross-9}"),18,"staff-copy");
             }
             // Gross receipts at the next session's base rate, excluding optional sales.
             else if(state.stations.Count>0)
