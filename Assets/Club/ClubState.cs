@@ -44,6 +44,40 @@ namespace Club
             Math.Abs(z - other.z) < HalfDepth + other.HalfDepth + 1;
     }
 
+    // Street customers draw from the same batches as drivers, but never have
+    // session receipts. Offers are cumulative, including declined requests.
+    [Serializable]
+    public struct WindowLedger
+    {
+        public int offers, small, regular, large;
+        internal int Sold => small+regular+large;
+        internal long Revenue => small*8L+regular*12L+large*16L;
+        internal int Budget => (offers%3) switch { 1=>12, 2=>8, _=>16 };
+
+        internal void Sell(int price)
+        {
+            if(price==8) small++;
+            if(price==12) regular++;
+            if(price==16) large++;
+        }
+
+        // Offers repeat $12, $8, $16 across shifts. Only resolved requests
+        // may count as sales. Every third offer can afford the highest rate.
+        internal bool ValidSince(WindowLedger start,int sessions,bool waiting)
+        {
+            if(offers<start.offers || offers-start.offers>sessions ||
+                small<start.small || regular<start.regular || large<start.large) return false;
+            long resolved=(long)offers-(waiting ? 1 : 0);
+            long sales=(long)small+regular+large-start.Sold;
+            long full=large-start.large;
+            long atLeastTwelve=full+regular-start.regular;
+            long eightOnly=(resolved+1)/3-(start.offers+1L)/3;
+            return (long)small+regular+large<=int.MaxValue &&
+                sales<=resolved-start.offers && full<=resolved/3-start.offers/3 &&
+                atLeastTwelve<=resolved-start.offers-eightOnly;
+        }
+    }
+
     // The first fitted batch includes the machine. An unfilled order is paid
     // for immediately but its drinks cannot be sold until the player fits it.
     [Serializable]
@@ -51,11 +85,13 @@ namespace Club
     {
         public int batches, small, regular, large;
         public bool pending;
-        internal int Sold => small+regular+large;
-        internal int Stock => batches*12-Sold;
+        public WindowLedger window;
+        internal int DriverSold => small+regular+large;
+        internal int Sold => DriverSold+window.Sold;
+        internal int Stock => (int)(12L*batches-Sold);
         internal int OrderCost => batches==0 ? 240 : 36;
         internal long Spent => (batches==0 ? 0 : 240+(batches-1)*36L)+(pending ? OrderCost : 0);
-        internal long Revenue => small*8L+regular*12L+large*16L;
+        internal long Revenue => small*8L+regular*12L+large*16L+window.Revenue;
         internal void Sell(int price)
         {
             if(price==8) small++;
@@ -65,8 +101,9 @@ namespace Club
         internal bool Valid(int sessions)
         {
             long sold=(long)small+regular+large;
-            long stock=12L*batches-sold;
+            long stock=12L*batches-sold-window.Sold;
             return batches>=0 && small>=0 && regular>=0 && large>=0 && sold<=sessions &&
+                sold+window.Sold<=int.MaxValue && (window.offers==0 || batches>0) &&
                 stock>=0 && stock<=(pending ? 12 : 24);
         }
     }
@@ -154,6 +191,43 @@ namespace Club
 
         public CoffeeLedger coffee, startCoffee;
         public int drinkPrice=12;
+        public bool windowOpen, windowPending;
+        public bool WindowOpen => windowOpen;
+        public bool WindowPending => windowPending;
+        public int WindowBudget => windowPending ? coffee.window.Budget : 0;
+        public int WindowSold => coffee.window.Sold;
+        public int TodayWindowSold => WindowSold-startCoffee.window.Sold;
+        public long WindowRevenue => coffee.window.Revenue;
+        public long TodayWindowRevenue => WindowRevenue-startCoffee.window.Revenue;
+
+        public bool SetWindowOpen(bool open)
+        {
+            if(open && (closed || !CoffeeInstalled)) return false;
+            windowOpen=open;
+            if(!open) windowPending=false;
+            return true;
+        }
+
+        public bool SkipWindow()
+        {
+            if(!windowPending) return false;
+            windowPending=false;
+            return true;
+        }
+
+        public bool ServeWindow()
+        {
+            if(!windowPending || !windowOpen || closed || CoffeeStock<=0 ||
+                !DrinkPriceAllowed(CoffeePrice) || CoffeePrice>WindowBudget ||
+                money>int.MaxValue-ReservedRefund-CoffeePrice) return false;
+            coffee.window.Sell(CoffeePrice);
+            money+=CoffeePrice;
+            windowPending=false;
+            return true;
+        }
+
+        int ReservedRefund => TelemetryPending ? TelemetryPrice : CoffeePending ? coffee.OrderCost : 0;
+
         public bool CoffeeInstalled => coffee.batches>0;
         public bool CoffeePending => coffee.pending;
         public int CoffeeStock => coffee.Stock;
@@ -207,10 +281,14 @@ namespace Club
 
         bool ValidCoffee()
         {
+            if(!startCoffee.window.ValidSince(default,startPaid,false) ||
+                !coffee.window.ValidSince(startCoffee.window,TodaySessions,windowPending) ||
+                (windowOpen && (closed || !CoffeeInstalled)) ||
+                (windowPending && (!windowOpen || CoffeeStock<=0))) return false;
             if(!DrinkPriceAllowed(CoffeePrice) || !coffee.Valid(paidVisits) || !startCoffee.Valid(startPaid) ||
                 coffee.batches<startCoffee.batches || coffee.small<startCoffee.small ||
                 coffee.regular<startCoffee.regular || coffee.large<startCoffee.large ||
-                TodayCoffeeSold>TodaySessions) return false;
+                coffee.DriverSold-startCoffee.DriverSold>TodaySessions) return false;
             if(startCoffee.Spent>0 && (completedDays==0 || startEquipment<FirstRigCost)) return false;
             if((CoffeeSpent>0 || startCoffee.Spent>0) && stations.Count==0) return false;
             return !CoffeePending || (CoffeeShipment && money<=int.MaxValue-coffee.OrderCost);
