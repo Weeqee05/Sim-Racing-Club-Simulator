@@ -310,8 +310,16 @@
 #coffee-supply { width: 508px; background-color: var(--pale); padding: 10px 20px 14px; }
 #coffee-gauge { height: 7px; background-color: #ccd9e5; margin-bottom: 10px; }
 #coffee-gauge > VisualElement { height: 7px; background-color: var(--blue); }
-#coffee-projection { height: 42px; }
-.coffee-line { height: 44px; border-bottom-width: 1px; border-bottom-color: var(--line); }
+#coffee-projection { height: 32px; }
+#coffee-supply .coffee-note { height: 32px; }
+#coffee-supply .coffee-line { height: 38px; }
+#window-service { border-top-width: 1px; border-top-color: var(--line); padding-top: 8px; }
+#window-toggle { width: 218px; height: 40px; font-size: 17px; border-width: 1px; border-color: #8babc8; }
+#window-toggle:focus { border-color: var(--ink); border-width: 2px; }
+#window-toggle:disabled { border-color: var(--line); }
+#window-status { height: 54px; white-space: normal; }
+#window-status.window-warning { color: #8c4327; }
+.coffee-line { height: 35px; border-bottom-width: 1px; border-bottom-color: var(--line); }
 .coffee-note { height: 56px; white-space: normal; color: var(--quiet); }
 #coffee-rates { height: 90px; }
 #coffee-rates Button { width: 140px; }
