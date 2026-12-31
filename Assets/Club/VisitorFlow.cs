@@ -30,9 +30,11 @@ namespace Club
         ClubRoom room;
         ClubState state;
         Transform arriving, manager;
-        float delay, feedback;
+        float delay, feedback, deskTime;
+        int arrivalDay;
         GuestRequest missed;
         internal bool Approaching => arriving;
+        internal bool Waiting => arriving && arrivalPath.Count==0 && !state.closed && arrivalDay==state.Day;
         // Movement is transient. Reload restarts an unfinished job from the workshop,
         // while the shift contract and completed services live in ClubState.
         static readonly Vector3 Workshop = new Vector3(-1.82f,0,1.94f);
@@ -136,6 +138,7 @@ namespace Club
             room.SlideEntrance(false,1);
             arrivalPath.Clear();
             if (arriving) Destroy(arriving.gameObject);
+            arriving=null;
             foreach (var t in customers.Values) Destroy(t.gameObject);
             foreach(var exit in leaving) Destroy(exit.actor.gameObject);
             leaving.Clear();
@@ -168,23 +171,51 @@ namespace Club
 
         void Update() => Tick(Time.deltaTime);
 
+        // One unpaid arrival can get a head start near the end of a full session.
+        // Keep legacy saves on the original cadence. Leave the doorway clear if
+        // reloading just before a driver stands up.
+        bool DueAtDesk(bool ready)
+        {
+            if(state.pace!=ClubPace.Standard) return ready;
+            float next=float.PositiveInfinity;
+            foreach(var visit in state.visits)
+                if(visit.stage==VisitStage.Driving) next=Mathf.Min(next,visit.remaining);
+            return next>=5 && (ready || next<=25);
+        }
+
+        bool ThresholdClear(DriverPose self=null)
+        {
+            foreach(var exit in leaving)
+            {
+                if(exit.actor==self) continue;
+                // Unpaid departures head back to the very same spawn point.
+                if(!exit.rig) return false;
+                var p=exit.actor.transform.position;
+                if(p.z>-3.65f || Mathf.Abs(p.x-Entry.x)<.48f) return false;
+            }
+            return true;
+        }
+
+        void LeaveUnpaid(string reason)
+        {
+            var back=new Queue<Vector3>();
+            if(arriving.position.z>Entry.z) back.Enqueue(Entry);
+            if(arriving.position.z>Vestibule.z) back.Enqueue(Vestibule);
+            back.Enqueue(Alley);
+            arriving.name=reason;
+            leaving.Add(new ExitWalk {actor=arriving.GetComponent<DriverPose>(),rise=1,path=back});
+            arrivalPath.Clear();
+            arriving=null;
+        }
+
         internal void Tick(float dt)
         {
             if (dt <= 0 || state == null) return;
             if(feedback>0) feedback-=dt;
             // An unpaid guest can be on either side of the sliding door at closing.
             // Return them to the pavement without charging or recording a price rejection.
-            if(state.closed && arriving)
-            {
-                var back=new Queue<Vector3>();
-                if(arriving.position.z>Entry.z) back.Enqueue(Entry);
-                if(arriving.position.z>Vestibule.z) back.Enqueue(Vestibule);
-                back.Enqueue(Alley);
-                arriving.name="Leaving at closing time";
-                leaving.Add(new ExitWalk {actor=arriving.GetComponent<DriverPose>(),rise=1,path=back});
-                arrivalPath.Clear();
-                arriving=null;
-            }
+            if(arriving && (state.closed || state.Day!=arrivalDay || state.stations.Count==0))
+                LeaveUnpaid("Leaving at closing time");
             bool sensor=arriving && arriving.position.z<-1.88f && arriving.position.x<Entry.x+.38f;
             foreach(var exit in leaving)
             {
@@ -248,14 +279,15 @@ namespace Club
                 return;
             }
 
-            if (state.closed || !state.HasAvailableRig() || (delay -= dt) > 0) return;
+            if(state.closed) return;
+            bool ready=state.HasAvailableRig();
             if (!arriving)
             {
-                // The one-person threshold is shared by both directions. Wait until
-                // the preceding guest has turned off the mat in the vestibule.
-                foreach(var exit in leaving)
-                    if(exit.actor.transform.position.z>-3.65f || Mathf.Abs(exit.actor.transform.position.x-Entry.x)<.48f) return;
+                if(!ready && (state.pace!=ClubPace.Standard || state.visits.Count==0)) return;
+                if((delay-=dt)>0 || !DueAtDesk(ready) || !ThresholdClear()) return;
                 arriving=room.Customer(Alley,state.NextAppearance);
+                arrivalDay=state.Day;
+                deskTime=0;
                 arriving.rotation=Quaternion.LookRotation(Vector3.left);
                 arrivalPath.Enqueue(Vestibule);
                 arrivalPath.Enqueue(Entry);
@@ -263,6 +295,15 @@ namespace Club
                 return;
             }
             if (!Follow(arriving,arrivalPath,dt,entering:true)) return;
+            // Wait beside the counter, not in the shared aisle. A finished ride
+            // frees the model immediately, before the outgoing actor has stood up.
+            if((delay-=dt)>0 || !ready || !ThresholdClear())
+            {
+                if(deskTime==0) arriving.name="Waiting visitor";
+                arriving.rotation=Quaternion.RotateTowards(arriving.rotation,Quaternion.identity,dt*190);
+                arriving.GetComponent<DriverPose>().OnStandby(deskTime+=dt);
+                return;
+            }
             var request=state.NextGuest;
             bool mismatch=false;
             // Class preference comes first. Within each class, try affordable
@@ -276,6 +317,7 @@ namespace Club
                 if (priority!=pass || !state.Available(i) || !Route(i,out var route)) continue;
                 if (!request.Accepts(state.Rate(i),direct)) { mismatch=true; continue; }
                 if (!state.TryCheckIn(i)) continue;
+                if(deskTime>0) arriving.name="Visitor";
                 customers.Add(i,arriving);
                 routes.Add(i,route);
                 arriving = null;
@@ -288,15 +330,16 @@ namespace Club
                 else state.overBudget++;
                 missed=request;
                 feedback=4;
-                arriving.name="Unserved visitor";
-                leaving.Add(new ExitWalk {
-                    actor=arriving.GetComponent<DriverPose>(),rise=1,
-                    path=new Queue<Vector3>(new[]{Entry,Vestibule,Alley})
-                });
-                arriving=null;
+                LeaveUnpaid("Unserved visitor");
                 delay=5;
             }
-            else delay=2;
+            else
+            {
+                // No path is a layout issue, not a price rejection. Release the
+                // desk for another approach without consuming the demand entry.
+                LeaveUnpaid("Blocked visitor");
+                delay=state.AdmissionDelaySeconds;
+            }
         }
 
         void UpdateExits(float dt)
@@ -304,6 +347,9 @@ namespace Club
             for(int i=leaving.Count-1;i>=0;i--)
             {
                 var guest=leaving[i];
+                // At closing the queue yields to the last driver before returning
+                // through the same narrow doorway in the driver's wake.
+                if(!guest.rig && guest.actor.transform.position==Desk && !ThresholdClear(guest.actor)) continue;
                 if (guest.rise<1)
                 {
                     guest.rise=Mathf.Min(1,guest.rise+dt/.81f);
