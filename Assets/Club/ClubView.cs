@@ -1256,10 +1256,13 @@ namespace Club
 
         public void Coffee(string funds,bool installed,bool canOrder,int stock,int price,int sold,
             long revenue,long spent,string status,Action order,Action refund,Action<int> changePrice,
-            Action<bool> setWindow=null)
+            Action<bool> setWindow=null,Action bulkOrder=null)
         {
-            int cost=installed?36:240;
+            var state=game.Current;
             bool pending=refund!=null;
+            bool bulkPending=pending && state.BulkCoffeePending;
+            int cost=pending?state.CoffeeOrderCost:installed?36:240;
+            bool bulkAvailable=installed && !pending && bulkOrder!=null && state.CanOrderBulkCoffee;
             bool available=canOrder && !pending && (!installed || stock<=12);
             var row=Catalogue(T("Кофе на стойке","Counter coffee"),funds,
                 string.IsNullOrWhiteSpace(status)?(installed?
@@ -1278,12 +1281,14 @@ namespace Club
             Line(supply,"coffee-stock",T("Осталось порций","Servings left"),stock+" / 24");
             var gauge=Box(supply,"","coffee-gauge");
             Box(gauge).style.width=Length.Percent(Mathf.Clamp(stock,0,24)*100f/24);
-            Line(supply,"coffee-cost",installed?T("12 порций по $3","12 servings at $3"):
+            Line(supply,"coffee-cost",bulkPending?T("Заказ · 24 порции","On order · 24 servings"):installed?T("12 порций по $3","12 servings at $3"):
                 T("Машина и 12 порций","Machine and 12 servings"),"$"+cost);
-            Write(supply,installed?
-                T("Пополнение при остатке до 12 порций.","Reorder at 12 servings or fewer."):
+            Write(supply,bulkPending?T("Экономия $12 на двух упаковках.","Saved $12 on two packs."):
+                installed && !pending && bulkOrder!=null?
+                (stock>12?T("12 порций при остатке до 12 · опт при нуле","12-pack at 12 or fewer · bulk at zero"):
+                T("Опт при нулевом остатке · экономия $12","Bulk only when empty · save $12")):
+                installed?T("Пополнение при остатке до 12 порций.","Reorder at 12 servings or fewer."):
                 T("Далее $36 за 12 порций.","Refills cost $36 for 12 servings."),17,"coffee-note");
-            var state=game.Current;
             bool open=state.WindowOpen, waiting=state.WindowPending;
             var window=Box(supply,"","window-service");
             var windowRow=Box(window,"row between");
@@ -1327,7 +1332,7 @@ namespace Club
             Spacer(supply);
             // Break-even must cover whole future cases and count paid stock only once.
             long deficit=spent-revenue+(!installed && !pending ? 240 : 0);
-            int servings=stock+(!installed || pending ? 12 : 0);
+            int servings=stock+(bulkPending ? 24 : !installed || pending ? 12 : 0);
             long afterStock=Math.Max(0,deficit-(long)price*servings);
             int caseMargin=12*price-36;
             long refills=(afterStock+caseMargin-1)/caseMargin;
@@ -1378,32 +1383,40 @@ namespace Club
                 actions.Clear();
                 question.text=prediction;
                 if(pending) AddButton(actions,"coffee-refund",T("Вернуть $","Refund $")+cost,refund,true);
-                else AddButton(actions,"coffee-order",T("Заказать   $","Order   $")+cost,Review,available,true);
+                else
+                {
+                    AddButton(actions,"coffee-order",(installed?T("12 порций   $","12 servings   $"):T("Заказать   $","Order   $"))+cost,
+                        ()=>Review(false),available,true);
+                    if(installed && bulkOrder!=null)
+                        AddButton(actions,"coffee-bulk",T("24 оптом   $60","Bulk 24   $60"),()=>Review(true),bulkAvailable);
+                }
             }
-            void Review()
+            void Review(bool bulk)
             {
-                if(!available || actions.panel==null || cancelCoffeeReview!=null) return;
+                if(!(bulk?bulkAvailable:available) || actions.panel==null || cancelCoffeeReview!=null) return;
+                int due=bulk?60:cost;
                 var back=taskbar.Q<Button>("back");
                 string previous=back?.text;
                 if(back!=null) back.text=T("Назад","Back");
                 rates.SetEnabled(false);
                 toggle.SetEnabled(false);
                 actions.Clear();
-                question.text=T("После оплаты останется $","Balance after payment   $")+(game.Current.money-cost);
+                question.text=(installed?(bulk?T("24 порции · ","24 servings · "):T("12 порций · ","12 servings · ")):"")+
+                    T("Останется $","Balance after payment   $")+(game.Current.money-due);
                 void Restore()
                 {
                     if(back!=null) back.text=previous;
                     rates.SetEnabled(true);
                     toggle.SetEnabled(canToggle);
                     Offer();
-                    FocusControl("coffee-order");
+                    FocusControl(bulk?"coffee-bulk":"coffee-order");
                 }
                 cancelCoffeeReview=Restore;
-                AddButton(actions,"coffee-pay",T("Оплатить   $","Pay   $")+cost,()=>
+                AddButton(actions,"coffee-pay",T("Оплатить   $","Pay   $")+due,()=>
                 {
                     if(cancelCoffeeReview!=Restore) return;
                     cancelCoffeeReview=null;
-                    order();
+                    if(bulk) bulkOrder(); else order();
                 },true,true);
                 AddButton(actions,"coffee-cancel",T("Отмена","Cancel"),()=>CancelCoffeeReview(),true);
                 FocusControl("coffee-cancel");
