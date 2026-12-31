@@ -663,6 +663,8 @@ namespace Club.Tests
                 Check(guest.budget==budgets[i] && guest.PrefersDirect==(i==2 || i==5));
                 Check(guest.Accepts(120,false)==(i!=3 && i!=5));
                 Check(guest.Accepts(150,true)==(i!=3));
+                Check(s.CanFitAtLowestRates==(i!=3));
+                Check(s.CanServeNext(120,200)==guest.Accepts(200,true));
                 if(guest.Accepts(s.Rate(0),s.IsDirect(0)))
                 {
                     Check(s.TryCheckIn(0) && s.Seat(0));

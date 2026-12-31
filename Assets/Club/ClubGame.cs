@@ -889,10 +889,11 @@ namespace Club
                     if(state.stations[i].NeedsCleaning)
                         return queue+T("   ·   Нужна уборка места ","   ·   Clean rig ")+(i+1);
                 var guest=state.NextGuest;
+                if(!state.CanFitAtLowestRates)
+                    return queue+(guest.needsDirect ? T("   ·   Нужен D1","   ·   D1 required") :
+                        T("   ·   До $","   ·   Up to $")+guest.budget+T("   ·   Нужен S1 или B1","   ·   S1 or B1 needed"));
                 if(!state.CanServeNext(state.StandardPrice,state.PremiumPrice))
-                    return guest.needsDirect && !state.stations.Exists(s=>s.equipment==Equipment.DirectDrive || s.equipment==Equipment.Pending)
-                        ? queue+T("   ·   Нужен D1","   ·   D1 required")
-                        : queue+T("   ·   До $","   ·   Up to $")+guest.budget+T("   ·   ПК → Тарифы","   ·   PC → Rates");
+                    return queue+T("   ·   До $","   ·   Up to $")+guest.budget+T("   ·   ПК → Тарифы","   ·   PC → Rates");
                 return queue+(guest.needsDirect?"   ·   D1":"")+T("   ·   Бюджет $","   ·   Budget $")+guest.budget;
             }
             if(state.AttendantHired && (room.Service.AssignedRig>=0 || room.Service.Blocked))

@@ -275,6 +275,8 @@ namespace Club
             return false;
         }
 
+        internal bool CanFitAtLowestRates => CanServeNext(90,150);
+
         public bool HasAvailableRig()
         {
             for(int i=0;i<stations.Count;i++) if(Available(i)) return true;

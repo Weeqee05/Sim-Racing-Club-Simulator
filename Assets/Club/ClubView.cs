@@ -993,9 +993,9 @@ namespace Club
                     quote.text=T("У стойки   ·   Бюджет $","At reception   ·   Budget $")+request.budget+
                         (request.needsDirect ? T("   ·   Только D1","   ·   D1 only") : "")+
                         (fits ? T("   ·   Есть подходящий тариф","   ·   Eligible rate available") :
-                        request.needsDirect && !game.Current.CanServeNext(90,150)
-                            ? T("   ·   Нужен прямой привод","   ·   Requires a direct drive rig")
-                            : T("   ·   Снизьте цену","   ·   Lower the rate"));
+                        game.Current.CanFitAtLowestRates ? T("   ·   Снизьте цену","   ·   Lower the rate") :
+                        request.needsDirect ? T("   ·   Нужен прямой привод","   ·   Requires a direct drive rig") :
+                        T("   ·   D1 от $150. Нужен S1 или B1","   ·   D1 starts at $150. Needs S1 or B1"));
                     quote.EnableInClassList("price-warning",!fits);
                 }
                 if(delay==null) return;
