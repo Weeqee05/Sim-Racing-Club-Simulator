@@ -1625,6 +1625,9 @@ namespace Club.Tests
                 SettleDesk(game);
                 for(int i=0;i<320 && !game.Current.WindowPending;i++) flow.Tick(.05f);
                 Assert.IsTrue(game.Current.WindowPending && !game.AtWindow);
+                game.Act(0,false,false);
+                for(int i=0;i<80;i++) flow.Tick(.05f);
+                Assert.IsFalse(game.AtWindow,"Do not advance a walk-up twice on the same simulation tick");
                 Window();
                 game.Act(0,true,false);
                 Assert.AreEqual(0,game.Current.WindowSold);
@@ -1656,7 +1659,12 @@ namespace Club.Tests
                 Assert.AreEqual(1,s.paidVisits);
                 Assert.AreEqual(28,s.CoffeeRevenue);
                 Assert.IsTrue(s.Valid());
+                for(int i=0;i<10;i++) flow.Tick(.05f);
+                Assert.IsNotNull(GameObject.Find("Window cup"));
                 yield return Capture("CoffeeHandoff");
+                for(int i=0;i<178;i++) flow.Tick(.05f);
+                Assert.IsNull(GameObject.Find("Window customer"));
+                Assert.AreEqual(988,s.money);
                 Reload();
                 Assert.IsFalse(game.Current.WindowPending);
                 WaitForGuest();

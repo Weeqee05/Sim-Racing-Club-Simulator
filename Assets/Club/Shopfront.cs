@@ -258,7 +258,15 @@ namespace Club
                 .localPosition=new Vector3(.218f,0,.129f);
             for(int i=0;i<6;i++)
                 Round(hatch,"Rim",.218f,1.137f+i*.009f,.129f,.095f,.005f,Porcelain,0);
+            Detail(hatch,"Hatch light housing",0,2.095f,-.158f,.56f,.041f,.098f,Dark,.007f);
+            Detail(hatch,"Hatch diffuser",0,2.072f,-.158f,.51f,.011f,.064f,Warm,.004f);
             Batch(hatch,"Coffee hatch");
+
+            // Limit the throw to the customer and the ledge, away from the
+            // showroom lights and without another realtime shadow allocation.
+            Spot("Counter downlight",new Vector3(HatchX+.16f,2.045f,-2.69f),
+                new Vector3(HatchX,1.42f,-3.22f),"FFE1BB",1.68f,89,false,hatch);
+            hatch.Find("Counter downlight").GetComponent<Light>().range=1.48f;
 
             sash=Group(hatch,"Coffee sash",Vector3.zero);
             Detail(sash,"Sliding glass",0,1.587f,-.093f,.658f,1.03f,.01f,Glazing);
