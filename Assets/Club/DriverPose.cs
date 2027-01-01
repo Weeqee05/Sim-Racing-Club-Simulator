@@ -125,12 +125,12 @@ namespace Club
             part.localScale=new Vector3(1,(to-from).magnitude/length,1);
         }
 
-        void Solve(int i,Vector3 palm,Quaternion glove,Vector3 ankle,Quaternion trainer,float grip=0)
+        void Solve(int i,Vector3 palm,Quaternion glove,Vector3 ankle,Quaternion trainer,float grip=0,float? fingerCurl=null)
         {
             int sign=i*2-1;
             var limb=limbs[i];
             var shoulder=spine.localPosition+spine.localRotation*new Vector3(.188f*sign,.466f,.025f);
-            Curl(limb,sign,grip);
+            Curl(limb,sign,fingerCurl??grip);
             var wrist=palm+glove*(limb.knuckles.localPosition+new Vector3(0,0,-.113f));
             var elbowPole=Vector3.Lerp(new Vector3(.17f*sign,-.44f,-1),new Vector3(.44f*sign,-1,-.45f),grip);
             var elbow=Bend(shoulder,wrist,.297f,.264f,elbowPole);
@@ -198,6 +198,53 @@ namespace Club
                     Quaternion.Euler(82,sign*7,0),new Vector3(.117f*sign,.085f,.034f*sign),
                     Quaternion.Euler(0,sign*9,0));
                 Curl(limbs[i],sign,.23f);
+            }
+        }
+
+        float arrivalBlend;
+        internal void AtReception(float seconds,float acceptedSeconds)
+        {
+            // Ease out the last stride. A guest restored at the desk has no approach.
+            float blend=phase==0?1:Mathf.SmoothStep(0,1,seconds/.36f);
+            float move=blend>=1?1:Mathf.InverseLerp(arrivalBlend,1,blend);
+            arrivalBlend=blend;
+            float Ease(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,acceptedSeconds));
+            // Acknowledge the quote once. The chin leads and the hand follows through.
+            float nod=Ease(.08f,.40f)-Ease(.40f,.71f);
+            float gesture=Ease(.07f,.46f)-Ease(.54f,1.04f);
+            float relax=Ease(.48f,1.12f);
+            float weight=Mathf.Sin(seconds*.92f+style*2);
+            float breathe=Mathf.Sin(seconds*1.72f+style);
+            float lean=4.5f+nod*2.5f-2*relax;
+            var hips=new Vector3(.025f*weight,.944f+.003f*breathe-.006f*nod,0);
+            var shoulders=Quaternion.Euler(lean+.5f*breathe,-5-4*gesture,-1.6f*weight);
+            var previousHead=head.localRotation;
+            spine.SetLocalPositionAndRotation(Vector3.Lerp(spine.localPosition,hips,move),
+                Quaternion.Slerp(spine.localRotation,shoulders,move));
+            // Staff stand slightly left of this guest, beyond the edge of the counter.
+            Gaze(seconds,-3+13*nod,-12+5*relax,.8f*weight,-3);
+            if(move<1) head.localRotation=Quaternion.Slerp(previousHead,head.localRotation,move);
+
+            for(int i=0;i<2;i++)
+            {
+                int sign=2*i-1;
+                var limb=limbs[i];
+                float raise=i==1?gesture:0;
+                var hand=new Vector3(.239f*sign+.021f*weight,.784f+.005f*breathe,
+                    .096f+.014f*weight*sign-.018f*relax);
+                // Keep the open hand over the visitor's side of the counter (edge at z=.50).
+                var palm=Vector3.Lerp(hand,new Vector3(.186f,1.26f,.307f),raise);
+                var glove=Quaternion.Slerp(Quaternion.Euler(80,sign*7,0),Quaternion.Euler(-22,-25,8),raise);
+                var ankle=new Vector3(.118f*sign,.085f,.04f*sign);
+                var shoe=Quaternion.Euler(0,sign*9,0);
+                if(move<1)
+                {
+                    palm=Vector3.Lerp(limb.hand.localPosition,palm,move);
+                    glove=Quaternion.Slerp(limb.hand.localRotation,glove,move);
+                    ankle=Vector3.Lerp(limb.shoe.localPosition,ankle,move);
+                    shoe=Quaternion.Slerp(limb.shoe.localRotation,shoe,move);
+                }
+                Solve(i,palm,glove,ankle,shoe,fingerCurl:.23f-.16f*raise);
             }
         }
 
