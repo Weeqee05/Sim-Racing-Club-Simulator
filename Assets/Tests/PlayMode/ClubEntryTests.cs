@@ -3251,6 +3251,66 @@ namespace Club.Tests
         }
 
         [UnityTest]
+        public IEnumerator WaitForAnAffordableSeatWhilePremiumIsFree()
+        {
+            yield return EnterClub();
+            yield return null;
+            var eye=Camera.main;
+            var game=eye.GetComponent<ClubGame>();
+            var root=game.GetComponent<UIDocument>().rootVisualElement;
+            var flow=Object.FindAnyObjectByType<VisitorFlow>();
+            game.enabled=flow.enabled=false;
+            game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
+                "club-vacancy-"+System.Guid.NewGuid().ToString("N")+".xml");
+            try
+            {
+                var s=ClubState.NewGame();
+                Assert.IsTrue(s.Order() && s.Receive() && s.Unpack() && s.Place(new Station(4,2,0)));
+                for(int i=0;i<36;i++)
+                {
+                    if(s.NextGuest.needsDirect) {s.missingDirect++;continue;}
+                    Assert.IsTrue(s.TryCheckIn(0) && s.Seat(0));
+                    s.Advance(s.RideSeconds);
+                    if(s.stations[0].NeedsCleaning) Assert.IsTrue(s.Clean(0));
+                }
+                Assert.IsTrue(s.Order() && s.Receive() && s.Unpack() && s.Place(new Station(10,2,0)) && s.Upgrade(1));
+                for(int i=0;i<3;i++)
+                {
+                    Assert.IsTrue(s.TryCheckIn(0) && s.Seat(0));
+                    s.Advance(s.RideSeconds);
+                }
+                Assert.IsTrue(s.stations[0].NeedsCleaning && s.Available(1) && s.NextGuest.budget==100 && s.Valid());
+                SaveSlot.Store(game.slot,s);
+                game.Pause();
+                Press(root,"load");
+                flow.enabled=false;
+                var live=game.Current;
+                for(int n=0;n<360;n++) flow.Tick(.05f);
+                Assert.AreEqual(s.Walkouts,live.Walkouts,"An unaffordable vacant rig is not a price rejection");
+                Assert.IsTrue(flow.Waiting && live.money==s.money && live.DeskOfferPrice==0);
+                Aim(eye,new(-.65f,.02f,-.36f),new(1,.89f,.5f));
+                game.Act(0,false,false);
+                StringAssert.Contains("уборка",root.Q<Label>("guest-request").text);
+                yield return Capture("QueueCleanRig");
+                game.Act(0,true,false);
+                game.Act(1.3f,false,false);
+                Assert.IsTrue(live.Available(0));
+                for(int n=0;n<45;n++) flow.Tick(.05f);
+                Assert.IsTrue(live.IsBusy(0) && live.Available(1) && live.Valid());
+                Assert.AreEqual(s.money+100,live.money);
+                Assert.AreEqual(0,live.MatchedTakings);
+                Assert.AreEqual(s.Walkouts,live.Walkouts);
+                game.Act(0,false,false);
+                yield return Capture("QueueServed");
+            }
+            finally
+            {
+                foreach(var suffix in new[]{"",".bak",".auto",".auto.bak"})
+                    System.IO.File.Delete(game.slot+suffix);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator MeetTheGuestOrLoseTheFare()
         {
             yield return EnterClub();
