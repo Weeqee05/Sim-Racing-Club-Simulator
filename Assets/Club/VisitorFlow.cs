@@ -227,6 +227,14 @@ namespace Club
             return true;
         }
 
+        bool AffordableSeatReady(GuestRequest request)
+        {
+            for(int i=0;i<state.stations.Count;i++)
+                if(state.Available(i) && request.Accepts(state.AdmissionRate(i),state.IsDirect(i)))
+                    return true;
+            return false;
+        }
+
         void LeaveUnpaid(string reason)
         {
             var back=new Queue<Vector3>();
@@ -343,14 +351,7 @@ namespace Club
                 if(acceptedTime<0) acceptedTime=0;
                 acceptedTime+=dt;
                 // An unrelated vacant rig must not turn away an agreed guest.
-                bool eligible=false;
-                for(int i=0;i<state.stations.Count;i++)
-                    if(state.Available(i) && request.Accepts(state.AdmissionRate(i),state.IsDirect(i)))
-                    {
-                        eligible=true;
-                        break;
-                    }
-                hold|=!eligible || acceptedTime<1.25f;
+                hold|=acceptedTime<1.25f || !AffordableSeatReady(request);
             }
             else if(state.pace==ClubPace.Standard && state.DeskOfferPrice>0)
             {
@@ -359,7 +360,14 @@ namespace Club
                 hold=state.deskDecisionElapsed<ClubState.DecisionSeconds;
                 if(!hold) state.deskDecisionElapsed=0;
             }
-            else state.deskDecisionElapsed=0;
+            else
+            {
+                state.deskDecisionElapsed=0;
+                // A price rejection means no installed seat fits. In a mixed club
+                // keep the queue when a suitable seat just needs time or cleaning.
+                if(!hold && state.pace==ClubPace.Standard && state.CanServeNext(state.StandardPrice,state.PremiumPrice))
+                    hold=!AffordableSeatReady(request);
+            }
             if(hold)
             {
                 if(deskTime==0) arriving.name="Waiting visitor";
