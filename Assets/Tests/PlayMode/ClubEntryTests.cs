@@ -3302,6 +3302,8 @@ namespace Club.Tests
                 Assert.AreEqual(s.Walkouts,live.Walkouts);
                 for(int n=0;n<90 && live.visits[0].stage==VisitStage.Walking;n++) flow.Tick(.05f);
                 Assert.AreEqual(VisitStage.Driving,live.visits[0].stage);
+                // The driving stage begins just before the driver lowers into the seat.
+                for(int n=0;n<30;n++) flow.Tick(.05f);
                 Assert.AreEqual(s.money+100,live.money);
                 game.Act(0,false,false);
                 yield return Capture("QueueServed");
