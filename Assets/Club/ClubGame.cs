@@ -1027,19 +1027,30 @@ namespace Club
             if(room.Service.Waiting)
             {
                 string queue=T("У стойки 1","Waiting 1");
-                if(state.AttendantHired && (room.Service.AssignedRig>=0 || room.Service.Blocked))
-                    return queue+"   ·   "+ServiceStatus();
-                for(int i=0;i<state.stations.Count;i++)
-                    if(state.stations[i].NeedsCleaning)
-                        return queue+T("   ·   Нужна уборка места ","   ·   Clean rig ")+(i+1);
                 var guest=state.NextGuest;
+                int left=room.Service.DecisionLeft;
+                string countdown=left>0 ? "   ·   "+left+T(" с"," s") : "";
+                if(state.AttendantHired && (room.Service.AssignedRig>=0 || room.Service.Blocked))
+                    return queue+"   ·   "+ServiceStatus()+countdown;
+                int dirty=-1;
+                for(int i=0;i<state.stations.Count;i++)
+                {
+                    if(!state.stations[i].NeedsCleaning) continue;
+                    if(dirty<0) dirty=i;
+                    if(!guest.Accepts(state.AdmissionRate(i),state.IsDirect(i))) continue;
+                    dirty=i;
+                    break;
+                }
+                if(dirty>=0)
+                {
+                    string model=state.IsBudgetRig(dirty)?"B1":state.IsDirect(dirty)?"D1":"S1";
+                    return queue+T("   ·   Нужна уборка ","   ·   Clean ")+model+" №"+(dirty+1)+countdown;
+                }
                 if(!state.CanFitAtLowestRates)
                     return queue+(guest.needsDirect ? T("   ·   Нужен D1","   ·   D1 required") :
                         T("   ·   До $","   ·   Up to $")+guest.budget+T("   ·   Нужен S1","   ·   S1 needed"));
                 if(state.AgreedDeskPrice>0)
                     return queue+T("   ·   Согласовано до $","   ·   Agreed up to $")+state.AgreedDeskPrice;
-                int left=room.Service.DecisionLeft;
-                string countdown=left>0 ? "   ·   "+left+T(" с"," s") : "";
                 if(showingRateHint) return T("Гость ждёт у стойки","Guest waiting at reception")+countdown;
                 if(!state.CanServeNext(state.StandardPrice,state.PremiumPrice))
                     return queue+T("   ·   До $","   ·   Up to $")+guest.budget+T("   ·   ПК → Тарифы","   ·   PC → Rates")+countdown;

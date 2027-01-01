@@ -3290,7 +3290,7 @@ namespace Club.Tests
                 Assert.IsTrue(flow.Waiting && live.money==s.money && live.DeskOfferPrice==0);
                 Aim(eye,new(-.65f,.02f,-.36f),new(1,.89f,.5f));
                 game.Act(0,false,false);
-                StringAssert.Contains("уборка",root.Q<Label>("guest-request").text);
+                StringAssert.Contains("уборка S1 №1",root.Q<Label>("guest-request").text);
                 yield return Capture("QueueCleanRig");
                 game.Act(0,true,false);
                 game.Act(1.3f,false,false);
@@ -3300,6 +3300,9 @@ namespace Club.Tests
                 Assert.AreEqual(s.money+100,live.money);
                 Assert.AreEqual(0,live.MatchedTakings);
                 Assert.AreEqual(s.Walkouts,live.Walkouts);
+                for(int n=0;n<90 && live.visits[0].stage==VisitStage.Walking;n++) flow.Tick(.05f);
+                Assert.AreEqual(VisitStage.Driving,live.visits[0].stage);
+                Assert.AreEqual(s.money+100,live.money);
                 game.Act(0,false,false);
                 yield return Capture("QueueServed");
             }
