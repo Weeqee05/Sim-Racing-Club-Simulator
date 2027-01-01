@@ -3238,6 +3238,131 @@ namespace Club.Tests
         }
 
         [UnityTest]
+        public IEnumerator OfferOneFareAtReception()
+        {
+            yield return EnterClub();
+            yield return null;
+            var eye=Camera.main;
+            var game=eye.GetComponent<ClubGame>();
+            var root=game.GetComponent<UIDocument>().rootVisualElement;
+            var flow=Object.FindAnyObjectByType<VisitorFlow>();
+            game.enabled=flow.enabled=false;
+            game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
+                "club-offer-"+System.Guid.NewGuid().ToString("N")+".xml");
+            void Desk(bool open=true)
+            {
+                Aim(eye,new(-2.7f,.03f,-2.05f),ClubRoom.ScreenCentre);
+                game.Act(0,open,false);
+                SettleDesk(game);
+            }
+            void Run(int ticks)
+            {
+                for(int i=0;i<ticks;i++) flow.Tick(.05f);
+                game.Act(0,false,false);
+            }
+            void Guest()
+            {
+                Aim(eye,new(-.85f,.03f,-.47f),new(-2.05f,1.33f,-1.44f));
+                game.Act(0,false,false);
+            }
+            void Leave()
+            {
+                game.Escape();
+                game.Escape();
+                SettleDesk(game);
+                flow.enabled=false;
+            }
+            try
+            {
+                Press(root,"new");
+                Desk();
+                Press(root,"order");
+                Press(root,"pay");
+                var s=game.Current;
+                game.Act(s.DeliverySeconds,false,false);
+                Aim(eye,new(-1.15f,.03f,1),GameObject.Find("Delivery").transform.position);
+                game.Act(0,true,false);
+                Aim(eye,new(.5f,.03f,-1.5f),new(.5f,0,.5f));
+                game.Act(0,false,true);
+                Desk();
+                Press(root,"prices");
+                Press(root,"s1-120");
+                Press(root,"apply-prices");
+                game.Escape();
+                SettleDesk(game);
+                flow.enabled=false;
+                for(int i=0;i<5000 && s.DeskOfferPrice==0;i++) flow.Tick(.05f);
+                Assert.IsTrue(flow.Waiting && s.paidVisits==3);
+                Run(24);
+                Assert.AreEqual(1460,s.money);
+                Guest();
+                yield return Capture("QueueBefore");
+                Desk(false);
+                var screen=GameObject.Find("Reception screen").GetComponent<UIDocument>().rootVisualElement;
+                Assert.AreEqual("$100",screen.Q<Label>("desk-price").text);
+                yield return Capture("QueueMonitor");
+                Desk();
+                Assert.IsTrue(root.Q<Button>("desk-offer").enabledInHierarchy);
+                Press(root,"s1-90");
+                Assert.IsFalse(root.Q<Button>("desk-offer").enabledInHierarchy);
+                Leave();
+                Assert.AreEqual(0,s.AgreedDeskPrice);
+                Assert.AreEqual(120,s.StandardPrice);
+                game.Pause();
+                Press(root,"save");
+                Press(root,"resume");
+                flow.enabled=false;
+                Desk();
+                yield return Capture("QueueOffer");
+                Press(root,"desk-offer");
+                Assert.AreEqual(100,s.AgreedDeskPrice);
+                Assert.AreEqual(1460,s.money);
+                Assert.IsNull(root.Q<Button>("desk-offer"));
+                StringAssert.Contains("$100",root.Q<Label>("waiting-quote").text);
+                Leave();
+                Guest();
+                Run(9);
+                yield return Capture("QueueNod");
+                game.Pause();
+                Press(root,"language");
+                Press(root,"save");
+                Press(root,"load");
+                flow.enabled=false;
+                yield return null;
+                s=game.Current;
+                Assert.AreEqual(100,s.AgreedDeskPrice);
+                Desk();
+                Press(root,"prices");
+                yield return Capture("QueueAgreed");
+                Leave();
+                for(int i=0;i<900 && !s.stations[0].NeedsCleaning;i++) flow.Tick(.05f);
+                Assert.IsTrue(s.stations[0].NeedsCleaning);
+                Run(260);
+                Assert.AreEqual(0,flow.DecisionLeft);
+                Assert.AreEqual(1460,s.money);
+                Desk();
+                Press(root,"staff");
+                Press(root,"hire-staff");
+                Press(root,"confirm-hire");
+                Leave();
+                for(int i=0;i<550 && s.paidVisits==3;i++) flow.Tick(.05f);
+                Assert.AreEqual(4,s.paidVisits);
+                Assert.AreEqual(1410,s.money);
+                Assert.AreEqual(100,s.ChargedRate(s.visits[0]));
+                Assert.IsTrue(s.AgreedDeskPrice==0 && s.StandardPrice==120 && s.Valid());
+                for(int i=0;i<1900 && s.paidVisits==4;i++) flow.Tick(.05f);
+                Assert.AreEqual(1530,s.money);
+                Assert.AreEqual(120,s.ChargedRate(s.visits[0]));
+                Assert.IsTrue(s.Valid() && s.Walkouts==0);
+            }
+            finally
+            {
+                foreach(var suffix in new[]{"",".bak",".auto",".auto.bak"})
+                    System.IO.File.Delete(game.slot+suffix);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator PriceForWaitingGuestAndHireBeforeCleaning()
         {
             yield return EnterClub();

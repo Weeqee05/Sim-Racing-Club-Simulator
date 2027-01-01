@@ -490,9 +490,22 @@ namespace Club
 
         public int NextUpgrade => stations.FindIndex(s => s.equipment == Equipment.Standard);
 
+        // A promised standard fare must remain usable until the waiting guest leaves.
+        internal bool LastStandardPromised
+        {
+            get
+            {
+                if(AgreedDeskPrice!=Fee) return false;
+                int count=0;
+                foreach(var rig in stations)
+                    if(rig.equipment==Equipment.Standard && ++count>1) return false;
+                return count==1;
+            }
+        }
+
         public bool Upgrade(int index)
         {
-            if (Modular || index < 0 || index >= stations.Count || money < UpgradePrice ||
+            if (Modular || LastStandardPromised || index < 0 || index >= stations.Count || money < UpgradePrice ||
                 stations[index].equipment != Equipment.Standard) return false;
             money -= UpgradePrice;
             SetEquipment(index, IsBusy(index) ? Equipment.Pending : Equipment.DirectDrive);

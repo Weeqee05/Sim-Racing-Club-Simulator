@@ -382,6 +382,19 @@ namespace Club
             if (parcel.activeSelf) SetShipment(state);
         }
 
+        // Refresh the world monitor only on a change of guest or offer, never per frame.
+        int displayedQuote;
+        static int DeskQuote(ClubState state)
+        {
+            if(!state.waitingAtDesk || state.closed || state.Modular || state.delivery!=Delivery.None) return 0;
+            return state.AgreedDeskPrice>0 ? -state.AgreedDeskPrice : state.DeskOfferPrice;
+        }
+
+        internal void RefreshDeskGuest(ClubState state)
+        {
+            if(DeskQuote(state)!=displayedQuote) UpdateOffer(state);
+        }
+
         // Update on order transitions, including a delivery that arrives while the player walks.
         void UpdateOffer(ClubState state)
         {
@@ -392,6 +405,19 @@ namespace Club
             bool summary=state.closed && !ordered && !state.Modular;
             product.style.display=summary?DisplayStyle.None:DisplayStyle.Flex;
             dayPanel.style.display=summary?DisplayStyle.Flex:DisplayStyle.None;
+            displayedQuote=DeskQuote(state);
+            if(displayedQuote!=0)
+            {
+                bool agreed=displayedQuote<0;
+                int price=Mathf.Abs(displayedQuote);
+                Product(price==ClubState.Fee ? "S1" : "D1",0);
+                category.text=T("Гость у стойки","Guest at reception");
+                contents.text=agreed ? T("Согласовано до","Agreed up to") : T("Бюджет гостя","Guest budget");
+                cost.text="$"+price;
+                cost.style.color=Tint(agreed?"176449":"8C4327");
+                if(!agreed) prompt.text=T("E    Тарифы","E    Session rates");
+                return;
+            }
             if(summary)
             {
                 model.text=T("День ","Day ")+state.Day;

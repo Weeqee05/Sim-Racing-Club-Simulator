@@ -233,7 +233,7 @@ namespace Club
                     ClubState.TelemetryPrice,ClubState.TelemetryFee,room.Vacated(selectedRig));
                 else if(next==Page.Prices) ui.Prices(funds,state.StandardPrice,state.PremiumPrice,
                     ApplyPrices,Escape,state.PreviewDelay,
-                    state.stations.Exists(s=>s.telemetry && s.equipment!=Equipment.Standard),room.Service.Waiting);
+                    state.stations.Exists(s=>s.telemetry && s.equipment!=Equipment.Standard),room.Service.Waiting,AcceptOffer);
                 else if(next==Page.Staff) ui.Staff(funds,state,ClubState.AttendantWage,state.AttendantHired,
                     state.TodayServices,ServiceStatus(),Hire,Escape,room.Service.Waiting ? 1 : 0,
                     baristaPage,SelectRole,HireBarista);
@@ -411,6 +411,13 @@ namespace Club
                 T("Ожидает доступа к месту","Waiting for access"):T("На смене, ждёт работы","On shift, standing by");
         }
 
+        void AcceptOffer()
+        {
+            if(page!=Page.Prices || !room.Service.Waiting || !state.AcceptDeskOffer()) return;
+            Navigate(Page.Prices);
+            ui.FocusControl("cancel-prices");
+        }
+
         void ApplyPrices(int standard,int premium)
         {
             if(page!=Page.Prices || !state.SetPrices(standard,premium)) return;
@@ -565,7 +572,8 @@ namespace Club
             if(state.IsBudgetRig(0)) ui.DeskOffer(()=>OpenPlan(0));
             int index=state.NextUpgrade;
             bool installed=index>=0;
-            string status=installed ? Balance(ClubState.UpgradePrice) :
+            string status=state.LastStandardPromised ? T("S1 ждёт гость у стойки","Guest waiting for S1") :
+                installed ? Balance(ClubState.UpgradePrice) :
                 pending>0 ? T("Замена после сеанса","Fitting after session") :
                 direct>0 ? T("Все места улучшены","All stations upgraded") : T("Сначала установите S1","Install an S1 first");
             bool choose=installed && state.stations.Count>1;
@@ -577,7 +585,7 @@ namespace Club
                 choose ? T("Выбрать место","Choose a rig") :
                 installed ? T("Улучшить место ","Upgrade rig ")+(index+1) : T("Недоступно","Unavailable"),
                 ()=>{if(choose) OpenPlan(index); else ReviewUpgrade(index);},
-                installed && state.money>=ClubState.UpgradePrice,ClubState.UpgradePrice,0);
+                installed && !state.LastStandardPromised && state.money>=ClubState.UpgradePrice,ClubState.UpgradePrice,0);
         }
 
         void OrderTiming(int index)
@@ -870,6 +878,7 @@ namespace Club
             if (page != Page.Playing || DeskMoving) return;
             room.ShowCoffee(state.CoffeeInstalled,state.CoffeeStock);
             RefreshHatch(true,dt);
+            room.RefreshDeskGuest(state);
             if(closingShift && state.visits.Count==0)
             {
                 closingShift=false;
@@ -1027,9 +1036,13 @@ namespace Club
                 if(!state.CanFitAtLowestRates)
                     return queue+(guest.needsDirect ? T("   ·   Нужен D1","   ·   D1 required") :
                         T("   ·   До $","   ·   Up to $")+guest.budget+T("   ·   Нужен S1","   ·   S1 needed"));
-                if(showingRateHint) return T("Гость ждёт у стойки","Guest waiting at reception");
+                if(state.AgreedDeskPrice>0)
+                    return queue+T("   ·   Согласовано до $","   ·   Agreed up to $")+state.AgreedDeskPrice;
+                int left=room.Service.DecisionLeft;
+                string countdown=left>0 ? "   ·   "+left+T(" с"," s") : "";
+                if(showingRateHint) return T("Гость ждёт у стойки","Guest waiting at reception")+countdown;
                 if(!state.CanServeNext(state.StandardPrice,state.PremiumPrice))
-                    return queue+T("   ·   До $","   ·   Up to $")+guest.budget+T("   ·   ПК → Тарифы","   ·   PC → Rates");
+                    return queue+T("   ·   До $","   ·   Up to $")+guest.budget+T("   ·   ПК → Тарифы","   ·   PC → Rates")+countdown;
                 return queue+(guest.needsDirect?"   ·   D1":"")+T("   ·   Бюджет $","   ·   Budget $")+guest.budget;
             }
             if(state.AttendantHired && (room.Service.AssignedRig>=0 || room.Service.Blocked))
@@ -1133,8 +1146,7 @@ namespace Club
                 // Only redirect when the guest can actually be retained with a
                 // price change. Honour the existing delivery and assembly prompts.
                 if(target==computer && room.Service.Waiting && !state.Modular &&
-                    state.delivery==Delivery.None && state.CanFitAtLowestRates &&
-                    !state.CanServeNext(state.StandardPrice,state.PremiumPrice))
+                    state.delivery==Delivery.None && state.AgreedDeskPrice==0 && state.DeskOfferPrice>0)
                 {
                     showingRateHint=true;
                     if(use) Navigate(Page.Prices);

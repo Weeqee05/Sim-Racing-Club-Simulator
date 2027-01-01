@@ -30,7 +30,9 @@ namespace Club
         ClubRoom room;
         ClubState state;
         Transform arriving, manager;
-        float delay, feedback, deskTime;
+        float delay, feedback, deskTime, quoteTime, acceptedTime;
+        const float DecisionSeconds=12;
+        internal int DecisionLeft => quoteTime>0 ? Mathf.CeilToInt(DecisionSeconds-quoteTime) : 0;
         int arrivalDay;
         GuestRequest missed;
         internal bool Approaching => arriving;
@@ -159,14 +161,16 @@ namespace Club
                     routes.Add(index, path);
                 else Sit(index,true);
             }
-            deskTime=0;
+            deskTime=quoteTime=0;
+            // A loaded agreement is already acknowledged. Do not repeat the gesture.
+            acceptedTime=state.AgreedDeskPrice>0 ? 5 : -1;
             if(state.waitingAtDesk)
             {
                 arriving=room.Customer(Desk,state.NextAppearance);
                 arriving.name="Waiting visitor";
                 arriving.rotation=Quaternion.identity;
                 arrivalDay=state.Day;
-                arriving.GetComponent<DriverPose>().OnStandby(0);
+                arriving.GetComponent<DriverPose>().AtReception(0,acceptedTime);
             }
         }
 
@@ -213,6 +217,7 @@ namespace Club
             if(arriving.position.z>Vestibule.z) back.Enqueue(Vestibule);
             back.Enqueue(Alley);
             state.waitingAtDesk=false;
+            state.ClearDeskOffer();
             arriving.name=reason;
             leaving.Add(new ExitWalk {actor=arriving.GetComponent<DriverPose>(),rise=1,path=back});
             arrivalPath.Clear();
@@ -302,7 +307,8 @@ namespace Club
                 if((delay-=dt)>0 || !DueAtDesk(ready) || !ThresholdClear()) return;
                 arriving=room.Customer(Alley,state.NextAppearance);
                 arrivalDay=state.Day;
-                deskTime=0;
+                deskTime=quoteTime=0;
+                acceptedTime=-1;
                 arriving.rotation=Quaternion.LookRotation(Vector3.left);
                 arrivalPath.Enqueue(Vestibule);
                 arrivalPath.Enqueue(Entry);
@@ -312,15 +318,38 @@ namespace Club
             if (!Follow(arriving,arrivalPath,dt,entering:true)) return;
             // Wait beside the counter, not in the shared aisle. A finished ride
             // frees the model immediately, before the outgoing actor has stood up.
-            if((delay-=dt)>0 || !ready || !ThresholdClear())
+            state.waitingAtDesk=true;
+            var request=state.NextGuest;
+            bool hold=(delay-=dt)>0 || !ready || !ThresholdClear();
+            if(state.AgreedDeskPrice>0)
             {
-                state.waitingAtDesk=true;
+                if(acceptedTime<0) acceptedTime=0;
+                acceptedTime+=dt;
+                // An unrelated vacant rig must not turn away an agreed guest.
+                bool eligible=false;
+                for(int i=0;i<state.stations.Count;i++)
+                    if(state.Available(i) && request.Accepts(state.AdmissionRate(i),state.IsDirect(i)))
+                    {
+                        eligible=true;
+                        break;
+                    }
+                hold|=!eligible || acceptedTime<1.25f;
+                quoteTime=0;
+            }
+            else if(!hold && state.pace==ClubPace.Standard && state.DeskOfferPrice>0)
+            {
+                // Only count down while a sale could otherwise be rejected.
+                quoteTime+=dt;
+                hold=quoteTime<DecisionSeconds;
+            }
+            else quoteTime=0;
+            if(hold)
+            {
                 if(deskTime==0) arriving.name="Waiting visitor";
                 arriving.rotation=Quaternion.RotateTowards(arriving.rotation,Quaternion.identity,dt*190);
-                arriving.GetComponent<DriverPose>().OnStandby(deskTime+=dt);
+                arriving.GetComponent<DriverPose>().AtReception(deskTime+=dt,acceptedTime);
                 return;
             }
-            var request=state.NextGuest;
             bool mismatch=false;
             // Class preference comes first. Within each class, try affordable
             // timing screens before plain rigs, still requiring a clear route.
@@ -331,7 +360,7 @@ namespace Club
                 // Keep the desk as an affordable fallback when no suitable cockpit is free.
                 int priority=state.IsBudgetRig(i) ? 4 : (direct==request.PrefersDirect ? 0 : 2)+(state.WantsTelemetry(i,request) ? 0 : 1);
                 if (priority!=pass || !state.Available(i) || !Route(i,out var route)) continue;
-                if (!request.Accepts(state.Rate(i),direct)) { mismatch=true; continue; }
+                if (!request.Accepts(state.AdmissionRate(i),direct)) { mismatch=true; continue; }
                 if (!state.TryCheckIn(i)) continue;
                 if(deskTime>0) arriving.name="Visitor";
                 customers.Add(i,arriving);
