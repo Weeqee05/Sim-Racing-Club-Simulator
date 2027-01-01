@@ -796,8 +796,11 @@ namespace Club
                     T("За 6 гостей   ·   B1 $","Per 6 guests   ·   B1 $")+state.ProjectedRigRevenue(true)+
                     "   /   S1 $"+state.ProjectedRigRevenue(false)+T("\nПосле замены доступны D1 и T1.","\nUnlocks D1 and T1.");
             }
+            bool promised=!desk && !premium && !pending && state.LastStandardPromised;
+            if(promised) info=T("Гость ждёт этот S1. Улучшение доступно после оплаты сеанса.",
+                "This S1 is promised to a guest. Upgrade after check-in.");
             AddButton(drive,"fit",pending?T("Оплачено","Paid"):premium?T("Установлено","Installed"):
-                T("Улучшить   $","Upgrade   $")+cost,review,desk ? vacated && state.CanUpgradeBudgetRig(selected) : !pending&&!premium&&state.money>=cost,true);
+                T("Улучшить   $","Upgrade   $")+cost,review,desk ? vacated && state.CanUpgradeBudgetRig(selected) : !promised&&!pending&&!premium&&state.money>=cost,true);
             Write(card,info,16,"explanation");
             if(!desk && (hasTelemetry!=null || orderTelemetry!=null || telemetryTarget>0))
                 TelemetryOption(row,card,state,selected,hasTelemetry?.Invoke(selected)==true,telemetryTarget,
