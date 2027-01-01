@@ -1530,6 +1530,8 @@ namespace Club
             if(state.MatchedTakings>0)
             {
                 visitors.AddToClassList("with-telemetry");
+                if(state.TodayBudgetVisits>0 || telemetryRevenue>0)
+                    visitors.AddToClassList("with-extras");
                 var deals=Box(visitors,"row between shift-count");
                 Write(deals,T("Из них по разовой цене","Included at one-off rates"),17);
                 Write(deals,(state.matchedStandard+state.matchedDirect)+"   ·   $"+state.MatchedTakings,

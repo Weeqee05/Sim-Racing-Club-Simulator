@@ -99,6 +99,8 @@ namespace Club
         public bool waitingAtDesk;
         public int agreedDeskPrice; // v1: zero unless this waiting guest has a price ceiling.
         public int AgreedDeskPrice => agreedDeskPrice;
+        internal const float DecisionSeconds=12;
+        public float deskDecisionElapsed; // Absent in older saves. Only time with a sellable seat counts.
         // Subset of today's base receipts, not a second source of revenue.
         public int matchedStandard, matchedDirect;
         public long MatchedTakings => (long)matchedStandard*Fee+(long)matchedDirect*DirectFee;
@@ -206,6 +208,8 @@ namespace Club
         bool ValidDay()
         {
             if(waitingAtDesk && (closed || stations.Count==0)) return false;
+            if(!(deskDecisionElapsed>=0 && deskDecisionElapsed<DecisionSeconds) ||
+                (deskDecisionElapsed>0 && (!waitingAtDesk || agreedDeskPrice!=0))) return false;
             // List prices may have changed. A pending S1 conversion will serve as D1.
             if(agreedDeskPrice!=0 && (!waitingAtDesk || agreedDeskPrice!=NextGuest.budget ||
                 !stations.Exists(rig=>agreedDeskPrice switch
@@ -343,10 +347,23 @@ namespace Club
             int offer=DeskOfferPrice;
             if(offer==0) return false;
             agreedDeskPrice=offer;
+            deskDecisionElapsed=0;
             return true;
         }
 
-        public void ClearDeskOffer() => agreedDeskPrice=0;
+        public void ClearDeskOffer()
+        {
+            agreedDeskPrice=0;
+            deskDecisionElapsed=0;
+        }
+
+        internal bool ReadyForOffer(int cap)
+        {
+            for(int i=0;i<stations.Count;i++)
+                if(Available(i) && !IsBudgetRig(i) && cap==(IsDirect(i) ? DirectFee : Fee))
+                    return true;
+            return false;
+        }
 
         // A $100 agreement covers S1 only, even if the player upgrades it
         // while the guest waits. Keep list prices for forecasts and later guests.

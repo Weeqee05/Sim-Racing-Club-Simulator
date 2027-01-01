@@ -3298,6 +3298,25 @@ namespace Club.Tests
                 Face(position,false);
                 StringAssert.Contains("$100",((Label)root.Q("keys")[1]).text);
                 yield return Capture("QueueInPerson");
+                double sampleStart=Time.realtimeSinceStartupAsDouble;
+                for(int frame=0;frame<120;frame++)
+                {
+                    float step=Mathf.Min(Time.deltaTime,.03f);
+                    flow.Tick(step);
+                    game.Act(step,false,false);
+                    yield return null;
+                }
+                Debug.Log($"Reception {eye.pixelWidth}x{eye.pixelHeight}, {120/(Time.realtimeSinceStartupAsDouble-sampleStart):F1} FPS (120 Editor frames at desk)");
+                float elapsed=s.deskDecisionElapsed;
+                Assert.Greater(elapsed,1f);
+                game.Pause();
+                Press(root,"save");
+                Press(root,"load");
+                flow.enabled=false;
+                s=game.Current;
+                Assert.AreEqual(elapsed,s.deskDecisionElapsed,.001f);
+                Assert.AreEqual(Mathf.CeilToInt(12-elapsed),flow.DecisionLeft);
+                Face(position,false);
                 game.Pause();
                 game.Act(13,true,false);
                 Assert.IsTrue(s.waitingAtDesk && s.AgreedDeskPrice==0);

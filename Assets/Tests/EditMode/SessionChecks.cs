@@ -941,6 +941,26 @@ namespace Club.Tests
         }
 
         [NUnit.Framework.Test]
+        public void DecisionClockNeedsTheRightTierAndSurvivesReload()
+        {
+            var s=ClubWithSessions(9);
+            Check(s.Order() && s.Receive() && s.Unpack() && s.Place(new Station(10,2,0)));
+            Check(s.Upgrade(1) && s.SetPrices(120,200));
+            s.waitingAtDesk=true;
+            Check(s.DeskOfferPrice==100 && s.Available(1) && !s.ReadyForOffer(100));
+            Check(s.Clean(0) && s.ReadyForOffer(100));
+            s.deskDecisionElapsed=7.5f;
+            s=ReloadState(s);
+            Check(s.deskDecisionElapsed==7.5f && s.AcceptDeskOffer() && s.deskDecisionElapsed==0);
+            Check(s.TryCheckIn(0) && s.Valid());
+            foreach(var invalid in new[]{float.NaN,-1,1,12})
+            {
+                s.deskDecisionElapsed=invalid;
+                Check(!s.Valid());
+            }
+        }
+
+        [NUnit.Framework.Test]
         public void NoDeskOfferForAnAffordableAlternativeOrMissingHardware()
         {
             var s=ClubWithSessions(1);

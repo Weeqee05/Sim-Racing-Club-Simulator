@@ -299,6 +299,7 @@
 .shift-line, .tier-caption, .shift-count { height: 63px; border-bottom-color: var(--line); border-bottom-width: 1px; }
 #shift-receipts .tier-caption, #shift-receipts .shift-count { height: 53px; }
 #shift-receipts.with-telemetry .tier-caption, #shift-receipts.with-telemetry .shift-count { height: 43px; }
+#shift-receipts.with-extras .tier-caption, #shift-receipts.with-extras .shift-count { height: 32px; }
 #shift-result { height: 32px; margin-top: 8px; }
 .shift-total { flex-direction: row; height: 48px; align-items: center; justify-content: space-between; }
 .shift-sheet Button { height: 46px; padding-left: 45px; -unity-text-align: middle-left; align-self: flex-end; min-width: 240px; }

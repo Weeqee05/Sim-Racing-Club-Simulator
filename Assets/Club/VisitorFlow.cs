@@ -30,9 +30,9 @@ namespace Club
         ClubRoom room;
         ClubState state;
         Transform arriving, manager;
-        float delay, feedback, deskTime, quoteTime, acceptedTime;
-        const float DecisionSeconds=12;
-        internal int DecisionLeft => quoteTime>0 ? Mathf.CeilToInt(DecisionSeconds-quoteTime) : 0;
+        float delay, feedback, deskTime, acceptedTime;
+        internal int DecisionLeft => state!=null && state.deskDecisionElapsed>0 && state.ReadyForOffer(state.DeskOfferPrice)
+            ? Mathf.CeilToInt(ClubState.DecisionSeconds-state.deskDecisionElapsed) : 0;
         int arrivalDay;
         GuestRequest missed;
         internal bool Approaching => arriving;
@@ -178,7 +178,7 @@ namespace Club
                     routes.Add(index, path);
                 else Sit(index,true);
             }
-            deskTime=quoteTime=0;
+            deskTime=0;
             // A loaded agreement is already acknowledged. Do not repeat the gesture.
             acceptedTime=state.AgreedDeskPrice>0 ? 5 : -1;
             if(state.waitingAtDesk)
@@ -324,7 +324,7 @@ namespace Club
                 if((delay-=dt)>0 || !DueAtDesk(ready) || !ThresholdClear()) return;
                 arriving=room.Customer(Alley,state.NextAppearance);
                 arrivalDay=state.Day;
-                deskTime=quoteTime=0;
+                deskTime=0;
                 acceptedTime=-1;
                 arriving.rotation=Quaternion.LookRotation(Vector3.left);
                 arrivalPath.Enqueue(Vestibule);
@@ -351,15 +351,15 @@ namespace Club
                         break;
                     }
                 hold|=!eligible || acceptedTime<1.25f;
-                quoteTime=0;
             }
-            else if(!hold && state.pace==ClubPace.Standard && state.DeskOfferPrice>0)
+            else if(state.pace==ClubPace.Standard && state.DeskOfferPrice>0)
             {
-                // Only count down while a sale could otherwise be rejected.
-                quoteTime+=dt;
-                hold=quoteTime<DecisionSeconds;
+                // A free D1 cannot start the clock for someone waiting for an S1.
+                if(!hold && state.ReadyForOffer(request.budget)) state.deskDecisionElapsed+=dt;
+                hold=state.deskDecisionElapsed<ClubState.DecisionSeconds;
+                if(!hold) state.deskDecisionElapsed=0;
             }
-            else quoteTime=0;
+            else state.deskDecisionElapsed=0;
             if(hold)
             {
                 if(deskTime==0) arriving.name="Waiting visitor";
