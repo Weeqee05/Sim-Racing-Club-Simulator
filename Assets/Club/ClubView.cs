@@ -960,7 +960,7 @@ namespace Club
         }
 
         public void Prices(string funds,int standard,int premium,Action<int,int> apply,Action cancel,
-            Func<int,int,int> delay=null,bool hasDirectTelemetry=false,bool waiting=false)
+            Func<int,int,int> delay=null,bool hasDirectTelemetry=false,bool waiting=false,Action acceptOffer=null)
         {
             var row=Catalogue(T("Тарифы за сеанс","Session rates"),funds,
                 game.Current.IsBudgetRig(0) ? T("У B1 фиксированная цена $60. Тарифы ниже действуют на S1 и D1.",
@@ -977,14 +977,34 @@ namespace Club
 
             // Keep the draft in this panel. Back, Esc and switching tabs all discard it.
             int s1=standard,d1=premium;
-            Button save=null;
+            int offer=waiting && acceptOffer!=null ? game.Current.DeskOfferPrice : 0;
+            Button save=null,once=null;
             Label forecast=null,quote=null;
+            bool CanOffer()=>waiting && offer>0 && game.Current.DeskOfferPrice==offer && s1==standard && d1==premium;
             void Preview()
             {
                 bool changed=s1!=standard || d1!=premium;
                 save.SetEnabled(changed);
                 save.EnableInClassList("hot",changed);
-                if(waiting)
+                bool available=CanOffer();
+                once?.SetEnabled(available);
+                int cap=waiting ? game.Current.AgreedDeskPrice : 0;
+                if(cap>0)
+                {
+                    string model=cap==ClubState.DirectFee ? "D1" : "S1";
+                    quote.text=T("Этому гостю ","This guest · ")+model+T(" до $"," up to $")+cap+
+                        T("   ·   Если тариф ниже, действует он. Оплата при выдаче места.",
+                          "   ·   Lower rates still apply. Payment at check-in.");
+                    quote.EnableInClassList("price-warning",false);
+                }
+                else if(available)
+                {
+                    quote.text=(offer==ClubState.DirectFee ? "D1" : "S1")+
+                        T("   ·   Только этому гостю. Общий тариф не изменится. Оплата при выдаче места.",
+                          "   ·   This guest only. Regular rates stay the same. Payment at check-in.");
+                    quote.EnableInClassList("price-warning",false);
+                }
+                else if(waiting)
                 {
                     var request=game.Current.NextGuest;
                     bool fits=game.Current.CanServeNext(s1,d1);
@@ -1047,6 +1067,13 @@ namespace Club
             forecast=Write(actions,"",19,"",bold);
             forecast.name="price-delay";
             Spacer(actions);
+            if(offer>0)
+            {
+                once=AddButton(actions,"desk-offer",T("Разово $","One-off $")+offer,()=>
+                {
+                    if(once.panel!=null && CanOffer()) acceptOffer();
+                },true,true);
+            }
             AddButton(actions,"cancel-prices",T("Отмена","Cancel"),cancel,true);
             save=AddButton(actions,"apply-prices",T("Применить","Apply"),()=>apply(s1,d1),false);
             Preview();
