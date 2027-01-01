@@ -899,6 +899,63 @@ namespace Club.Tests
         }
 
         [NUnit.Framework.Test]
+        public void WholeFloorQuoteMatchesSixReceiptsWithoutDoubleCounting()
+        {
+            var s=ClubWithSessions(14);
+            Check(s.Order() && s.Receive() && s.Unpack() && s.Place(new Station(10,2,0)));
+            Check(s.Upgrade(1) && s.SetPrices(120,200));
+            Check(s.PreviewFloor(100,175).receipts==750 && s.PreviewFloor(120,200).receipts==760);
+            Check(s.OrderTelemetry(0) && s.Receive() && s.Unpack() && s.InstallTelemetry(0));
+            int cash=s.money;
+            var quote=s.PreviewFloor(120,200);
+            Check(quote.sessions==5 && quote.receipts==835 && quote.timing==75 && s.money==cash);
+            // Arrivals 2 through 7. Two direct, three standard and one too expensive.
+            foreach(int i in new[]{1,-1,0,1,0,0})
+            {
+                if(i<0)
+                {
+                    Check(!s.CanServeNext(120,200));
+                    s.overBudget++;
+                    continue;
+                }
+                if(s.stations[i].NeedsCleaning) Check(s.Clean(i));
+                s.waitingAtDesk=true;
+                Check(s.TryCheckIn(i) && s.Seat(i));
+                s.Advance(s.RideSeconds);
+            }
+            Check(s.money-cash==quote.receipts && s.Valid());
+        }
+
+        [NUnit.Framework.Test]
+        public void AffordableDeskAndAgreementsAreMutuallyExclusiveInTheQuote()
+        {
+            var s=WithBudgetRig();
+            Check(s.PreviewFloor(120,200).receipts==300);
+            for(int i=0;i<2;i++)
+            {
+                Check(s.TryCheckIn(0) && s.Seat(0));
+                s.Advance(s.RideSeconds);
+            }
+            Check(s.Order() && s.Receive() && s.Unpack() && s.Place(new Station(10,2,0)));
+            var mix=s.PreviewFloor(120,200);
+            Check(mix.receipts==540 && mix.extra==0 && mix.offers==0 && mix.sessions==5);
+            var one=ClubState.NewGame();
+            Check(one.Order() && one.Receive() && one.Unpack() && one.Place(new Station(4,2,0)));
+            var high=one.PreviewFloor(120,200);
+            Check(high.receipts==480 && high.extra==100 && high.offers==1);
+            for(int i=0;i<8;i++)
+            {
+                if(one.stations[0].NeedsCleaning) Check(one.Clean(0));
+                if(one.NextGuest.needsDirect) {one.missingDirect++;continue;}
+                Check(one.TryCheckIn(0) && one.Seat(0));
+                one.Advance(one.RideSeconds);
+            }
+            Check(one.Upgrade(0));
+            var direct=one.PreviewFloor(120,200);
+            Check(direct.receipts==600 && direct.extra==350 && direct.offers==2 && one.Valid());
+        }
+
+        [NUnit.Framework.Test]
         public void DeskAgreementSurvivesCleaningAndReloadWithoutRepricingOtherVisits()
         {
             var s=ClubWithSessions(3);

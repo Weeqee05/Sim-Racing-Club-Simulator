@@ -976,13 +976,14 @@ namespace Club
             Write(head,T("Скидка","Discount"),17,"price-column",bold);
             Write(head,T("Базовая","Base"),17,"price-column",bold);
             Write(head,T("Повышенная","High"),17,"price-column",bold);
-            Write(head,T("Спрос без доплат","Demand before extras"),17,"price-impact",bold);
+            Write(head,T("По одной модели, без доплат","Each model alone, before extras"),17,"price-impact",bold);
 
             // Keep the draft in this panel. Back, Esc and switching tabs all discard it.
             int s1=standard,d1=premium;
             int offer=waiting && acceptOffer!=null ? game.Current.DeskOfferPrice : 0;
             Button save=null,once=null;
             Label forecast=null,quote=null;
+            int currentSales=game.Current.PreviewFloor(standard,premium).receipts;
             bool CanOffer()=>waiting && offer>0 && game.Current.DeskOfferPrice==offer && s1==standard && d1==premium;
             void Preview()
             {
@@ -1018,6 +1019,17 @@ namespace Club
                         request.needsDirect ? T("   ·   Нужен прямой привод","   ·   Requires a direct drive rig") :
                         T("   ·   D1 от $150. Нужен S1","   ·   D1 starts at $150. Needs S1"));
                     quote.EnableInClassList("price-warning",!fits);
+                }
+                else if(game.Current.stations.Count>0)
+                {
+                    var floor=game.Current.PreviewFloor(s1,d1);
+                    int delta=floor.receipts-currentSales;
+                    string change=delta==0 ? "" : " ("+Signed(delta)+")";
+                    string timing=floor.timing==0 ? "" : T("   ·   из них T1 $","   ·   includes T1 $")+floor.timing;
+                    string saved=floor.offers==0 ? "" : T("   ·   Разово ещё +$","   ·   One-offs up to +$")+floor.extra;
+                    quote.text=T("Весь зал при свободных местах   ·   ","All rigs available   ·   ")+
+                        floor.sessions+T(" из "," of ")+ClubState.DemandCycle+T(" гостей   ·   $"," guests   ·   $")+
+                        floor.receipts+change+timing+saved;
                 }
                 if(delay==null) return;
                 int current=delay(standard,premium), next=delay(s1,d1);

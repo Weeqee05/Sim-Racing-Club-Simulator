@@ -1026,6 +1026,8 @@ namespace Club.Tests
                 Press(root,"d1-150");
                 StringAssert.Contains("5 of 6",root.Q<Label>("d1-effect").text);
                 StringAssert.Contains("$750",root.Q<Label>("d1-effect").text);
+                StringAssert.Contains("5 of 6 guests",root.Q<Label>("waiting-quote").text);
+                StringAssert.Contains("$450",root.Q<Label>("waiting-quote").text);
                 yield return Capture("DeskRatesEN");
                 Press(root,"cancel-prices");
                 Assert.AreEqual(200,game.Current.PremiumPrice);
@@ -2737,6 +2739,17 @@ namespace Club.Tests
                 yield return Capture("Mixed");
                 Aim(Camera.main,new Vector3(-2.7f,.03f,-2.05f),new Vector3(-2.7f,1.29f,-.65f));
                 game.Act(0,true,false);
+                Press(root,"prices");
+                var mix=root.Q<Label>("waiting-quote");
+                StringAssert.Contains("$750",mix.text);
+                Press(root,"s1-120");
+                Press(root,"d1-200");
+                StringAssert.Contains("5 из 6",mix.text);
+                StringAssert.Contains("$760 (+$10)",mix.text);
+                Assert.AreEqual(275,live.money);
+                Assert.AreEqual(100,live.StandardPrice);
+                yield return Capture("RateMix");
+                Press(root,"cancel-prices");
                 Press(root,"report");
                 Assert.AreEqual("$900",root.Q<Label>("s1-takings").text);
                 StringAssert.Contains("Пауза после оплаты   "+live.AdmissionDelaySeconds+" с",
@@ -3398,6 +3411,10 @@ namespace Club.Tests
                 Desk();
                 Press(root,"prices");
                 Press(root,"s1-120");
+                var preview=root.Q<Label>("waiting-quote");
+                StringAssert.Contains("$480 (−$20)",preview.text);
+                StringAssert.Contains("+$100",preview.text);
+                yield return Capture("RateS1");
                 Press(root,"apply-prices");
                 game.Escape();
                 SettleDesk(game);

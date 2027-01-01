@@ -375,7 +375,7 @@ namespace Club
             {
                 bool direct=state.IsDirect(i);
                 // Keep the desk as an affordable fallback when no suitable cockpit is free.
-                int priority=state.IsBudgetRig(i) ? 4 : (direct==request.PrefersDirect ? 0 : 2)+(state.WantsTelemetry(i,request) ? 0 : 1);
+                int priority=ClubState.RigPriority(request,state.IsBudgetRig(i),direct,state.WantsTelemetry(i,request));
                 if (priority!=pass || !state.Available(i) || !Route(i,out var route)) continue;
                 if (!request.Accepts(state.AdmissionRate(i),direct)) { mismatch=true; continue; }
                 if (!state.TryCheckIn(i)) continue;

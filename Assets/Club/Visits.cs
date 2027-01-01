@@ -289,6 +289,53 @@ namespace Club
             return count;
         }
 
+        // One cycle at the proposed prices with each rig ready for every arrival.
+        // This is a price comparison, not a prediction of visits per minute.
+        internal (int sessions,int receipts,int offers,int extra,int timing) PreviewFloor(int standard,int premium)
+        {
+            int sessions=0,receipts=0,offers=0,extra=0,timing=0;
+            for(int n=0;n<DemandCycle;n++)
+            {
+                var guest=GuestAt(paidVisits+Walkouts+n);
+                int best=int.MaxValue, fare=0, surcharge=0;
+                bool canMatch=false;
+                foreach(var rig in stations)
+                {
+                    // An upgrade in progress is complete when this seat becomes free.
+                    bool direct=rig.equipment==Equipment.DirectDrive || rig.equipment==Equipment.Pending;
+                    bool basic=rig.equipment==Equipment.Budget;
+                    int price=basic ? BudgetRigFee : direct ? premium : standard;
+                    if(!guest.Accepts(price,direct))
+                    {
+                        if(!basic && guest.budget==(direct ? DirectFee : Fee) &&
+                            guest.Accepts(guest.budget,direct)) canMatch=true;
+                        continue;
+                    }
+                    bool timed=rig.telemetry && price+TelemetryFee<=guest.budget;
+                    int priority=RigPriority(guest,basic,direct,timed);
+                    if(priority>=best) continue;
+                    best=priority;
+                    fare=price;
+                    surcharge=timed ? TelemetryFee : 0;
+                }
+                if(fare>0)
+                {
+                    sessions++;
+                    receipts+=fare+surcharge;
+                    timing+=surcharge;
+                }
+                else if(canMatch && pace==ClubPace.Standard)
+                {
+                    offers++;
+                    extra+=guest.budget;
+                }
+            }
+            return (sessions,receipts,offers,extra,timing);
+        }
+
+        internal static int RigPriority(GuestRequest guest,bool basic,bool direct,bool timed) =>
+            basic ? 4 : (direct==guest.PrefersDirect ? 0 : 2)+(timed ? 0 : 1);
+
         public int ProjectedRigRevenue(bool desk)
         {
             int price=desk ? BudgetRigFee : StandardPrice;
