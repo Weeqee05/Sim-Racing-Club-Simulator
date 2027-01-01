@@ -1026,7 +1026,7 @@ namespace Club
                     int delta=floor.receipts-currentSales;
                     string change=delta==0 ? "" : " ("+Signed(delta)+")";
                     string timing=floor.timing==0 ? "" : T("   ·   из них T1 $","   ·   includes T1 $")+floor.timing;
-                    string saved=floor.offers==0 ? "" : T("   ·   Разово ещё +$","   ·   One-offs up to +$")+floor.extra;
+                    string saved=floor.offers==0 ? "" : T("   ·   По договорённости до +$","   ·   One-offs up to +$")+floor.extra;
                     quote.text=T("Весь зал при свободных местах   ·   ","All rigs available   ·   ")+
                         floor.sessions+T(" из "," of ")+ClubState.DemandCycle+T(" гостей   ·   $"," guests   ·   $")+
                         floor.receipts+change+timing+saved;
@@ -1078,6 +1078,11 @@ namespace Club
             quote=Write(sheet,T("Скидка на каждый тип кокпита в зале сокращает паузу после оплаты на 1 с. Минимальная пауза — 2 с.",
                 "Each discounted rig type installed in the club cuts the wait after check-in by 1 s, down to a minimum of 2 s."),17,"price-rule");
             quote.name="waiting-quote";
+            if(!waiting && game.Current.stations.Count>0)
+            {
+                quote.style.fontSize=18;
+                Face(quote,bold);
+            }
             var actions=Box(sheet,"row price-actions");
             forecast=Write(actions,"",19,"",bold);
             forecast.name="price-delay";

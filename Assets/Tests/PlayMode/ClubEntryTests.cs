@@ -2748,7 +2748,7 @@ namespace Club.Tests
                 StringAssert.Contains("$760 (+$10)",mix.text);
                 Assert.AreEqual(275,live.money);
                 Assert.AreEqual(100,live.StandardPrice);
-                yield return Capture("RateMix");
+                yield return Capture("DeskRateMix");
                 Press(root,"cancel-prices");
                 Press(root,"report");
                 Assert.AreEqual("$900",root.Q<Label>("s1-takings").text);
@@ -3414,7 +3414,7 @@ namespace Club.Tests
                 var preview=root.Q<Label>("waiting-quote");
                 StringAssert.Contains("$480 (−$20)",preview.text);
                 StringAssert.Contains("+$100",preview.text);
-                yield return Capture("RateS1");
+                yield return Capture("DeskRateS1");
                 Press(root,"apply-prices");
                 game.Escape();
                 SettleDesk(game);
