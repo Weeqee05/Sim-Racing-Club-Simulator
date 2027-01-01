@@ -899,6 +899,80 @@ namespace Club.Tests
         }
 
         [NUnit.Framework.Test]
+        public void DeskAgreementSurvivesCleaningAndReloadWithoutRepricingOtherVisits()
+        {
+            var s=ClubWithSessions(3);
+            Check(s.SetPrices(120,200) && s.DeskOfferPrice==0 && !s.AcceptDeskOffer());
+            s.waitingAtDesk=true;
+            int cash=s.money;
+            Check(s.DeskOfferPrice==100 && s.AcceptDeskOffer() && !s.AcceptDeskOffer());
+            Check(!s.TryCheckIn(0) && s.money==cash && s.stations[0].NeedsCleaning);
+            s=ReloadState(s);
+            Check(s.AgreedDeskPrice==100 && s.DeskOfferPrice==0 && !s.AcceptDeskOffer());
+            Check(s.AdmissionRate(0)==100 && s.Rate(0)==120 && !s.CanServeNext(120,200));
+            Check(s.ProjectedRigRevenue(false)==480 && s.DirectPaybackGroups==15);
+            Check(s.Clean(0) && s.TryCheckIn(0) && !s.TryCheckIn(0));
+            s=ReloadState(s);
+            Check(!s.waitingAtDesk && s.AgreedDeskPrice==0 && s.AdmissionRate(0)==120);
+            Check(s.money==cash+100 && s.TodayStandardRevenue==400 && s.visits[0].charged==100);
+        }
+
+        [NUnit.Framework.TestCase(200,175,false)]
+        [NUnit.Framework.TestCase(150,150,true)]
+        public void DirectAgreementHonoursALowerListPriceAndCapsExtras(int list,int fare,bool telemetry)
+        {
+            var s=ClubWithSessions(1);
+            Check(s.Upgrade(0) && s.OrderTelemetry(0) && s.Receive() && s.Unpack() && s.InstallTelemetry(0));
+            Check(s.OrderCoffee() && s.Receive() && s.Unpack() && s.FitCoffee() && s.SetPrices(120,200));
+            s.waitingAtDesk=true;
+            int cash=s.money;
+            Check(!s.TryCheckIn(0) && s.DeskOfferPrice==175 && s.AcceptDeskOffer());
+            Check(s.SetPrices(120,list) && s.PremiumPrice==list);
+            s=ReloadState(s);
+            Check(s.AgreedDeskPrice==175 && s.AdmissionRate(0)==fare && s.TryCheckIn(0));
+            s=ReloadState(s);
+            Check(s.money==cash+175 && s.visits[0].telemetryPaid==telemetry && s.CoffeeSold==0);
+            Check(s.TodayPremiumRevenue==fare && s.ChargedRate(s.visits[0])==175 && s.AgreedDeskPrice==0);
+        }
+
+        [NUnit.Framework.Test]
+        public void NoDeskOfferForAnAffordableAlternativeOrMissingHardware()
+        {
+            var s=ClubWithSessions(1);
+            Check(s.SetPrices(120,200));
+            s.waitingAtDesk=true;
+            Check(!s.AcceptDeskOffer() && s.DeskOfferPrice==0);
+            s=ClubWithSessions(3);
+            Check(s.Upgrade(0) && s.SetPrices(120,200));
+            s.waitingAtDesk=true;
+            Check(!s.AcceptDeskOffer() && s.DeskOfferPrice==0 && !s.CanFitAtLowestRates);
+            s.agreedDeskPrice=100;
+            Check(!s.Valid());
+        }
+
+        [NUnit.Framework.Test]
+        public void LeavingOrClosingCancelsTheAgreementWithoutASale()
+        {
+            foreach(bool close in new[]{true,false})
+            {
+                var s=ClubWithSessions(3);
+                Check(s.SetPrices(120,200));
+                s.waitingAtDesk=true;
+                int cash=s.money;
+                Check(s.AcceptDeskOffer());
+                if(close) Check(s.EndAdmissions());
+                else
+                {
+                    s.waitingAtDesk=false;
+                    Check(!s.Valid());
+                    s.ClearDeskOffer();
+                }
+                s=ReloadState(s);
+                Check(s.money==cash && s.paidVisits==3 && s.AgreedDeskPrice==0 && !s.AcceptDeskOffer());
+            }
+        }
+
+        [NUnit.Framework.Test]
         public void AHighDirectOnlyPriceStillHasThreePayingGuestsPerCycle()
         {
             var s=LegacyClub();

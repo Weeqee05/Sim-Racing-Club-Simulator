@@ -97,6 +97,8 @@ namespace Club
         // An unpaid person at reception always corresponds to NextGuest.
         // Older XML defaults to an empty queue. Never store a second receipt.
         public bool waitingAtDesk;
+        public int agreedDeskPrice; // v1: zero unless this waiting guest has a price ceiling.
+        public int AgreedDeskPrice => agreedDeskPrice;
         public int Day => completedDays+1;
 
         // Legacy slots default to zero paid shifts. Keep the active contract
@@ -190,6 +192,7 @@ namespace Club
         public bool EndAdmissions()
         {
             if(closed) return false;
+            ClearDeskOffer();
             waitingAtDesk=false;
             SetWindowOpen(false);
             closed=true;
@@ -199,6 +202,14 @@ namespace Club
         bool ValidDay()
         {
             if(waitingAtDesk && (closed || stations.Count==0)) return false;
+            // List prices may have changed. A pending S1 conversion will serve as D1.
+            if(agreedDeskPrice!=0 && (!waitingAtDesk || agreedDeskPrice!=NextGuest.budget ||
+                !stations.Exists(rig=>agreedDeskPrice switch
+                {
+                    Fee => rig.equipment==Equipment.Standard,
+                    DirectFee => rig.equipment==Equipment.DirectDrive || rig.equipment==Equipment.Pending,
+                    _ => false
+                }))) return false;
             if(completedDays<0 || completedDays==int.MaxValue || startPaid<0 || startPaid>paidVisits ||
                 startPremium<0 || startPremium>startPaid || startPremium>premiumVisits ||
                 TodayDirect>TodaySessions || TodaySessions<visits.Count || startLost<0 ||
@@ -281,7 +292,7 @@ namespace Club
         int BaseReceipt(Visit visit) => visit.charged!=0 ? visit.charged : (IsDirect(visit.station) ? DirectFee : Fee);
         public int ChargedRate(Visit visit) => BaseReceipt(visit)+(visit.telemetryPaid ? TelemetryFee : 0);
         internal bool WantsTelemetry(int index,GuestRequest request) =>
-            stations[index].telemetry && request.budget>=Rate(index)+TelemetryFee;
+            stations[index].telemetry && request.budget>=AdmissionRate(index)+TelemetryFee;
         public List<Visit> visits = new List<Visit>();
 
         public bool IsBusy(int index) => visits.Exists(v => v.station == index);
@@ -307,6 +318,37 @@ namespace Club
 
         internal bool CanFitAtLowestRates => CanServeNext(90,150);
 
+        public int DeskOfferPrice
+        {
+            get
+            {
+                if(!waitingAtDesk || closed || agreedDeskPrice!=0 ||
+                    CanServeNext(StandardPrice,PremiumPrice) || !CanFitAtLowestRates) return 0;
+                int cap=NextGuest.budget;
+                return cap==Fee || cap==DirectFee ? cap : 0;
+            }
+        }
+
+        public bool AcceptDeskOffer()
+        {
+            int offer=DeskOfferPrice;
+            if(offer==0) return false;
+            agreedDeskPrice=offer;
+            return true;
+        }
+
+        public void ClearDeskOffer() => agreedDeskPrice=0;
+
+        // A $100 agreement covers S1 only, even if the player upgrades it
+        // while the guest waits. Keep list prices for forecasts and later guests.
+        public int AdmissionRate(int index)
+        {
+            int rate=Rate(index);
+            if(!waitingAtDesk || IsBudgetRig(index) || agreedDeskPrice!=(IsDirect(index) ? DirectFee : Fee))
+                return rate;
+            return Math.Min(rate,agreedDeskPrice);
+        }
+
         public bool HasAvailableRig()
         {
             for(int i=0;i<stations.Count;i++) if(Available(i)) return true;
@@ -325,7 +367,8 @@ namespace Club
         public bool TryCheckIn(int index)
         {
             if (closed || !Available(index)) return false;
-            int fee = Rate(index);
+            int fee = AdmissionRate(index);
+            if(waitingAtDesk && !NextGuest.Accepts(fee,IsDirect(index))) return false;
             bool extra=WantsTelemetry(index,NextGuest);
             int total=fee+(extra ? TelemetryFee : 0);
             int refund=ReservedRefund;
@@ -339,6 +382,7 @@ namespace Club
                 charged=fee, budgetRig=IsBudgetRig(index), standardAlternative=StandardPrice, telemetryPaid=extra,
                 telemetryGuest=stations[index].telemetry ? paidVisits+Walkouts+1 : 0});
             if(extra) telemetrySales++;
+            ClearDeskOffer();
             waitingAtDesk=false;
             paidVisits++;
             if(IsDirect(index))
