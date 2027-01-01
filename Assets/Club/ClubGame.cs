@@ -1168,6 +1168,19 @@ namespace Club
                 }
                 return "E    " + target.Prompt(english);
             }
+            if(room.Service.Waiting && state.DeskOfferPrice>0 && room.Service.AimingAtGuest(transform,hit))
+            {
+                int offer=state.DeskOfferPrice;
+                showingRateHint=true;
+                if(use && state.AcceptDeskOffer())
+                {
+                    room.RefreshDeskGuest(state);
+                    return T("Договорились   ·   $","Agreed   ·   $")+offer;
+                }
+                string tier=offer==ClubState.DirectFee ? "D1" : "S1";
+                return T("E    Предложить ","E    Offer ")+tier+T(" за $"," for $")+offer+
+                    T(" разово"," once");
+            }
             if (state.ReadyToPlace) return T("B    Разместить", "B    Place");
             return "";
         }

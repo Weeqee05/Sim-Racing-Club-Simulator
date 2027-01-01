@@ -3238,6 +3238,98 @@ namespace Club.Tests
         }
 
         [UnityTest]
+        public IEnumerator MeetTheGuestOrLoseTheFare()
+        {
+            yield return EnterClub();
+            yield return null;
+            var eye=Camera.main;
+            var game=eye.GetComponent<ClubGame>();
+            var flow=Object.FindAnyObjectByType<VisitorFlow>();
+            var root=game.GetComponent<UIDocument>().rootVisualElement;
+            game.enabled=flow.enabled=false;
+            game.slot=System.IO.Path.Combine(Application.temporaryCachePath,
+                "club-meet-"+System.Guid.NewGuid().ToString("N")+".xml");
+            void Load()
+            {
+                game.Pause();
+                Press(root,"load");
+                flow.enabled=false;
+            }
+            void Approach()
+            {
+                for(int i=0;i<250 && !flow.Waiting;i++) flow.Tick(.05f);
+                Assert.IsTrue(flow.Waiting);
+                for(int i=0;i<30;i++) flow.Tick(.05f);
+                Assert.That(flow.DecisionLeft,Is.InRange(10,11));
+            }
+            void Face(Vector3 feet,bool press)
+            {
+                Aim(eye,feet,new(-2.05f,1.33f,-1.52f));
+                game.Act(0,press,false);
+            }
+            try
+            {
+                // A free S1 and a guest who cannot afford the posted price.
+                var seed=ClubState.NewGame();
+                Assert.IsTrue(seed.Order() && seed.Receive() && seed.Unpack() && seed.Place(new Station(4,2,0)));
+                for(int i=0;i<3;i++)
+                {
+                    Assert.IsTrue(seed.TryCheckIn(0) && seed.Seat(0));
+                    seed.Advance(seed.RideSeconds);
+                }
+                Assert.IsTrue(seed.Clean(0) && seed.SetPrices(120,175));
+                SaveSlot.Store(game.slot,seed);
+                Load();
+                Approach();
+                var s=game.Current;
+                Face(new(.55f,.03f,-.4f),true);
+                Assert.AreEqual(0,s.AgreedDeskPrice);
+                // The glass between the player outside and the visitor blocks a sale.
+                Face(new(-2.16f,.03f,-3.36f),true);
+                Assert.AreEqual(0,s.AgreedDeskPrice);
+                for(int i=0;i<230 && s.Walkouts==0;i++) flow.Tick(.05f);
+                Assert.AreEqual(1,s.overBudget);
+                Assert.AreEqual(seed.money,s.money);
+                Assert.IsTrue(!s.waitingAtDesk && s.Valid());
+                Load();
+                Approach();
+                s=game.Current;
+                var position=new Vector3(-.85f,.03f,-.47f);
+                Face(position,false);
+                StringAssert.Contains("$100",((Label)root.Q("keys")[1]).text);
+                yield return Capture("QueueInPerson");
+                game.Pause();
+                game.Act(13,true,false);
+                Assert.IsTrue(s.waitingAtDesk && s.AgreedDeskPrice==0);
+                Press(root,"resume");
+                flow.enabled=false;
+                Face(position,true);
+                Assert.AreEqual(100,s.AgreedDeskPrice);
+                Assert.AreEqual(seed.money,s.money);
+                for(int i=0;i<9;i++) flow.Tick(.05f);
+                game.Act(0,true,false);
+                yield return Capture("QueueHandshake");
+                for(int i=0;i<24;i++) flow.Tick(.05f);
+                Assert.AreEqual(4,s.paidVisits);
+                Assert.AreEqual(100,s.MatchedTakings);
+                Assert.AreEqual(400,s.TodayRevenue);
+                Assert.AreEqual(1500,s.money);
+                Assert.IsTrue(s.Valid() && !flow.Waiting && s.StandardPrice==120);
+                Aim(eye,new(-2.7f,.03f,-2.05f),ClubRoom.ScreenCentre);
+                game.Act(0,true,false);
+                Press(root,"day");
+                Assert.AreEqual("1   ·   $100",root.Q<Label>("day-matched").text);
+                Assert.AreEqual("+$400",root.Q<Label>("day-sales").text);
+                yield return Capture("QueueDay");
+            }
+            finally
+            {
+                foreach(var suffix in new[]{"",".bak",".auto",".auto.bak"})
+                    System.IO.File.Delete(game.slot+suffix);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator OfferOneFareAtReception()
         {
             yield return EnterClub();

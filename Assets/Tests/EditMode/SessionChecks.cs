@@ -907,6 +907,7 @@ namespace Club.Tests
             int cash=s.money;
             Check(s.DeskOfferPrice==100 && s.AcceptDeskOffer() && !s.AcceptDeskOffer());
             Check(!s.TryCheckIn(0) && s.money==cash && s.stations[0].NeedsCleaning);
+            Check(s.LastStandardPromised && !s.Upgrade(0) && s.money==cash);
             s=ReloadState(s);
             Check(s.AgreedDeskPrice==100 && s.DeskOfferPrice==0 && !s.AcceptDeskOffer());
             Check(s.AdmissionRate(0)==100 && s.Rate(0)==120 && !s.CanServeNext(120,200));
@@ -915,6 +916,10 @@ namespace Club.Tests
             s=ReloadState(s);
             Check(!s.waitingAtDesk && s.AgreedDeskPrice==0 && s.AdmissionRate(0)==120);
             Check(s.money==cash+100 && s.TodayStandardRevenue==400 && s.visits[0].charged==100);
+            Check(s.MatchedTakings==100 && !s.LastStandardPromised);
+            Check(s.Seat(0));
+            s.Advance(s.RideSeconds);
+            Check(s.EndAdmissions() && s.StartNextDay() && s.MatchedTakings==0 && s.Valid());
         }
 
         [NUnit.Framework.TestCase(200,175,false)]

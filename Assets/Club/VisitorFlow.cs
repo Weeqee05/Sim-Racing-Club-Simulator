@@ -37,6 +37,23 @@ namespace Club
         GuestRequest missed;
         internal bool Approaching => arriving;
         internal bool Waiting => arriving && arrivalPath.Count==0 && !state.closed && arrivalDay==state.Day;
+
+        // The guest shares the aisle with the player. Use a sight test rather than
+        // adding a collider which could block movement or equipment placement.
+        internal bool AimingAtGuest(Transform eye,RaycastHit obstacle)
+        {
+            if(!Waiting) return false;
+            var delta=arriving.position-eye.position;
+            if(delta.x*delta.x+delta.z*delta.z>2.2f*2.2f) return false;
+            float depth=Vector3.Dot(new Vector3(delta.x,0,delta.z),
+                new Vector3(eye.forward.x,0,eye.forward.z).normalized);
+            if(depth<.35f) return false;
+            float distance=depth/Mathf.Max(.01f,new Vector2(eye.forward.x,eye.forward.z).magnitude);
+            if(obstacle.collider && obstacle.distance<distance-.12f) return false;
+            var offset=eye.position+distance*eye.forward-arriving.position;
+            return offset.y>=.96f && offset.y<=1.8f &&
+                offset.x*offset.x+offset.z*offset.z<.205f*.205f;
+        }
         // Movement is transient. Reload restarts an unfinished job from the workshop,
         // while the shift contract and completed services live in ClubState.
         static readonly Vector3 Workshop = new Vector3(-1.82f,0,1.94f);

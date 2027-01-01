@@ -1077,7 +1077,7 @@ namespace Club
                     if(once.panel!=null && CanOffer()) acceptOffer();
                 },true,true);
             }
-            AddButton(actions,"cancel-prices",T("Отмена","Cancel"),cancel,true);
+            AddButton(actions,"cancel-prices",waiting && game.Current.AgreedDeskPrice>0 ? T("Назад","Back") : T("Отмена","Cancel"),cancel,true);
             save=AddButton(actions,"apply-prices",T("Применить","Apply"),()=>apply(s1,d1),false);
             Preview();
             FocusControl("s1-"+standard);
@@ -1526,6 +1526,14 @@ namespace Club
                 var caption=Box(visitors,"row between shift-count");
                 Write(caption,text,17);
                 Write(caption,value.ToString(),18,"",bold).name=id;
+            }
+            if(state.MatchedTakings>0)
+            {
+                visitors.AddToClassList("with-telemetry");
+                var deals=Box(visitors,"row between shift-count");
+                Write(deals,T("Из них по разовой цене","Included at one-off rates"),17);
+                Write(deals,(state.matchedStandard+state.matchedDirect)+"   ·   $"+state.MatchedTakings,
+                    18,"",bold).name="day-matched";
             }
             Count("day-active",T("Идёт сеансов","Active sessions"),state.visits.Count);
             Count("day-lost",T("Ушли без сеанса","Guests lost"),state.TodayLost);

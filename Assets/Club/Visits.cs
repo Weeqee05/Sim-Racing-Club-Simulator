@@ -99,6 +99,9 @@ namespace Club
         public bool waitingAtDesk;
         public int agreedDeskPrice; // v1: zero unless this waiting guest has a price ceiling.
         public int AgreedDeskPrice => agreedDeskPrice;
+        // Subset of today's base receipts, not a second source of revenue.
+        public int matchedStandard, matchedDirect;
+        public long MatchedTakings => (long)matchedStandard*Fee+(long)matchedDirect*DirectFee;
         public int Day => completedDays+1;
 
         // Legacy slots default to zero paid shifts. Keep the active contract
@@ -168,6 +171,7 @@ namespace Club
         public bool StartNextDay()
         {
             if(!closed || visits.Count!=0 || completedDays>=int.MaxValue-1) return false;
+            matchedStandard=matchedDirect=0;
             startPaid=paidVisits;
             startBudget=BudgetVisits;
             startPremium=premiumVisits;
@@ -235,6 +239,11 @@ namespace Club
             if(!startStandardSales.Fits(startPaid-startPremium-startBudget) || !startPremiumSales.Fits(startPremium)) return false;
             // A full-price $200 D1 leaves no guest with enough for the add-on.
             if(startTelemetrySales>startPaid-startBudget-startPremiumSales.raised) return false;
+            var standardDay=standardSales.Except(startStandardSales);
+            var premiumDay=premiumSales.Except(startPremiumSales);
+            if(matchedStandard<0 || matchedDirect<0 ||
+                (long)matchedStandard+standardDay.discounted+standardDay.raised>TodaySessions-TodayDirect-TodayBudgetVisits ||
+                (long)matchedDirect+premiumDay.discounted+premiumDay.raised>TodayDirect) return false;
             if(!ValidCoffee() || priorBaristaShifts<0 || priorBaristaShifts>completedDays ||
                 (priorBaristaShifts>0 && startCoffee.window.Sold<BaristaUnlock) || !ValidBaristaSales()) return false;
             long opening=StartingFunds+startCoffee.Revenue-startCoffee.Spent+(long)startBudget*BudgetRigFee
@@ -382,6 +391,11 @@ namespace Club
                 charged=fee, budgetRig=IsBudgetRig(index), standardAlternative=StandardPrice, telemetryPaid=extra,
                 telemetryGuest=stations[index].telemetry ? paidVisits+Walkouts+1 : 0});
             if(extra) telemetrySales++;
+            if(agreedDeskPrice==fee && fee<Rate(index))
+            {
+                if(IsDirect(index)) matchedDirect++;
+                else matchedStandard++;
+            }
             ClearDeskOffer();
             waitingAtDesk=false;
             paidVisits++;
